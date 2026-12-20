@@ -10,10 +10,11 @@ public final class LegacyWorkshopScreen extends UiScreen {
             ClientStructureFiles::chooseLoad, ClientStructureFiles::chooseSave);
 
     LegacyWorkshopScreen() {
-        super(new net.minecraft.util.text.StringTextComponent("Multitool workshop"));
+        super(new net.minecraft.util.text.StringTextComponent("Multitool inspector"));
         net.minecraft.client.entity.player.ClientPlayerEntity player = net.minecraft.client.Minecraft.getInstance().player;
         if (player == null) return;
         net.minecraft.item.ItemStack stack = player.getMainHandItem();
+        view.profile(com.nstut.buildinggadgetsextra.item.MultitoolState.getActiveMode(stack));
         if (stack.hasTag()) view.restore(stack.getTag().getString(com.nstut.buildinggadgetsextra.LegacyWorkshop.key(stack)));
     }
 
@@ -21,9 +22,9 @@ public final class LegacyWorkshopScreen extends UiScreen {
         if (minecraft.player != null) minecraft.player.chat("/bge " + action);
     }
 
-    @Override protected int uiWidth() { return Math.min(width - 8, 472); }
+    @Override protected int uiWidth() { return Math.min(width - 8, WorkshopView.panelWidth(width)); }
     @Override protected int uiHeight() { return Math.min(height - 8, 300); }
-    @Override protected int uiLeft() { return (width - uiWidth()) / 2; }
+    @Override protected int uiLeft() { return width-uiWidth()-4; }
     @Override protected int uiTop() { return (height - uiHeight()) / 2; }
     @Override protected UIComponent buildUI() { return view.build(uiWidth(), uiHeight()); }
     @Override public boolean isPauseScreen() { return false; }

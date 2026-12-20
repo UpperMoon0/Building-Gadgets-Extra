@@ -100,6 +100,18 @@ public final class WorkshopChecks {
             helper.assertTrue(Finishing.run(player,batch)==0,"Do not reuse stale finishing plan");
             helper.assertTrue(player.isCreative() || hand.getDamageValue()==1,"Survival finishing charges durability once");
         }
+        // The receipt covers exactly one preview on the held tool. A wrong click must not
+        // consume the current preview and a second submission cannot repeat the job.
+        String receipt="11111111111111111111111111111111";
+        Platform.write(stack,profile+"anchor",helper.getLevel().dimension()+";"+start.getX()+","+start.getY()+","+start.getZ());
+        helper.getLevel().setBlockAndUpdate(start,Blocks.OAK_LOG.defaultBlockState());
+        player.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(Items.IRON_AXE));
+        helper.assertTrue(Workshop.run(player,"review",receipt+" finish")==1
+                && Workshop.run(player,"accept","22222222222222222222222222222222")==0
+                && helper.getLevel().getBlockState(start).is(Blocks.OAK_LOG),"Only the displayed preview can be confirmed");
+        helper.assertTrue(Workshop.run(player,"accept",receipt)==1
+                && helper.getLevel().getBlockState(start).is(Blocks.STRIPPED_OAK_LOG)
+                && Workshop.run(player,"accept",receipt)==0,"Review commits exactly once");
         helper.getLevel().setBlockAndUpdate(start,Blocks.AIR.defaultBlockState());
         player.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
         player.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);

@@ -33,6 +33,8 @@ public final class ModifierScreenRoundTrip {
                 Minecraft.getInstance().options.pauseOnLostFocus=false;
                 if(MultitoolState.getActiveMode(stack)!=com.nstut.buildinggadgetsextra.common.MultitoolMode.BUILD) return false;
                 Minecraft.getInstance().options.guiScale().set(4); Minecraft.getInstance().resizeDisplay();
+                Minecraft.getInstance().setScreen(null);
+                capture("tools-hud.png");
                 screen=new MultitoolRadialScreen(stack);
                 Minecraft.getInstance().setScreen(screen);
                 if (!screen.keyPressed(295,0,0) || !(Minecraft.getInstance().screen instanceof com.nstut.buildinggadgetsextra.client.WorkshopScreen))
@@ -45,6 +47,22 @@ public final class ModifierScreenRoundTrip {
                 Minecraft.getInstance().options.guiScale().set(4); Minecraft.getInstance().resizeDisplay();
                 workshop.resize(Minecraft.getInstance(),320,240);
                 capture("workshop-compact.png");
+                Minecraft.getInstance().getConnection().sendCommand("bge anchor 5");
+                workshop.resize(Minecraft.getInstance(),Minecraft.getInstance().getWindow().getGuiScaledWidth(),
+                        Minecraft.getInstance().getWindow().getGuiScaledHeight());
+                new WorkshopScreenChecks(workshop,this::capture,this::renderFrame).preview();
+                captureTicks=0;phase=40;return false;
+            }
+            if(phase==40) {
+                var workshop=(com.nstut.buildinggadgetsextra.client.WorkshopScreen)Minecraft.getInstance().screen;
+                var accept=findButton(workshop.uiRuntime().root(),"Confirm");
+                if(accept==null || !accept.isEnabled()) {
+                    if(++captureTicks>120) throw new IllegalStateException("Inspector did not receive an approved preview");
+                    return false;
+                }
+                if(++captureTicks<12) return false;
+                capture("inspector-review.png");
+                Minecraft.getInstance().getConnection().sendCommand("bge reset");
                 screen=new MultitoolRadialScreen(stack); Minecraft.getInstance().setScreen(screen); screen.openActiveProfile(); ToolSettingsPanelChecks.run(screen.uiRuntime()); screen.openActiveProfile(); panel=screen.inlineModifiers();
                 if(screen.uiRuntime()==null) throw new IllegalStateException("OpenUI screen runtime was not initialized");
                 if(panel==null) throw new IllegalStateException("inline Build settings missing");
@@ -155,6 +173,13 @@ public final class ModifierScreenRoundTrip {
             }
             if(phase==29) {
                 if(com.direwolf20.buildinggadgets2.util.GadgetNBT.getRelativePaste(stack).getX()!=3) return false;
+                screen.keyPressed(295,0,0);
+                com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop =
+                        (com.nstut.buildinggadgetsextra.client.WorkshopScreen) Minecraft.getInstance().screen;
+                new WorkshopScreenChecks(workshop,this::capture,this::renderFrame).templates();
+                screen=new MultitoolRadialScreen(stack);
+                Minecraft.getInstance().setScreen(screen);
+                screen.openActiveProfile();
                 capture("paste-settings.png");screen.toolSettings().field(0).setValue("0");screen.toolSettings().flush();
                 press(findButton(screen.uiRuntime().root(),"Copy"));phase=30;return false;
             }

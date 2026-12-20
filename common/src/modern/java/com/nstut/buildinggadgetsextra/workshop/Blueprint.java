@@ -84,6 +84,10 @@ final class Blueprint {
             BlockState selected=GadgetNBT.getGadgetBlockState(tool);
             for(PlanPos p:options.geometry(limit)) raw.add(new StatePos(selected,block(p)));
         }
+        return repeat(raw,options);
+    }
+
+    private static List<StatePos> repeat(List<StatePos> raw,WorkshopOptions options) {
         int repeat=options.number("repeat",1,1,32);
         if ((long)raw.size()*repeat>65536) throw new IllegalArgumentException("Repeat budget exceeded");
         BlockPos step=block(WorkshopOptions.vector(options.get("step","1,0,0"),-128,128));
@@ -113,14 +117,32 @@ final class Blueprint {
         return state;
     }
 
-    List<Change> plan(BlockPos anchor, boolean finish) {
-        Materials materials=new Materials(options,player,tool);
-        List<StatePos> cells=source(finish);
+    private static List<PlannedPosition> expand(net.minecraft.world.entity.player.Player player,
+            ItemStack tool,List<StatePos> cells,int limit) {
         List<PlanPos> offsets=cells.stream().map(e->point(e.pos)).toList();
-        var expanded=OperationPlanner.compose(offsets,PlanPos.ZERO,
+        return OperationPlanner.compose(offsets,PlanPos.ZERO,
                 player.getDirection().getAxis()==Direction.Axis.X?MirrorAxis.Z:MirrorAxis.X,
                 MultitoolState.isLiveMirrorHorizontal(tool),MultitoolState.isLiveMirrorVertical(tool),
                 MultitoolState.getLiveModifiers(tool),limit);
+    }
+
+    static List<BlockPos> sketch(net.minecraft.world.entity.player.Player player,ItemStack tool,
+                                 WorkshopOptions options,BlockPos anchor) {
+        final int budget=4096;
+        var cells=options.geometry(budget);
+        if ((long)cells.size()*options.number("repeat",1,1,32)>budget) return List.of();
+        var raw=cells.stream().map(p->new StatePos(Blocks.AIR.defaultBlockState(),block(p))).toList();
+        var expanded=expand(player,tool,repeat(raw,options),budget);
+        List<BlockPos> sample=new ArrayList<>();
+        for (int i=0;i<expanded.size();i+=Math.max(1,(expanded.size()+63)/64))
+            sample.add(anchor.offset(block(expanded.get(i).position())));
+        return sample;
+    }
+
+    List<Change> plan(BlockPos anchor, boolean finish) {
+        Materials materials=new Materials(options,player,tool);
+        List<StatePos> cells=source(finish);
+        var expanded=expand(player,tool,cells,limit);
         Map<BlockPos,Change> chosen=new LinkedHashMap<>();
         for(PlannedPosition e:expanded) {
             BlockPos p=anchor.offset(block(e.position()));

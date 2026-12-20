@@ -12,6 +12,18 @@ public final class WorkshopScreenChecks {
     private final Consumer<String> capture;
     private final Runnable frame;
 
+    // Trigger the runtime's real viewport layout with a zero-delta probe outside the panel.
+    public WorkshopScreenChecks(WorkshopScreen screen) {
+        this(screen, name -> {}, () -> {
+            screen.uiRuntime().mouseScrolled(-1,-1,0);
+            // Older published OpenUI runtimes defer layout until their first render.
+            int width=com.nstut.buildinggadgetsextra.client.ui.WorkshopView.panelWidth(screen.width);
+            int height=Math.min(364,screen.height-8);
+            screen.uiRuntime().root().layoutTree(net.minecraft.client.Minecraft.getInstance().font,
+                    screen.width-width-4,(screen.height-height)/2,width,height);
+        });
+    }
+
     public WorkshopScreenChecks(WorkshopScreen screen, Consumer<String> capture, Runnable frame) {
         this.screen=screen;
         this.capture=capture;
@@ -31,7 +43,8 @@ public final class WorkshopScreenChecks {
     private UIComponent control(String label) {
         UIComponent hit=find(screen.uiRuntime().root(),label);
         if (hit==null || hit.getWidth()<1 || hit.getHeight()<1)
-            throw new IllegalStateException("Missing workshop control "+label);
+            throw new IllegalStateException("Missing workshop control "+label+" at "+screen.width+"x"+screen.height
+                    +(hit==null?" absent":" size "+hit.getWidth()+"x"+hit.getHeight()));
         return hit;
     }
 
@@ -58,15 +71,22 @@ public final class WorkshopScreenChecks {
 
     public void run() {
         frame.run();
-        for(String label:new String[]{"Material","Apply","Preview","Confirm","Undo","Redo"}) control(label);
-        press("Cone"); press("Hollow"); expect("shape=cone"); expect("shell=1");
+        for(String label:new String[]{"Material","Apply","Preview","Advanced","Undo","Redo"}) control(label);
+        if(find(screen.uiRuntime().root(),"Library")!=null || find(screen.uiRuntime().root(),"Confirm")!=null)
+            throw new IllegalStateException("Unrelated controls visible before review");
+        press("Find"); enter("cone"); press("Choose cone"); frame.run();
+        capture.accept("inspector-shapes.png");
+        press("Cone"); press("Hollow"); press("Advanced"); expect("shape=cone"); expect("shell=1");
+        // A resumed integration world can retain a previous inspector size.
+        enter("shape=cone size=5,3,5 shell=1");
         press("+"); expect("size=6,3,5");
         press("+"); expect("size=7,3,5");
         enter("shape=cone size=7,5,7 shell=1");
         capture.accept("workshop-build.png");
-        enter(""); press("Material"); expect("palette=");
+        enter(""); press("Material"); press("stone"); expect("palette=minecraft:stone");
+        press("Mix 3:1"); expect("palette=stone*3,andesite*1");
         capture.accept("workshop-palette.png");
-        enter(""); press("Bezier"); expect("points=");
+        enter(""); press("Shapes"); press("Bezier"); expect("points=");
         capture.accept("workshop-bezier.png");
         enter("shape=cone");
         press("Align"); expect("shape=cone");
@@ -75,18 +95,31 @@ public final class WorkshopScreenChecks {
         enter("");
         press("Filters"); press("Air"); press("NOT"); press("Logs"); expect("mask=air&!#logs");
         capture.accept("workshop-filters.png");
-        enter(""); press("Variant"); expect("variant=stairs");
+        enter(""); press("Type"); expect("variant=stairs");
         capture.accept("workshop-stairs.png");
         enter(""); press("Remap"); expect("remap=");
         capture.accept("workshop-wood.png");
         enter(""); press("Tools"); press("Slot 1 >"); frame.run(); control("Slot 2 >");
         capture.accept("workshop-tools.png");
+        press("Shapes"); enter(""); press("Cone"); expect("shape=cone");
+    }
+
+    public void preview() {
+        enter("shape=line size=2,1,1 palette=stone mask=air");
+        press("Preview");
+        frame.run();
+        if (find(screen.uiRuntime().root(),"Edit")==null) throw new IllegalStateException("Missing review bar");
+    }
+
+    public void templates() {
+        frame.run();
+        if(find(screen.uiRuntime().root(),"Shapes")!=null) throw new IllegalStateException("Shapes on template profile");
         press("Crop"); expect("crop=");
         capture.accept("workshop-crop.png");
         enter(""); press("Stamp"); expect("step=");
         capture.accept("workshop-repeat.png");
-        press("Library"); frame.run(); control("Access");
+        press("Library"); frame.run(); control("Access"); control("Go");
         capture.accept("workshop-library.png");
-        press("Shapes"); expect("repeat=3"); enter(""); press("Cone"); expect("shape=cone");
+        press("Tools"); expect("repeat=3"); enter("");
     }
 }

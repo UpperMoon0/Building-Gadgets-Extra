@@ -25,6 +25,29 @@ public final class MultitoolClientEvents {
     private MultitoolClientEvents() {
     }
 
+    @SubscribeEvent
+    public static void onReview(net.neoforged.neoforge.client.event.ClientChatReceivedEvent event) {
+        if (event.isSystem() && Minecraft.getInstance().screen instanceof WorkshopScreen inspector) {
+            if (inspector.response(event.getMessage())) event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onHud(net.neoforged.neoforge.client.event.RenderGuiEvent.Post event) {
+        var mc=Minecraft.getInstance();
+        if (mc.player==null || mc.screen!=null || mc.options.hideGui) return;
+        var held=mc.player.getMainHandItem();
+        if (!(held.getItem() instanceof BuildersMultitool)) return;
+        var gfx=event.getGuiGraphics();
+        String title=ToolHud.title(held);
+        String next=ToolHud.hint(held);
+        int w=Math.max(mc.font.width(title),mc.font.width(next))+16;
+        gfx.fill(6,6,6+w,35,0xD7101923);
+        gfx.fill(6,6,8,35,0xFF72F2CA);
+        com.nstut.openui.api.UiRender.text(gfx,mc.font,title,14,11,0xFF86F5D6);
+        com.nstut.openui.api.UiRender.text(gfx,mc.font,next,14,22,0xFFF1F7FB);
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onClientTick(ClientTickEvent.Post event) {
         ClientStructureFiles.tick();
@@ -34,7 +57,7 @@ public final class MultitoolClientEvents {
         if (!(stack.getItem() instanceof BuildersMultitool)) return;
 
         if (KeyBindings.menuSettings.consumeClick()) {
-            minecraft.setScreen(new MultitoolRadialScreen(stack));
+            minecraft.setScreen(new MultitoolRadialScreen(stack).quickWheel());
             return;
         }
         if (KeyBindings.range.consumeClick()) {

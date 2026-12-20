@@ -10,10 +10,13 @@ import java.util.function.*;
 /** Framework composition shared by all native screens; no Minecraft drawing or hit logic. */
 public final class ProfileControls {
     /** Keep the five profile positions consistent with the existing radial muscle memory. */
+    private static final String[] NAMES={"Build","Replace","Select","Move","Remove"};
+    public static String name(MultitoolMode mode) { return NAMES[mode.ordinal()]; }
+
     public UIComponent general(MultitoolMode selected, Consumer<MultitoolMode> choose, Runnable open) {
         Radial wheel = new Radial(82,64);
-        String[] names = {"Build","Exchange","Copy","Cut","Destroy"};
-        String[] art = {"tools","swap","stamp","crop","remove"};
+        String[] names = NAMES;
+        String[] art = {"tools","swap","crop","move","remove"};
         for (MultitoolMode mode : MultitoolMode.values()) {
             int index = mode.ordinal();
             ButtonWidget tile = new ButtonWidget(names[index]).radius(7)
@@ -24,13 +27,21 @@ public final class ProfileControls {
             tile.setActive(mode == selected);
             wheel.item(tile);
         }
-        ButtonWidget workshop = new ButtonWidget("Workshop").radius(7)
-                .content(Ui.column(WorkshopView.icon("cube",26), new TextWidget("Workshop").centered())
+        ButtonWidget workshop = new ButtonWidget("Inspector").radius(7)
+                .content(Ui.column(WorkshopView.icon("limits",26), new TextWidget("Inspector").centered())
                         .gap(4).align(Alignment.CENTER).justify(Justification.CENTER))
                 .onPress(open);
         workshop.setColors(0xFA182B3E,0xFF245A86);
-        workshop.tooltip("Open workshop (F6)");
+        workshop.tooltip("Inspect the active tool (F6)");
         return wheel.center(workshop,64);
+    }
+
+    public static UIComponent selection(boolean complete,Runnable paste,Runnable move,Runnable library) {
+        ButtonWidget files=WorkshopView.action("files","Library","Browse templates",library);
+        if (!complete) return Ui.column(files,new TextWidget("Pick both corners in the world").wrap()).gap(3);
+        ButtonWidget place=WorkshopView.action("stamp","Place","Place the copy",paste);
+        ButtonWidget transfer=WorkshopView.action("move","Move","Review these corners before cutting",move);
+        return Ui.column(Ui.row(place.flex(),transfer.flex()).gap(4),files).gap(3);
     }
 
     private final List<UIComponent> context=new ArrayList<>();
@@ -77,7 +88,7 @@ public final class ProfileControls {
         if(modifiers!=null) modifiers.onReveal(target->scroll.reveal(target));
         UIComponent heading = workshop == null ? new TextWidget("Settings")
                 : Ui.row(new TextWidget("Settings").flex(),
-                        WorkshopView.action("cube","Workshop","Open workshop (F6)",workshop).height(20).width(80))
+                        WorkshopView.action("limits","Inspector","Inspect the active tool (F6)",workshop).height(20).width(80))
                         .align(Alignment.CENTER).gap(4);
         VStack right=Ui.column(heading,scroll.flex(),modifiers!=null?modifiers.status():extra!=null?extra.status():new TextWidget("")).gap(4);
         Panel panel=new Panel().radius(6).padding(6).colors(0xFA101923,0xFF456474).child(right); panel.width(panelWidth);

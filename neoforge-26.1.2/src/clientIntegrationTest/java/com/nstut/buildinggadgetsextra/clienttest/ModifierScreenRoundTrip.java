@@ -39,9 +39,23 @@ public final class ModifierScreenRoundTrip {
                     throw new IllegalStateException("F6 did not open the Multitool workshop");
                 com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop =
                         (com.nstut.buildinggadgetsextra.client.WorkshopScreen) Minecraft.getInstance().screen;
-                new WorkshopScreenChecks(workshop, name -> {}, () -> workshop.uiRuntime().root().layoutTree(
-                        Minecraft.getInstance().font, 0, 0, Math.min(472, workshop.width - 8),
-                        Math.min(300, workshop.height - 8))).run();
+                new WorkshopScreenChecks(workshop).run();
+                Minecraft.getInstance().getConnection().sendCommand("bge anchor 5");
+                workshop.resize(Minecraft.getInstance().getWindow().getGuiScaledWidth(),
+                        Minecraft.getInstance().getWindow().getGuiScaledHeight());
+                new WorkshopScreenChecks(workshop).preview();
+                captureTicks=0;phase=40;return false;
+            }
+            if(phase==40) {
+                var workshop=(com.nstut.buildinggadgetsextra.client.WorkshopScreen)Minecraft.getInstance().screen;
+                var accept=findButton(workshop.uiRuntime().root(),"Confirm");
+                if(accept==null || !accept.isEnabled()) {
+                    if(++captureTicks>120) throw new IllegalStateException("Inspector did not receive an approved preview");
+                    return false;
+                }
+                if(++captureTicks<12) return false;
+                workshop.uiRuntime().mouseScrolled(-1,-1,0);
+                Minecraft.getInstance().getConnection().sendCommand("bge reset");
                 screen=new MultitoolRadialScreen(stack); Minecraft.getInstance().setScreen(screen); screen.openActiveProfile(); ToolSettingsPanelChecks.run(screen.uiRuntime()); screen.openActiveProfile(); panel=screen.inlineModifiers();
                 if(screen.uiRuntime()==null) throw new IllegalStateException("OpenUI screen runtime was not initialized");
                 if(panel==null) throw new IllegalStateException("inline Build settings missing");
@@ -140,6 +154,13 @@ public final class ModifierScreenRoundTrip {
             }
             if(phase==29) {
                 if(com.direwolf20.buildinggadgets2.util.GadgetNBT.getRelativePaste(stack).getX()!=3) return false;
+                screen.keyPressed(new net.minecraft.client.input.KeyEvent(295,0,0));
+                com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop =
+                        (com.nstut.buildinggadgetsextra.client.WorkshopScreen) Minecraft.getInstance().screen;
+                new WorkshopScreenChecks(workshop).templates();
+                screen=new MultitoolRadialScreen(stack);
+                Minecraft.getInstance().setScreen(screen);
+                screen.openActiveProfile();
                 capture("paste-settings.png");screen.toolSettings().field(0).setValue("0");screen.toolSettings().flush();
                 press(findButton(screen.uiRuntime().root(),"Copy"));phase=30;return false;
             }

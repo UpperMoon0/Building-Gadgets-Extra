@@ -1,18 +1,34 @@
-# Multitool workshop
+# Multitool inspector
 
-## First build
+Tap the gadget menu key (G by default) for the wheel. Hold for at least 180 ms, point beyond the center and release to switch directly. A tap or a release near the center leaves the wheel open. The top-left HUD follows your held Multitool.
 
-**Build** is the hammer on the wheel. Select it to place blocks with the normal gadget controls. **Workshop** opens a planner for the active profile. On BG2, you can keep Build selected, design a shape in Workshop and review the cost before committing. Switching to Copy lets you work with templates instead. Cut stays locked to its native workflow.
+| Wheel | Use |
+|---|---|
+| Build | Place blocks with ordinary right-click controls or plan a shape. |
+| Replace | Exchange existing blocks using the Exchange profile. |
+| Select | Copy a region, paste a template or open the library. |
+| Move | Review a Cut selection and place it once. |
+| Remove | Adjust the Destruction profile. |
 
-Hold the Builder's Multitool in the main hand. Select **Build** and choose a material. Click **Workshop** on the wheel or press **F6**. On **Shapes**, choose **Cone**. Set X, Y and Z to 7, 5 and 7 with the minus and plus buttons. Choose **Hollow** and press **Apply**. Aim at a surface and click **Preview**. Inspect the cost in chat. Reopen the workshop and choose **Confirm** within 20 seconds or use `/bge confirm`.
+**Inspector** in the center opens controls for the active profile. F6 works inside the menu. Choose **Find** to search for settings. Move keeps its dedicated Cut controls. On BG1, Remove also uses its native settings.
 
-The bottom field shows pending changes. Edit the values directly or replace the whole field with `shape=cone size=7,5,7 shell=1`. Leave out `/bge set`. Tiles and tabs keep other pending options. **Apply** sends the changes for server validation. Check chat or **Tools → Settings** for the server result. The X beside Apply clears the draft. The top X closes the screen and discards unsent edits. Scroll the middle of the panel on smaller screens.
+On BG2, aim first. Choose **Build → Inspector → Shapes → Cone**. Adjust dimensions, choose **Hollow** and click **Preview**. Review the server cost and conflict count, then choose **Confirm** within 20 seconds. **Apply** saves settings separately when you want to keep editing. On BG1 use **Apply** with Build or Replace, then place using normal gadget controls.
 
-- **Shapes** offers shape cards, axis and shell controls. **Material** inserts a weighted palette.
-- **Align** stages grid, offsets and locks. **Pin hit**, **Air anchor** and **Unpin** act immediately on a clean draft.
-- **Filters** combines destination rules. Pick **Air**, **AND**, **NOT**, **Logs** for `mask=air&!#logs`. Press **Apply** after editing.
-- **Tools** cycles eight slots. Select a slot before **Save** or **Load**. **Finish**, **Undo** and **Redo** each prepare a preview for **Confirm**. **Limits** shows current server caps.
-- **Library** lists four files per page. Use **Access** to check upload permission. Finish or discard pending edits before opening files.
+## Selecting and moving
+
+In BG2 choose **Select** and the native Copy action. Close the menu, right-click the first corner and Shift + right-click the other. Copy captures the template using the existing storage rules. Open **Select** again. **Place** switches to Paste and returns to the world. **Move** transfers the corners to Cut for review. It does not remove anything. Check the region before pressing **Cut selection**. Wait for the cut to finish, then right-click the destination once. An existing Cut buffer keeps priority and cannot be overwritten. Use the wheel's **Move** directly to avoid creating a copy. BG1 retains separate Copy and Cut selections.
+
+Choose **Select → Library** on BG2 or **Select → Inspector** on BG1. Use **Access** to check upload permission. Type part of a name or `*` for favorites, then **Go**. Switch to the native Paste action for normal placement. The BG2 Select inspector also offers cropping, stamp spacing, rotation, material remapping and export controls.
+
+## Editing a plan
+
+- **Shapes** shows geometry cards, axis and shell controls. **Material** offers inventory block icons, common blocks, the native selected block or a 3:1 stone and andesite mix. Use **Advanced** for custom weights and block IDs.
+- **Align** stages grid, offsets and locks. **Pin hit**, **Air +5** and **Unpin** act immediately with a clean draft.
+- **Filters** combines destination rules. Pick **Air**, **AND**, **NOT**, **Logs** for `mask=air&!#logs`. **Link** keeps connected positions. **Type** inserts a family variant.
+- **Tools** cycles eight slots. Choose a slot before **Save** or **Load**. **Finish**, **Undo** and **Redo** open a review before they run. **Limits** shows server caps.
+- **Advanced** opens the exact options field. Enter `shape=cone size=7,5,7 shell=1` without a command prefix. The small X beside Apply discards unsent edits. Switching tabs retains the draft. Scroll when space is tight.
+
+White sparkles while editing on BG2 sample up to 64 geometric positions for shapes within the local 4,096-cell budget. They do not check materials, masks, protection or reach. **Preview** saves edits, then asks the server to calculate the actual plan. Use **Apply** first for a draft over 200 characters. You can edit or close the review without placing blocks. Settings already sent remain saved. Server results take precedence over the local sketch.
 
 On BG2, a workshop preview never places blocks by itself. Green particles sample accepted positions, smoke marks filtered cells and flames mark nearby conflicts. The server samples at most 192 accepted positions and 32 of each other type. When BG2 cannot supply all items, white sparks mark up to 32 positions beyond what you carry. Linked storage may cover some of these positions. The chat counts cover the whole request. To preview an elevated build without support, look toward the desired center and run `/bge anchor 5`. Clear it with `/bge clear`. The server derives the anchor from your view, checks loaded chunks and applies BG2's current ray-trace distance multiplied by the Multitool setting. All positions must be within reach. Grid and offset apply to the anchor.
 
@@ -108,7 +124,7 @@ Every line below changes settings only. Preview and confirm separately. Options 
 
 ## Copy, selection and stamping
 
-Select Copy/Paste, capture the source normally, or open Library to search the client folder `building_gadgets_extra/structures` four files at a time. Open and Export still use the OS dialogs. Imports use the original bounded upload and NBT validation path. Library entries are direct regular .nbt files only.
+Choose Select, capture the source normally, or open Library to search the client folder `building_gadgets_extra/structures` four files at a time. Open and Export still use the OS dialogs. Imports use the original bounded upload and NBT validation path. Library entries are direct regular .nbt files only.
 
 ```text
 /bge set trim=1 crop=1,0,0;0,0,1 origin=min turn=1
@@ -129,8 +145,8 @@ Each preview reports affected positions, FE and item types. BG2 charges using th
 
 Survival reversals use BG2's placement, exchange or removal path again. They charge FE and materials and use upstream return rules. Changes after preview require another preview. A second check runs before each queued block. If a position changed, it is skipped. Only observed render transitions enter workshop history. BG2 can reject individual blocks or consume energy before an interruption. This is not an atomic rollback of inventory, FE or neighbor updates.
 
-For finishing, put an axe, hoe or shovel in the offhand. Aim at an exposed log or soil surface, choose Preview finishing or `/bge finish`, then confirm. Vanilla use handles durability. Packs can opt in additional item/block pairs using the item tag `buildinggadgetsextra:finishing_tools` and block tag `buildinggadgetsextra:finishable`. Only opt in safe right-click actions. Finishing has no automatic undo.
+For finishing, put an axe, hoe or shovel in the offhand. Aim at an exposed log or soil surface, choose **Tools → Finish** or `/bge finish`, then confirm with **Finish** on the review bar or `/bge confirm`. Vanilla use handles durability. Packs can opt in additional item/block pairs using the item tag `buildinggadgetsextra:finishing_tools` and block tag `buildinggadgetsextra:finishable`. Only opt in safe right-click actions. Finishing has no automatic undo.
 
 ## Forge 1.16.5
 
-BG1 owns world copying through Max Copy Dimensions and OverrideCopySize. Maximum allowed Range defaults to 15 and supports 1–32. Extra's maxCopyVolume controls structure imports. The F6 screen supplies shape geometry, grid, offset, settings slots and four files per library page. Build and Exchange feed the existing BG1 preview, validator and placement path. Use normal gadget input to commit, and reset to resume native geometry. The modern workshop planner, material rules, server confirmation, finishing and separate history are unavailable on this port.
+BG1 owns world copying through Max Copy Dimensions and OverrideCopySize. Maximum allowed Range defaults to 15 and supports 1–32. Extra's maxCopyVolume controls structure imports. The inspector supplies shape geometry, grid, offset, settings slots and four files per library page. Build and Exchange feed the existing BG1 preview, validator and placement path. Use normal gadget input to commit, and reset to resume native geometry. The modern workshop planner, material rules, server confirmation, finishing and separate history are unavailable on this port.

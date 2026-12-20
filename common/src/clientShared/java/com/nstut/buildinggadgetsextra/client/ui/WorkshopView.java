@@ -1,6 +1,7 @@
 package com.nstut.buildinggadgetsextra.client.ui;
 
 import com.nstut.buildinggadgetsextra.common.ExtraConstants;
+import com.nstut.buildinggadgetsextra.common.MultitoolMode;
 import com.nstut.buildinggadgetsextra.common.TemplateLibrary;
 import com.nstut.buildinggadgetsextra.common.planner.Geometry;
 import com.nstut.buildinggadgetsextra.common.planner.WorkshopDraft;
@@ -31,10 +32,102 @@ public final class WorkshopView {
     private final Consumer<Path> load;
     private final Path folder;
     private final Signal<String> draft=Signals.of(""), search=Signals.of("");
+    private final Signal<String> query=Signals.of("");
+    private VStack results;
     private final Map<String,ButtonWidget> shapes=new HashMap<>();
     private String filter="", join="&", notice="", lastShape="";
-    private int tab,page,slot=1;
-    private boolean negate,compact,narrow;
+    private int tab,page,widthForCards,heightForCards,slot=1;
+    private boolean negate,compact,narrow,advanced;
+    private MultitoolMode profile=MultitoolMode.BUILD;
+    private String reviewing="",result="",request="";
+    private long deadline;
+    private boolean approved;
+    private TextWidget summary;
+    private String detail="";
+    private final Map<String,IconWidget> blocks=new LinkedHashMap<>();
+
+    public void material(String id,IconWidget icon) { blocks.putIfAbsent(id,icon); }
+
+    private void materials(VStack body) {
+        body.child(equal(button("Selected","Use gadget block",22,()->patch("palette=-")),
+                button("Mix 3:1","Stone and andesite",22,()->patch("palette=stone*3,andesite*1"))));
+        List<ButtonWidget> choices=new ArrayList<>();
+        for (Map.Entry<String,IconWidget> entry:blocks.entrySet()) {
+            String id=entry.getKey();
+            String name=id.substring(id.indexOf(':')+1).replace('_',' ');
+            ButtonWidget b=button(name,id,36,()->patch("palette="+id));
+            b.content(Ui.column(entry.getValue(),label(name)).gap(2).align(Alignment.CENTER).justify(Justification.CENTER));
+            choices.add(b);
+        }
+        grid(body,3,choices);
+    }
+
+    public void profile(MultitoolMode value) {
+        profile=value;
+        if (value==MultitoolMode.COPY_PASTE) tab=legacy?4:3;
+    }
+
+    public static int panelWidth(int screen) {
+        return screen>=470 ? Math.min(374,screen/2-6) : Math.min(screen-8,312);
+    }
+
+    public boolean reviewing() { return !request.isEmpty(); }
+    public String draft() { return draft.get(); }
+    public void libraryTab() { if (profile==MultitoolMode.COPY_PASTE) tab=4; }
+
+    private void review(String action) {
+        String value=draft.get().trim();
+        if (!action.equals("preview") && !ready()) return;
+        if (value.length()>200) { status("Apply first"); return; }
+        try { new WorkshopOptions(value); }
+        catch (IllegalArgumentException invalid) { status("Check options"); return; }
+        request=UUID.randomUUID().toString().replace("-","");
+        reviewing=action;
+        detail="";
+        result="Checking with server...";
+        approved=false;
+        deadline=System.nanoTime()+20000000000L;
+        refresh.run();
+        send.accept("review "+request+" "+action+(value.isEmpty()?"":" "+value));
+    }
+
+    public boolean response(String marker,String message) {
+        if (!reviewing() || marker==null || !marker.startsWith("bge.review."+request+".")) return false;
+        if (marker.endsWith(".detail")) { detail=message; return true; }
+        approved=marker.endsWith(".ready") && System.nanoTime()<deadline;
+        result=message;
+        if (!approved) deadline=0;
+        if (approved) {
+            restore(draft.get());
+            draft.set("");
+        }
+        refresh.run();
+        return true;
+    }
+
+    public void tick() {
+        if (!reviewing() || summary==null) return;
+        long seconds=(deadline-System.nanoTime()+999999999L)/1000000000L;
+        if (seconds<=0 && deadline!=0) {
+            approved=false; deadline=0; result="Expired - preview again"; refresh.run();
+        } else if (approved) summary.setText(result+"  /  "+seconds+"s");
+    }
+
+    private UIComponent reviewBar() {
+        summary=label(result).color(approved?MINT:WHITE);
+        summary.tooltip(result);
+        TextWidget details=label(detail).color(0xFFB2CBE0);
+        if (!detail.isEmpty()) details.tooltip(detail);
+        ButtonWidget confirm=action("check",reviewing.equals("preview")?"Confirm":reviewing.equals("finish")?"Finish":reviewing.equals("undo")?"Undo":"Redo",
+                "Commit this server preview",()->{
+                    if (approved && System.nanoTime()<deadline) exit("accept "+request);
+                });
+        confirm.setColors(ACTIVE,0xFF168674);
+        confirm.enabled(approved);
+        return new Panel().radius(6).padding(6).colors(INK,0xFF456474).child(Ui.column(summary,details,
+                equal(action("undo","Edit","Return to inspector",()->{request="";refresh.run();}),
+                        action("remove","Close","Leave without placing",close),confirm)).gap(5));
+    }
     private TextWidget feedback;
     private final TextWidget[] dimensions=new TextWidget[3];
     private String lastSize="", lastAxis="y";
@@ -71,11 +164,12 @@ public final class WorkshopView {
         this.load=load;
         this.open=open;
         this.save=save;
+        query.subscribe(value -> { if (results!=null) updateSearch(value); });
         draft.subscribe(value -> {
             String selected=WorkshopDraft.option(value,"shape",lastShape);
             updateDimensions();
             shapes.forEach((key,button)->highlight(button,key.equals(selected)));
-            status(value.trim().isEmpty() ? "" : "Apply changes");
+            status(value.trim().isEmpty() ? "" : "Edited");
         });
     }
 
@@ -105,8 +199,8 @@ public final class WorkshopView {
     }
 
     private ButtonWidget tile(String art,String title,String tip,Runnable click) {
-        int size=compact?20:30;
-        ButtonWidget b=button(title,tip,size+18,click);
+        int size=compact?16:heightForCards<340?22:28;
+        ButtonWidget b=button(title,tip,size+(compact?12:16),click);
         b.content(Ui.column(icon(art,size),label(title)).gap(2).align(Alignment.CENTER).justify(Justification.CENTER));
         b.setColors(TILE,art.equals("remove")?0xFF7B403F:HOVER);
         return b;
@@ -133,6 +227,11 @@ public final class WorkshopView {
     }
 
     private void patch(String text) {
+        if (!advanced && (text.startsWith("palette=") || text.startsWith("crop=") || text.startsWith("repeat=")
+                || text.startsWith("remap=") || text.startsWith("variant=") || text.startsWith("offset="))) {
+            advanced=true;
+            refresh.run();
+        }
         try { draft.set(WorkshopDraft.merge(draft.get(),text)); }
         catch (IllegalArgumentException error) { status(error.getMessage()); }
     }
@@ -169,22 +268,64 @@ public final class WorkshopView {
         }
     }
 
+    private boolean visibleTab(int i) {
+        if (profile==MultitoolMode.COPY_PASTE) return legacy ? i==4 : i!=0 && i!=5;
+        if (i==4 || (legacy && i==2)) return false;
+        return i!=5 || (!legacy && profile!=MultitoolMode.DESTRUCTION);
+    }
+
+    private void result(String term,String icon,String name,String keywords,int page,Runnable choose) {
+        if (!visibleTab(page) || !(name+" "+keywords).toLowerCase(Locale.ROOT).contains(term)) return;
+        results.child(action(icon,name,keywords,()->{
+            tab=page;
+            if (choose!=null) choose.run();
+            refresh.run();
+        }));
+    }
+
+    private void updateSearch(String input) {
+        results.clearChildren();
+        String term=input.trim().toLowerCase(Locale.ROOT);
+        result(term,"cube","Shapes","dimensions size shell hollow solid axis",0,null);
+        result(term,"palette","Materials","block palette mix weights inventory",5,null);
+        result(term,"move","Align",legacy?"grid offset":"grid offset anchor pin lock relative",1,null);
+        result(term,"filter","Filters","mask source connected tags remap variant",2,null);
+        result(term,"tools","Tools",legacy?"presets save load settings reset":"presets slots save load settings limits finish reset",3,null);
+        if (profile==MultitoolMode.COPY_PASTE && !legacy)
+            result(term,"stamp","Stamp tools","crop rotate trim pivot repeat export",3,null);
+        result(term,"files","Library","import upload access template export favorites",4,null);
+        if (!term.isEmpty() && visibleTab(0)) for (Geometry.Shape shape:Geometry.Shape.values()) {
+            String key=shape.name().toLowerCase(Locale.ROOT);
+            result(term,key,"Choose "+key,"shape",0,()->chooseShape(shape));
+        }
+        if (results.childCount()==0) results.child(label("No matches for this tool"));
+    }
+
+    private void chooseShape(Geometry.Shape shape) {
+        try { draft.set(WorkshopDraft.shape(shape,draft.get(),lastSize)); }
+        catch (IllegalArgumentException error) { status(error.getMessage()); }
+    }
+
     public UIComponent build(int width,int height) {
-        compact=height<276;
-        narrow=width<390;
+        if (reviewing()) return reviewBar();
+        compact=height<300;
+        widthForCards=width; heightForCards=height;
+        narrow=width<360;
         shapes.clear();
+        results=null;
         Arrays.fill(dimensions,null);
         feedback=label(notice).color(MINT);
-        HStack header=Ui.row(icon("cube",16),new TextWidget("Workshop").color(WHITE),
-                feedback.flex(),button("X","Close workshop",18,close).width(22)).gap(5).align(Alignment.CENTER);
+        HStack header=Ui.row(icon("cube",16),new TextWidget(ProfileControls.name(profile)+"  /  Inspector").color(WHITE),
+                feedback.flex(),button("Find","Find settings for this tool",18,()->{tab=6;query.set("");refresh.run();}).width(32),
+                button("X","Close inspector",18,close).width(22)).gap(5).align(Alignment.CENTER);
         HStack tabs=new HStack().gap(3);
         for(int i=0;i<TABS.length;i++) {
-            if (legacy && i==2) continue;
+            if (!visibleTab(i)) continue;
             final int index=i;
             Runnable select=()->{tab=index;status("");refresh.run();};
             ButtonWidget b=narrow?button(TABS[i],"",22,select):action(ICONS[i],TABS[i],"",select);
             b.setColors(0xFF182636,ACTIVE);
-            b.setActive(i==tab);
+            b.setActive(i==tab || i==0 && tab==5);
             tabs.child(b.flex());
         }
         VStack body=new VStack().gap(4);
@@ -194,27 +335,35 @@ public final class WorkshopView {
             case 2: filters(body); break;
             case 3: tools(body); break;
             case 4: library(body); break;
+            case 5: materials(body); break;
+            case 6:
+                results=new VStack().gap(3);
+                updateSearch(query.get());
+                body.child(results);
+                break;
             default: throw new IllegalStateException();
         }
-        VStack root=Ui.column(header,tabs,new ScrollView(body).flex()).gap(compact?4:6);
+        VStack root=Ui.column(header,tabs).gap(compact?4:6);
+        if (tab==6) root.child(new TextField(query).maxLength(48).placeholder("Search this tool"));
+        root.child(new ScrollView(body).flex());
         if (tab==4) {
             root.child(equal(action("files","Open","Choose an external NBT file",()->{if(ready()) open.run();}),
                     action("save","Export","Save the current template",()->{if(ready()) save.run();}),
                     action("lock","Access","Check server upload permission",()->run("uploads"))));
-        } else {
-            TextField options=new TextField(draft).maxLength(WorkshopDraft.MAX_LENGTH)
-                    .placeholder("Choose a tile or enter options");
+        } else if (tab!=6) {
+            UIComponent options=advanced?new TextField(draft).maxLength(WorkshopDraft.MAX_LENGTH)
+                    .placeholder("Enter options"):button("Advanced","Edit exact values and block IDs",24,()->{advanced=true;refresh.run();});
             ButtonWidget apply=action("check","Apply","Send edited settings to the server",this::apply);
             apply.setColors(ACTIVE,0xFF168674);
-            root.child(Ui.row(options.flex(),button("X","Discard pending edits",24,()->draft.set("")).width(24),
-                    apply.width(64)).gap(4));
+            ButtonWidget more=button("Done", "Toggle exact values",24,()->{advanced=!advanced;refresh.run();});
+            HStack editor=Ui.row(options.flex()).gap(4);
+            if(advanced) editor.child(more.width(36));
+            root.child(editor.child(button("X","Discard pending edits",24,()->{draft.set("");negate=false;join="&";}).width(24)).child(apply.width(64)));
             if (!legacy) {
-                ButtonWidget preview=action("eye","Preview","Review cost and positions",()->run("preview"));
-                preview.setColors(0xFF214E75,0xFF306DA0);
-                ButtonWidget confirm=action("check","Confirm","Commit the last server preview",()->run("confirm"));
-                confirm.setColors(ACTIVE,0xFF168674);
-                root.child(equal(action("undo","Undo","Preview undo",()->run("undo")),
-                        action("redo","Redo","Preview redo",()->run("redo")),preview,confirm));
+                ButtonWidget preview=action("eye","Preview","Apply edits and check cost in the world",()->review("preview"));
+                preview.setColors(ACTIVE,0xFF168674);
+                root.child(equal(action("undo","Undo","Review undo",()->review("undo")),
+                        action("redo","Redo","Review redo",()->review("redo")),preview));
             }
         }
         return new Panel().radius(7).padding(compact?7:10).colors(INK,0xFF456474).child(root);
@@ -225,17 +374,14 @@ public final class WorkshopView {
         for (Geometry.Shape s:Geometry.Shape.values()) {
             String key=s.name().toLowerCase(Locale.ROOT);
             String title=key.substring(0,1).toUpperCase(Locale.ROOT)+key.substring(1);
-            ButtonWidget b=tile(key,title,"Edit "+key+" dimensions",()->{
-                try { draft.set(WorkshopDraft.shape(s,draft.get(),lastSize)); }
-                catch (IllegalArgumentException error) { status(error.getMessage()); }
-            });
+            ButtonWidget b=tile(key,title,"Edit "+key+" dimensions",()->chooseShape(s));
             highlight(b,key.equals(WorkshopDraft.option(draft.get(),"shape",lastShape)));
             shapes.put(key,b);
             cells.add(b);
         }
-        cells.add(legacy ? tile("grid","Grid","Grid interval",()->patch("grid=2")) :
-                tile("palette","Material","Weighted palette • edit block IDs and weights",()->patch("palette=stone*3,andesite*1")));
-        grid(body,narrow?4:6,cells);
+        if (profile!=MultitoolMode.DESTRUCTION) cells.add(legacy ? tile("grid","Grid","Grid interval",()->patch("grid=2")) :
+                tile("palette","Material","Choose a block or a weighted mix",()->{tab=5;refresh.run();}));
+        grid(body,widthForCards<360?4:6,cells);
         HStack adjusters=new HStack().gap(4);
         for(int i=0;i<3;i++) {
             final int axis=i;
@@ -262,7 +408,7 @@ public final class WorkshopView {
                 tile("move","Offset","Nudge X, Y and Z",()->patch("offset=0,1,0")),
                 tile("axis","Reset XYZ","Clear grid and offset",()->patch(legacy?"grid=1 offset=-":"grid=1 offset=- relative=- lock=-"))));
         if (legacy) return;
-        body.child(equal(tile("air","Air anchor","Pin five blocks ahead",()->run("anchor 5")),
+        body.child(equal(tile("air","Air +5","Pin five blocks ahead",()->run("anchor 5")),
                 tile("pin","Pin hit","Pin the targeted position",()->run("anchor")),
                 tile("remove","Unpin","Release the anchor",()->run("clear")),
                 tile("target","Relative","Snap relative to anchor",()->patch("relative=1"))));
@@ -282,7 +428,7 @@ public final class WorkshopView {
 
     private void filters(VStack body) {
         String[] tokens={"air","solid","selected","exact","offhand","replaceable","any","#logs"};
-        String[] names={"Air","Solid","Selected","Exact","Offhand","Replace","Any","Logs"};
+        String[] names={"Air","Solid","Target","Exact","Offhand","Replace","Any","Logs"};
         String[] art={"air","cube","target","lock","tools","swap","grid","tag"};
         List<ButtonWidget> cells=new ArrayList<>();
         for(int i=0;i<tokens.length;i++) {
@@ -294,10 +440,12 @@ public final class WorkshopView {
                 button("OR","Accept either term",22,()->{join="|";status("Next term: OR");}),
                 button("NOT","Invert next term",22,()->{negate=!negate;status(negate?"Next term: NOT":"");}),
                 button("Clear","Remove mask",22,()->{negate=false;join="&";patch("mask=-");})));
-        body.child(equal(action("chain",narrow?"Linked":"Connected","Only the island touching the anchor",()->patch("connected=1")),
-                action("grid","All","Include all islands",()->patch("connected=0")),
+        ButtonWidget link=action("chain",narrow?"Link":"Connected","Only the island touching the anchor",()->patch("connected=1"));
+        ButtonWidget all=action("grid","All","Include all islands",()->patch("connected=0"));
+        if (profile==MultitoolMode.DESTRUCTION) { body.child(equal(link,all)); return; }
+        body.child(equal(link,all,
                 action("swap","Remap","Change template materials",()->patch("remap=oak_planks>spruce_planks")),
-                action("family","Variant","Choose a block family variant",()->patch("variant=stairs properties=facing:north,half:bottom"))));
+                action("family","Type","Choose a block family variant",()->patch("variant=stairs properties=facing:north,half:bottom"))));
     }
 
     private void tools(VStack body) {
@@ -305,17 +453,18 @@ public final class WorkshopView {
                 action("save","Save","Store current settings",()->{if(ready())exit("save "+slot);}),
                 action("load","Load","Restore saved settings",()->run("load "+slot))));
         if (!legacy) {
-            body.child(equal(tile("crop","Crop","Trim low and high faces",()->patch("crop=0,0,0;0,0,0")),
-                    tile("pivot",narrow?"Trim":"Trim & pivot","Trim air and pivot at the minimum corner",()->patch("trim=1 origin=min")),
+            if(profile==MultitoolMode.COPY_PASTE) body.child(equal(tile("crop","Crop","Trim low and high faces",()->patch("crop=0,0,0;0,0,0")),
+                    tile("pivot","Trim","Trim air and pivot at the minimum corner",()->patch("trim=1 origin=min")),
                     tile("stamp","Stamp","Repeat along a vector",()->patch("repeat=3 step=5,0,0")),
                     tile("rotate","Rotate","Quarter turn around Y",()->patch("turn=1"))));
-            body.child(equal(action("tools","Finish","Preview offhand tool use",()->run("finish")),
+            body.child(equal(action("tools","Finish","Preview offhand tool use",()->review("finish")),
                     action("limits","Limits","Show active server limits",()->run("")),
                     action("show","Settings","Show current profile",()->run("show"))));
         }
         ButtonWidget reset=action("remove","Reset","Clear settings and anchor for this profile",()->run("reset"));
         reset.setColors(0xFF492F39,0xFF783F4A);
         if (legacy) body.child(equal(action("show","Settings","Show settings",()->run("show")),reset));
+        else if (profile!=MultitoolMode.COPY_PASTE) body.child(reset);
         else body.child(equal(button("Export remap","Export derived states",22,()->patch("export=1")),
                 button("Original","Export original template",22,()->patch("export=0")),reset));
     }
@@ -324,7 +473,7 @@ public final class WorkshopView {
         ButtonWidget next=button(">","Next page",22,()->{page++;refresh.run();}).enabled(false);
         Runnable find=()->{filter=search.get();page=0;refresh.run();};
         body.child(Ui.row(new TextField(search).maxLength(128).placeholder("Name or * for favorites").flex(),
-                button("Find","Search local templates",22,find).width(48),
+                button("Go","Search local templates",22,find).width(48),
                 button("<","Previous page",22,()->{page--;refresh.run();}).enabled(page>0).width(24),
                 label(""+(page+1)).width(26),
                 next.width(24)).gap(3).align(Alignment.CENTER));

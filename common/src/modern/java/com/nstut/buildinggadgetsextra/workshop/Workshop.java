@@ -31,7 +31,9 @@ import java.util.*;
 
 public final class Workshop {
     private record Key(UUID tool,MultitoolMode mode,String dimension) {}
-    private record Preview(String action,List<Change> changes,long expiry,Item offhand,String settings) {}
+    private record Preview(String action,List<Change> changes,long expiry,Item offhand,String settings,String receipt) {}
+    private String receipt="";
+    private long previewEnergy;
     private static final class Session {
         final Deque<List<Change>> undo=new ArrayDeque<>(),redo=new ArrayDeque<>();
         Preview pending;
@@ -107,9 +109,9 @@ public final class Workshop {
                 +" • "+Platform.CONFIG_PATH+" • Workshop "+ExtraConfig.PLAN_LIMIT.get()+" • /bge set shape=cone size=7,5,7 → /bge preview → /bge confirm"));
             return 1;
         });
-        for (String name:List.of("show","reset","set","save","load","anchor","clear","preview","confirm","undo","redo","finish")) {
+        for (String name:List.of("review","accept","show","reset","set","save","load","anchor","clear","preview","confirm","undo","redo","finish")) {
             var node=Commands.literal(name).executes(c->run(c.getSource().getPlayerOrException(),name,""));
-            if (Set.of("set","save","load","anchor").contains(name))
+            if (Set.of("review","accept","set","save","load","anchor").contains(name))
                 node.then(Commands.argument("options",StringArgumentType.greedyString()).executes(c ->
                         run(c.getSource().getPlayerOrException(),name,StringArgumentType.getString(c,"options"))));
             root.then(node);
@@ -135,16 +137,47 @@ public final class Workshop {
             new Workshop(p).execute(name,args);
             return 1;
         } catch (IllegalArgumentException | ArithmeticException error) {
-            p.sendSystemMessage(Component.literal("Workshop: "+error.getMessage()));
+            if (name.equals("review") && args.matches("[0-9a-f]{32} .*")) {
+                String id=args.substring(0,32);
+                p.sendSystemMessage(Component.literal("Inspector: "+error.getMessage())
+                        .withStyle(s -> s.withInsertion("bge.review."+id+".error")));
+            } else p.sendSystemMessage(Component.literal("Workshop: "+error.getMessage()));
             return 0;
         }
+    }
+
+    private void respond(String state,String text) {
+        player.sendSystemMessage(Component.literal(text).withStyle(s -> s.withInsertion("bge.review."+receipt+"."+state)));
     }
 
     private void say(String text) { player.sendSystemMessage(Component.literal(text)); }
     private String read(String key) { return Platform.read(tool,prefix+key); }
     private void write(String key,String value) { Platform.write(tool,prefix+key,value); session.pending=null; }
 
+    // A review never commits. Bind the on-screen confirmation to this exact request
+    // so a delayed click cannot accept a newer plan, even after changing screens.
     private void execute(String action,String args) {
+        if (action.equals("review")) {
+            String[] parts=args.split(" ",3);
+            if (parts.length<2 || !parts[0].matches("[0-9a-f]{32}") ||
+                    !Set.of("preview","undo","redo","finish").contains(parts[1]))
+                throw new IllegalArgumentException("Invalid review");
+            receipt=parts[0];
+            session.pending=null;
+            if (parts.length==3) {
+                if (!parts[1].equals("preview")) throw new IllegalArgumentException("Apply changes first");
+                execute("set",parts[2]);
+            }
+            Workshop active=parts.length==3 ? new Workshop(player) : this;
+            active.receipt=receipt;
+            active.review(parts[1],null);
+            return;
+        }
+        if (action.equals("accept")) {
+            if (session.pending==null || args.isBlank() || !args.equals(session.pending.receipt()))
+                throw new IllegalArgumentException("Preview again");
+            action="confirm";
+        }
         switch(action) {
             case "set","load" -> {
                 if (action.equals("set") && args.isBlank()) throw new IllegalArgumentException("Provide one or more key=value options");
@@ -155,7 +188,7 @@ public final class Workshop {
                 if(mode!=MultitoolMode.COPY_PASTE) next.geometry(ExtraConfig.PLAN_LIMIT.get());
                 if(action.equals("load")) restoreTools("preset"+Integer.parseInt(args));
                 write("settings",next.encode());
-                say(next.encode());
+                if (receipt.isEmpty()) say(next.encode());
             }
             case "reset","show" -> say(options.encode()+" • anchor "+read("anchor")+" • undo "+session.undo.size()+" • redo "+session.redo.size());
             case "save" -> {
@@ -228,16 +261,41 @@ public final class Workshop {
             if (!saved.startsWith(dimension+";")) throw new IllegalArgumentException("Different dimension. Clear anchor.");
             anchor=Blueprint.block(WorkshopOptions.vector(saved.substring(dimension.length()+1),-30000000,30000000));
         }
+        BlockPos result=align(anchor,options);
+        if(!blueprint.available(result)) throw new IllegalArgumentException("Origin unavailable or outside reach");
+        return result;
+    }
+
+    private static BlockPos align(BlockPos anchor,WorkshopOptions options) {
         int grid=options.number("grid",1,1,128);
         BlockPos base=options.number("relative",0,0,1)==1?anchor:BlockPos.ZERO;
         BlockPos shifted=anchor.offset(Blueprint.block(WorkshopOptions.vector(options.get("offset","0,0,0"),-128,128)));
         String locks=options.get("lock","");
         if (!locks.matches("[xyz]{0,3}")) throw new IllegalArgumentException("Lock x, y and/or z");
-        BlockPos result=new BlockPos(locks.contains("x")?anchor.getX():Geometry.snap(shifted.getX(),base.getX(),grid),
+        return new BlockPos(locks.contains("x")?anchor.getX():Geometry.snap(shifted.getX(),base.getX(),grid),
                 locks.contains("y")?anchor.getY():Geometry.snap(shifted.getY(),base.getY(),grid),
                 locks.contains("z")?anchor.getZ():Geometry.snap(shifted.getZ(),base.getZ(),grid));
-        if(!blueprint.available(result)) throw new IllegalArgumentException("Origin unavailable or outside reach");
-        return result;
+    }
+
+    /** Local geometry only. Material, reach, mask and conflict checks stay on the server. */
+    public static List<BlockPos> sketch(net.minecraft.world.entity.player.Player player,ItemStack tool,String draft) {
+        var mode=MultitoolState.getActiveMode(tool);
+        if (mode==MultitoolMode.CUT_PASTE || mode==MultitoolMode.COPY_PASTE) return List.of();
+        var settings=new WorkshopOptions(storedSettings(tool)+" "+draft);
+        if (settings.get("shape","").isEmpty()) return List.of();
+        String saved=Platform.read(tool,"BGEWorkshop1_"+mode.serializedName()+"_anchor");
+        BlockPos anchor;
+        if (saved.isEmpty()) {
+            var hit=VectorHelper.getLookingAt(player,tool);
+            if (hit.getType()!=HitResult.Type.BLOCK) return List.of();
+            anchor=mode==MultitoolMode.BUILD?hit.getBlockPos().relative(hit.getDirection()):hit.getBlockPos();
+        } else {
+            String prefix=player.level().dimension()+";";
+            if (!saved.startsWith(prefix)) return List.of();
+            anchor=Blueprint.block(WorkshopOptions.vector(saved.substring(prefix.length()),-30000000,30000000));
+        }
+        BlockPos origin=align(anchor,settings);
+        return Blueprint.sketch(player,tool,settings,origin);
     }
 
     private void review(String action,Preview pending) {
@@ -264,15 +322,17 @@ public final class Workshop {
         if (pending==null) {
             blueprint.filtered.stream().limit(32).forEach(p->Platform.mark(world,player,p,ParticleTypes.SMOKE));
             blueprint.conflicts.stream().limit(32).filter(blueprint::available).forEach(p->Platform.mark(world,player,p,ParticleTypes.FLAME));
-            say(action+" • "+changes.size()+" affected • "+blueprint.filtered.size()+" filtered • "+blueprint.conflicts.size()+" conflicts");
+            if (receipt.isEmpty()) say(action+" • "+changes.size()+" affected • "+blueprint.filtered.size()+" filtered • "+blueprint.conflicts.size()+" conflicts");
         }
         if(changes.isEmpty()) throw new IllegalArgumentException("No targets. Check material, profile and mask.");
         if (!finish && !resources(changes,pending==null)) throw new IllegalArgumentException("Missing materials or FE");
         if (pending==null) {
             int stride=Math.max(1,(changes.size()+191)/192);
             for(int i=0;i<changes.size();i+=stride) Platform.mark(world,player,changes.get(i).pos(),ParticleTypes.HAPPY_VILLAGER);
-            session.pending=new Preview(action,changes,world.getGameTime()+400,player.getOffhandItem().getItem(),options.encode());
-            say("Confirm within 20 seconds with /bge confirm");
+            session.pending=new Preview(action,changes,world.getGameTime()+400,player.getOffhandItem().getItem(),options.encode(),receipt);
+            if (receipt.isEmpty()) say("Confirm within 20 seconds with /bge confirm");
+            else respond("ready",changes.size()+" blocks  /  "+(finish?"Offhand tool":previewEnergy+" FE")
+                    +"  /  "+blueprint.conflicts.size()+" conflicts");
             return;
         }
         if (finish) {
@@ -319,12 +379,19 @@ public final class Workshop {
         }
         if (counts.size()>128) throw new IllegalArgumentException("At most 128 material types");
         if (show) {
-            say(energy+" FE • "+counts.size()+" material types");
+            previewEnergy=energy;
+            if (receipt.isEmpty()) say(energy+" FE • "+counts.size()+" material types");
             counts.forEach((item,count)->{
                 int carried=player.getInventory().countItem(item);
-                say(count+" × "+BuiltInRegistries.ITEM.getKey(item)
+                if (receipt.isEmpty() || !player.isCreative() && carried<count) say(count+" × "+BuiltInRegistries.ITEM.getKey(item)
                         +(player.isCreative() || carried>=count?"":" (short "+(count-carried)+" in inventory)"));
             });
+        }
+        if (show && !receipt.isEmpty()) {
+            var cost=counts.entrySet().stream().limit(3).map(e->e.getValue()+" x "+
+                    BuiltInRegistries.ITEM.getKey(e.getKey()).getPath().replace('_',' ')).toList();
+            respond("detail",String.join("  /  ",cost)+(counts.size()>3?" +"+(counts.size()-3)+" more":"")
+                    +(blueprint.filtered.isEmpty()?"":"  /  "+blueprint.filtered.size()+" skipped"));
         }
         if (player.isCreative()) return true;
         var bound=GadgetNBT.getBoundPos(tool);

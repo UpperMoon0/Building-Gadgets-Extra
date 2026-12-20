@@ -14,10 +14,11 @@ import java.util.function.Consumer;
 /** The same real network/GUI lifecycle runs on integrated and dedicated servers on every BG2 port. */
 public final class CutPasteRoundTrip {
     private enum Stage { START, CLEAR_READY, EMPTY_CLEAR, TYPED_COORDINATES, CLEARED_SELECTION, TERRAIN, FIRST_CORNER, SECOND_CORNER, PASTE_MENU, FULLSCREEN, WINDOWED, REOPEN,
-        BUILD_PROFILE, CUT_PROFILE, DESTINATION, PASTED, FINISHED }
+        BUILD_PROFILE, CUT_PROFILE, DESTINATION, PASTED, SELECT, MOVE_REVIEW, MOVE_CLEAR, FINISHED }
     private Stage stage=Stage.START;
     private int ticks,settle;
     private UUID gadget,buffer;
+    private BlockPos transferStart,transferEnd;
     private final List<String> steps=new ArrayList<>();
     private Consumer<ButtonWidget> click;
     private Consumer<String> capture;
@@ -122,6 +123,31 @@ public final class CutPasteRoundTrip {
                     open();require(screen().toolSettings().kind().equals("copy"),"Paste did not restore selection controls");
                     require(!button("Cut selection").isEnabled(),"Cut remained enabled after Paste");geometry();
                     steps.add("buffer_consumed");steps.add("returned_to_selection");capture.accept("cut-after-paste.png");
+                    select(MultitoolMode.COPY_PASTE);next(Stage.SELECT);break;
+                case SELECT:
+                    if (MultitoolState.getActiveMode(held())!=MultitoolMode.COPY_PASTE ||
+                            screen().toolSettings()==null || !screen().toolSettings().kind().equals("copy")) break;
+                    // Reuse the range scenario's seeded corners without rewriting its clipboard.
+                    if (find(screen().uiRuntime().root(),"Move")==null) break;
+                    transferStart=GadgetNBT.getCopyStartPos(held());
+                    transferEnd=GadgetNBT.getCopyEndPos(held());
+                    require(!transferStart.equals(GadgetNBT.nullPos) && !transferEnd.equals(GadgetNBT.nullPos),"missing Copy corners");
+                    capture.accept("select-actions.png");
+                    click.accept(button("Move"));next(Stage.MOVE_REVIEW);break;
+                case MOVE_REVIEW:
+                    if (MultitoolState.getActiveMode(held())!=MultitoolMode.CUT_PASTE ||
+                            screen().toolSettings()==null || !screen().toolSettings().kind().equals("copy")) break;
+                    require(!GadgetNBT.hasCopyUUID(held()),"transferring corners started a cut");
+                    // Forge publishes the stack before the render hook replaces the Copy screen.
+                    ButtonWidget review=find(screen().uiRuntime().root(),"Cut selection");
+                    if (review==null || !review.isEnabled() || !transferStart.equals(GadgetNBT.getCopyStartPos(held()))
+                            || !transferEnd.equals(GadgetNBT.getCopyEndPos(held()))) break;
+                    capture.accept("move-review.png");
+                    click.accept(button("Clear selection"));next(Stage.MOVE_CLEAR);break;
+                case MOVE_CLEAR:
+                    if (!GadgetNBT.nullPos.equals(GadgetNBT.getCopyStartPos(held())) ||
+                            !GadgetNBT.nullPos.equals(GadgetNBT.getCopyEndPos(held()))) break;
+                    require(!GadgetNBT.hasCopyUUID(held()),"clearing transferred corners created a buffer");
                     CutFlowEvidence.pass("client",gadget,buffer,mc().getSingleplayerServer()==null,steps);next(Stage.FINISHED);break;
                 case FINISHED:return true;
             }

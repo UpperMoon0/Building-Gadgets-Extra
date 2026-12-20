@@ -24,7 +24,7 @@ For multiplayer qualification, use two authenticated players and a known templat
 
 Run common tests once. Run the shared version contracts on each port because their classpaths and packaged resources differ. Run the script tests, verify_bg2_dependency_contract.py and verify_copy_gui_mixin.py for each built JAR. Run runGameTestServer on each BG2 port. To prove the effective file setting, set maxCopyVolume to 1000000 at the path in the [guide](workshop.md) and export BGE_TEST_COPY_LIMIT=1000000 before running GameTests. The optional variable is an assertion only. It never configures the mod.
 
-CopyChecks shares native wire round trips and malformed input cases. WorkshopChecks exercises selection bounds, range, deterministic planning, connected masks, family selection, remapping, a changed cell in a live BG2 queue and vanilla finishing. The integrated client fixture opens the workshop and exercises upstream Copy and Cut. A passing screen-open check does not validate every button.
+CopyChecks shares native wire round trips and malformed input cases. WorkshopChecks exercises selection bounds, range, deterministic planning, connected masks, family selection, remapping, a changed cell in a live BG2 queue and vanilla finishing. The integrated client fixture opens the inspector and exercises upstream Copy and Cut. A passing screen-open check does not validate every button.
 
 The [roadmap](https://github.com/UpperMoon0/Building-Gadgets-Extra/issues/18) still needs acceptance work. Keep these cases open during pack testing.
 
@@ -40,8 +40,12 @@ The [roadmap](https://github.com/UpperMoon0/Building-Gadgets-Extra/issues/18) st
 
 Forge 1.16.5 has a smaller BG1 feature set. See the guide before installing.
 
-## OpenUI workshop
+## OpenUI inspector
 
 All ports share WorkshopView and WorkshopDraft. The two adapters connect OpenUI to the port's command and structure file handlers. The upstream gadget screens and OS file pickers remain external. To regenerate the 192 px artwork and texture filtering metadata, compile common and run `java -cp common/build/classes/java/main scripts/WorkshopArt.java` from the repository root with JDK 21. Shape cards sample the planner geometry.
 
 The BG2 integrated client fixture uses OpenUI hit testing to select cards, adjust dimensions, compose masks, switch tabs, cycle slots and retain a draft across Library. Run the target's `runClientIntegrationTest` with `-PuiScreenshots` for captures. Forge 1.20.1 additionally exercises a 320 × 240 layout. These fixture clicks do not submit world edits or upload a structure.
+
+The review command combines a settings edit with the existing planner. It constructs the preview from the newly stored options. A request ID ties the floating confirmation control to the active server preview. The server rechecks tool, dimension, player, resources, changes and expiry. The regular /bge workflow remains supported.
+
+The integrated fixture checks search, a material selection and a two-cell review without committing it. After a normal Cut/Paste cycle, it also sends the existing Copy corners to Move, checks that no Cut buffer exists, then clears the corners. WorkshopChecks verifies a mismatched ID cannot consume the pending action, a valid ID executes once and replay fails. Gesture tests cover five directions, the center and tap timing. Manual checks still needed include physical key release across input devices, high-latency selection transfers and a live 1.16.5 client.

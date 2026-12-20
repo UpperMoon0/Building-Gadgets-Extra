@@ -49,10 +49,10 @@ The mod and [PacketWeave 0.1.3+](https://github.com/UpperMoon0/PacketWeave) must
 
 The Builder's Multitool keeps each virtual gadget profile independent while sharing a single physical FE battery. Fresh profiles start on the intended native Building Gadgets mode: Build To Me for Build, Surface for Exchange, Copy for Copy/Paste, and Cut for Cut/Paste.
 
-To move blocks with the **Cut/Paste** profile:
+Choose **Move** to use the Cut/Paste profile.
 
 1. Right-click the first corner, then Shift + right-click the opposite corner.
-2. Open the menu and press **Cut selection**. The button stays disabled until both corners are selected.
+2. Open the wheel, choose **Move** and press **Cut selection**. The button stays disabled until both corners are selected.
 3. The tool automatically enters Paste and the menu shows placement instructions. Wait for the cut to finish, close the menu, aim at the destination, and right-click to paste once.
 4. After pasting, the tool returns to selecting a new area. Switching profiles preserves cut contents until they are pasted; a second cut cannot replace them.
 
@@ -156,11 +156,21 @@ All Rights Reserved.
 
 Set `uploadPolicy=OPERATORS` in `config/buildinggadgetsextra-uploads.properties` on the server and restart to restrict .nbt imports to operators and optional moderator UUIDs. Use `DISABLED` to block all uploads. Without the file, uploads remain open. Check your access with `/bge uploads`. Exports remain available.
 
-### Multitool workshop
+### Multitool controls
 
-**Build** is the hammer on the wheel. Select it to place blocks with the normal gadget controls. **Workshop** opens a planner for the active profile. On BG2, you can keep Build selected, design a shape in Workshop and review the cost before committing. Switching to Copy lets you work with templates instead. Cut stays locked to its native workflow.
+Tap the gadget menu key (G by default) for the wheel. Hold for at least 180 ms, point beyond the center and release to switch directly. A tap or a release near the center leaves the wheel open. The top-left HUD follows your held Multitool.
 
-Choose a profile on the Multitool wheel and click **Workshop** or press **F6**. On BG2, select **Shapes → Cone**, set X, Y and Z to 7, 5 and 7 with the stepper buttons, then choose **Hollow**, **Apply** and **Preview**. Use **Align** for anchors and grid snapping. Check the highlighted positions and server cost summary before confirming. **Filters** builds masks, **Tools** manages presets and stamp controls, and **Library** browses local templates. The ordinary right-click workflow remains available. On 1.16.5, the workshop supplies Build/Exchange shapes to BG1's preview and placement and includes the local library.
+| Wheel | Use |
+|---|---|
+| Build | Place blocks with ordinary right-click controls or plan a shape. |
+| Replace | Exchange existing blocks using the Exchange profile. |
+| Select | Copy a region, paste a template or open the library. |
+| Move | Review a Cut selection and place it once. |
+| Remove | Adjust the Destruction profile. |
+
+**Inspector** in the center opens controls for the active profile. F6 works inside the menu. Choose **Find** to search for settings. Move keeps its dedicated Cut controls. On BG1, Remove also uses its native settings.
+
+On BG2, aim first. Choose **Build → Inspector → Shapes → Cone**. Adjust dimensions, choose **Hollow** and click **Preview**. Review the server cost and conflict count, then choose **Confirm** within 20 seconds. **Apply** saves settings separately when you want to keep editing. On BG1 use **Apply** with Build or Replace, then place using normal gadget controls.
 
 See [the pack and player guide](docs/workshop.md) for limits, examples, version differences and fallback behavior.
 
