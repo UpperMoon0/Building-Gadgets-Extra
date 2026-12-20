@@ -11,6 +11,7 @@ import com.direwolf20.buildinggadgets2.util.GadgetUtils;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
 import com.direwolf20.buildinggadgets2.util.datatypes.TagPos;
 import com.nstut.buildinggadgetsextra.common.ExtraConstants;
+import com.nstut.buildinggadgetsextra.common.StructureUploadPolicy;
 import com.nstut.buildinggadgetsextra.common.MultitoolMode;
 import com.nstut.buildinggadgetsextra.common.StructureLimits;
 import com.nstut.buildinggadgetsextra.setup.ExtraConfig;
@@ -50,6 +51,12 @@ public final class NativeStructureBridge {
             message(player, ExtraConstants.NO_TEMPLATE);
             return null;
         }
+        try {
+            source = com.nstut.buildinggadgetsextra.workshop.Workshop.export(player, gadget, source);
+        } catch (IllegalArgumentException invalid) {
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("Workshop export: " + invalid.getMessage()));
+            return null;
+        }
         int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
         int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
         for (StatePos entry : source) {
@@ -85,7 +92,22 @@ public final class NativeStructureBridge {
         }
     }
 
+    public static boolean isUploadOperator(ServerPlayer player) {
+        return player.hasPermissions(2);
+    }
+
+    public static void denyUpload(ServerPlayer player) {
+        message(player, ExtraConstants.STRUCTURE_UPLOAD_DENIED);
+    }
+
+    private static boolean allowImport(ServerPlayer player) {
+        if (StructureUploadPolicy.current().allows(player.getUUID(), isUploadOperator(player))) return true;
+        denyUpload(player);
+        return false;
+    }
+
     public static void importStructure(ServerPlayer player, String name, byte[] bytes) {
+        if (!allowImport(player)) return;
         ItemStack gadget = importGadget(player);
         if (gadget == null) return;
         final StructureTemplate template;
@@ -106,7 +128,7 @@ public final class NativeStructureBridge {
         int sizeY = template.getSize().getY();
         int sizeZ = template.getSize().getZ();
         long volume = StructureLimits.checkedVolume(sizeX, sizeY, sizeZ, ExtraConfig.maxCopyVolume());
-        if (volume < 0) {
+        if (!StructureLimits.fitsIndexArray(volume)) {
             message(player, ExtraConstants.STRUCTURE_TOO_LARGE, name);
             return;
         }
@@ -147,6 +169,7 @@ public final class NativeStructureBridge {
 
         UUID gadgetId = GadgetNBT.getUUID(gadget);
         BG2Data data = BG2Data.get(player.server.overworld());
+        if (!allowImport(player)) return;
         data.addToCopyPaste(gadgetId, blocks);
         data.addToTEMap(gadgetId, new ArrayList<>());
         GadgetNBT.setCopyUUID(gadget);

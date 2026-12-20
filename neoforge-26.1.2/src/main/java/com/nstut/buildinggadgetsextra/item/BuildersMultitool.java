@@ -104,6 +104,9 @@ public final class BuildersMultitool extends GadgetCopyPaste {
 
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        if (hand==InteractionHand.MAIN_HAND && !player.isShiftKeyDown()
+                && com.nstut.buildinggadgetsextra.workshop.Workshop.usePlan(player))
+            return InteractionResult.SUCCESS;
         return switch (MultitoolState.getActiveMode(player.getItemInHand(hand))) {
             case BUILD -> Registration.Building_Gadget.get().use(level, player, hand);
             case EXCHANGING -> Registration.Exchanging_Gadget.get().use(level, player, hand);
@@ -137,6 +140,7 @@ public final class BuildersMultitool extends GadgetCopyPaste {
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display,
                                 Consumer<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, context, display, tooltip, flag);
+        tooltip.accept(Component.translatable("buildinggadgetsextra.workshop.hint"));
         tooltip.accept(Component.translatable("buildinggadgetsextra.multitool.active",
                 Component.translatable(MultitoolState.getActiveMode(stack).translationKey()))
                 .withStyle(ChatFormatting.AQUA));

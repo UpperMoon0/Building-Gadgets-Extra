@@ -14,6 +14,7 @@ import com.direwolf20.buildinggadgets.common.tainted.template.TemplateHeader;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.nstut.buildinggadgetsextra.common.ExtraConstants;
+import com.nstut.buildinggadgetsextra.common.StructureUploadPolicy;
 import com.nstut.buildinggadgetsextra.common.MultitoolMode;
 import com.nstut.buildinggadgetsextra.common.StructureLimits;
 import com.nstut.buildinggadgetsextra.setup.ExtraConfig;
@@ -21,7 +22,6 @@ import com.nstut.buildinggadgetsextra.item.BuildersMultitool;
 import com.nstut.buildinggadgetsextra.item.MultitoolState;
 import com.nstut.buildinggadgetsextra.mixin.TemplateAccessor;
 import com.nstut.buildinggadgetsextra.mixin.VanillaPaletteAccessor;
-import com.nstut.buildinggadgetsextra.mixin.VanillaTemplateAccessor;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.CropsBlock;
@@ -90,9 +90,8 @@ public final class NativeStructureBridge {
         }
 
         Template template = new Template();
-        VanillaTemplateAccessor a = (VanillaTemplateAccessor) (Object) template;
-        a.buildingGadgetsExtra$getPalettes().add(VanillaPaletteAccessor.buildingGadgetsExtra$create(blocks));
-        a.buildingGadgetsExtra$setSize(new BlockPos(maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1));
+        template.palettes.add(VanillaPaletteAccessor.buildingGadgetsExtra$create(blocks));
+        template.size = new BlockPos(maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1);
         template.setAuthor(player.getGameProfile().getName());
         try {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -109,7 +108,22 @@ public final class NativeStructureBridge {
         }
     }
 
+    public static boolean isUploadOperator(ServerPlayerEntity player) {
+        return player.hasPermissions(2);
+    }
+
+    public static void denyUpload(ServerPlayerEntity player) {
+        message(player, ExtraConstants.STRUCTURE_UPLOAD_DENIED);
+    }
+
+    private static boolean allowImport(ServerPlayerEntity player) {
+        if (StructureUploadPolicy.current().allows(player.getUUID(), isUploadOperator(player))) return true;
+        denyUpload(player);
+        return false;
+    }
+
     public static void importStructure(ServerPlayerEntity player, String name, byte[] bytes) {
+        if (!allowImport(player)) return;
         Context c = context(player, true);
         if (c == null) return;
         final Template template;
@@ -123,8 +137,7 @@ public final class NativeStructureBridge {
             return;
         }
 
-        VanillaTemplateAccessor a = (VanillaTemplateAccessor) (Object) template;
-        if (a.buildingGadgetsExtra$getPalettes().isEmpty()
+        if (template.palettes.isEmpty()
                 || template.getSize().getX() <= 0 || template.getSize().getY() <= 0 || template.getSize().getZ() <= 0) {
             message(player, ExtraConstants.STRUCTURE_LOAD_FAILED, name);
             return;
@@ -138,7 +151,7 @@ public final class NativeStructureBridge {
             return;
         }
 
-        List<Template.BlockInfo> paletteBlocks = a.buildingGadgetsExtra$getPalettes().get(0).blocks();
+        List<Template.BlockInfo> paletteBlocks = template.palettes.get(0).blocks();
         if (!StructureLimits.validPaletteEntryCount(paletteBlocks.size(), volume, ExtraConfig.maxCopyVolume())) {
             message(player, ExtraConstants.STRUCTURE_TOO_LARGE, name);
             return;
@@ -172,6 +185,7 @@ public final class NativeStructureBridge {
         Region bounds = new Region(BlockPos.ZERO, max);
         TemplateHeader header = TemplateHeader.builder(bounds)
                 .name(name).author(player.getGameProfile().getName()).build();
+        if (!allowImport(player)) return;
         c.provider.setTemplate(c.key,
                 new com.direwolf20.buildinggadgets.common.tainted.template.Template(builder.build(), header).normalize());
         c.provider.requestRemoteUpdate(c.key, PacketDistributor.PLAYER.with(() -> player));

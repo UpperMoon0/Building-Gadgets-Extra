@@ -17,6 +17,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import org.spongepowered.asm.mixin.injection.Constant;
+import org.spongepowered.asm.mixin.injection.ModifyConstant;
+import com.nstut.buildinggadgetsextra.setup.ExtraConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -24,6 +27,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ModeRadialMenu.class)
 public abstract class ModeRadialMenuMixin extends Screen {
+    @ModifyConstant(method = "init", constant = @Constant(doubleValue = 15.0D), remap = false)
+    private double bge$sliderLimit(double original) {
+        return ExtraConfig.NATIVE_RANGE.get();
+    }
+
     protected ModeRadialMenuMixin(Component title) {
         super(title);
     }

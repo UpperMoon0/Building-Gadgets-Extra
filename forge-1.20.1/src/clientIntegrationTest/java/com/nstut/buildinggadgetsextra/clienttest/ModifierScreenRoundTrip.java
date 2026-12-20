@@ -32,7 +32,102 @@ public final class ModifierScreenRoundTrip {
             if(phase==0) {
                 Minecraft.getInstance().options.pauseOnLostFocus=false;
                 if(MultitoolState.getActiveMode(stack)!=com.nstut.buildinggadgetsextra.common.MultitoolMode.BUILD) return false;
+                if (!com.nstut.buildinggadgetsextra.client.PreviewChecks.ready(stack,captureTicks++)) return false;
                 Minecraft.getInstance().options.guiScale().set(4); Minecraft.getInstance().resizeDisplay();
+                Minecraft.getInstance().setScreen(null);
+                capture("tools-hud.png");
+                screen=new MultitoolRadialScreen(stack);
+                Minecraft.getInstance().setScreen(screen);
+                int originalWidth=screen.width,originalHeight=screen.height;
+                for (int[] size:new int[][]{{320,240},{640,360}}) {
+                    screen.resize(Minecraft.getInstance(),size[0],size[1]);
+                    screen.uiRuntime().root().layoutTree(Minecraft.getInstance().font,0,0,size[0],size[1]);
+                    checkWheel();
+                }
+                screen.resize(Minecraft.getInstance(),originalWidth,originalHeight);
+                capture("wheel-start.png");
+                checkWheel();
+                press(findButton(screen.uiRuntime().root(),"Build"));
+                capture("build-actions.png");
+                press(findButton(screen.uiRuntime().root(),"Patterns"));
+                com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop =
+                        (com.nstut.buildinggadgetsextra.client.WorkshopScreen) Minecraft.getInstance().screen;
+                capture("mode-grid.png");
+                new WorkshopScreenChecks(workshop,this::capture,this::renderFrame).run();
+                Minecraft.getInstance().options.guiScale().set(3); Minecraft.getInstance().resizeDisplay();
+                capture("workshop-large.png");
+                Minecraft.getInstance().options.guiScale().set(4); Minecraft.getInstance().resizeDisplay();
+                workshop.resize(Minecraft.getInstance(),320,240);
+                capture("workshop-compact.png");
+                var mc=Minecraft.getInstance();
+                var integrated=mc.getSingleplayerServer();
+                if (integrated!=null) {
+                    var id=mc.player.getUUID();
+                    integrated.execute(()->{
+                        var player=integrated.getPlayerList().getPlayer(id);
+                        var level=integrated.overworld();
+                        level.setDayTime(6000L);
+                        level.setWeatherParameters(6000,0,false,false);
+                        if (player!=null) {
+                            player.getAbilities().flying=true;
+                            player.onUpdateAbilities();
+                            player.connection.teleport(0.5,125,-10.5,0,22);
+                        }
+                    });
+                }
+                workshop.resize(Minecraft.getInstance(),Minecraft.getInstance().getWindow().getGuiScaledWidth(),
+                        Minecraft.getInstance().getWindow().getGuiScaledHeight());
+                new WorkshopScreenChecks(workshop,this::capture,this::renderFrame).pyramid();
+                captureTicks=0;phase=43;return false;
+            }
+            if (phase==43) {
+                if (++captureTicks==15) Minecraft.getInstance().getConnection().sendCommand("bge anchor 10");
+                if (captureTicks<45) return false;
+                var workshop=(com.nstut.buildinggadgetsextra.client.WorkshopScreen)Minecraft.getInstance().screen;
+                com.nstut.buildinggadgetsextra.client.PreviewChecks.draft();
+                capture("native-pyramid.png");
+                new WorkshopScreenChecks(workshop,this::capture,this::renderFrame).automatic();
+                captureTicks=0;phase=44;return false;
+            }
+            if(phase==44) {
+                var workshop=(com.nstut.buildinggadgetsextra.client.WorkshopScreen)Minecraft.getInstance().screen;
+                if(!workshop.pendingOptions().isEmpty()) {
+                    if(++captureTicks>240) throw new IllegalStateException("Autosave not acknowledged");
+                    return false;
+                }
+                renderFrame();
+                capture("saved-header.png");
+                new WorkshopScreenChecks(workshop,this::capture,this::renderFrame).preview();
+                captureTicks=0;phase=40;return false;
+            }
+            if(phase==40) {
+                var mc=Minecraft.getInstance();
+                if(++captureTicks>240) throw new IllegalStateException("No live BG2 model after autosave");
+                if (mc.screen instanceof com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop) {
+                    if (!workshop.pendingOptions().isEmpty() || captureTicks<12) return false;
+                    new WorkshopScreenChecks(workshop,this::capture,this::renderFrame)
+                            .summaryAndBack(()->workshop.keyPressed(69,18,0));
+                    if (!workshop.keyPressed(256,1,0) || mc.screen!=null)
+                        throw new IllegalStateException("Esc did not exit the editor");
+                    return false;
+                }
+                if (!com.nstut.buildinggadgetsextra.client.PreviewChecks.rendered()) return false;
+                capture("live-world.png");
+                com.nstut.buildinggadgetsextra.client.PreviewChecks.useLiveModel();
+                captureTicks=0; phase=45; return false;
+            }
+            if(phase==45) {
+                if (++captureTicks>160) throw new IllegalStateException("Right-click did not place the BG2 preview");
+                if (!com.nstut.buildinggadgetsextra.client.PreviewChecks.placed()) return false;
+                Minecraft.getInstance().getConnection().sendCommand("bge reset");
+                captureTicks=0; phase=46; return false;
+            }
+            if(phase==46) {
+                // Wait for the native profile before checking range controls. Shapes use dimensions.
+                if (com.nstut.buildinggadgetsextra.workshop.Workshop.planned(stack,"")) {
+                    if (++captureTicks>160) throw new IllegalStateException("Reset did not restore native BG2 mode");
+                    return false;
+                }
                 screen=new MultitoolRadialScreen(stack); Minecraft.getInstance().setScreen(screen); screen.openActiveProfile(); ToolSettingsPanelChecks.run(screen.uiRuntime()); screen.openActiveProfile(); panel=screen.inlineModifiers();
                 if(screen.uiRuntime()==null) throw new IllegalStateException("OpenUI screen runtime was not initialized");
                 if(panel==null) throw new IllegalStateException("inline Build settings missing");
@@ -143,6 +238,28 @@ public final class ModifierScreenRoundTrip {
             }
             if(phase==29) {
                 if(com.direwolf20.buildinggadgets2.util.GadgetNBT.getRelativePaste(stack).getX()!=3) return false;
+                press(findButton(screen.uiRuntime().root(),"Crop"));
+                com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop =
+                        (com.nstut.buildinggadgetsextra.client.WorkshopScreen) Minecraft.getInstance().screen;
+                WorkshopScreenChecks checks=new WorkshopScreenChecks(workshop,this::capture,this::renderFrame);
+                checks.templates();
+                if (checks.openPagedLibrary()) {
+                    captureTicks=0;
+                    phase=41;
+                    return false;
+                }
+                phase=42;
+            }
+            if(phase==41) {
+                // Sample real frames without pausing the render thread.
+                if (++captureTicks%12==0) capture("library-motion-"+captureTicks+".png");
+                if (captureTicks<48) return false;
+                phase=42;
+            }
+            if(phase==42) {
+                screen=new MultitoolRadialScreen(stack);
+                Minecraft.getInstance().setScreen(screen);
+                screen.openActiveProfile();
                 capture("paste-settings.png");screen.toolSettings().field(0).setValue("0");screen.toolSettings().flush();
                 press(findButton(screen.uiRuntime().root(),"Copy"));phase=30;return false;
             }
@@ -182,9 +299,38 @@ public final class ModifierScreenRoundTrip {
         panel=screen.inlineModifiers();
         return panel!=null && panel.panel.profile()==mode.ordinal();
     }
+    private void checkWheel() {
+        UIComponent root=screen.uiRuntime().root();
+        if (root.childCount()!=6 || root.child(5) instanceof ButtonWidget || findButton(root,"Open")!=null)
+            throw new IllegalStateException("Expected five tools and a passive status");
+        UIComponent center=root.child(5);
+        if (center.child(0).childCount()!=4) throw new IllegalStateException("Missing wheel details");
+        for (int i=0;i<5;i++) {
+            UIComponent a=root.child(i);
+            if (a.getX()<0 || a.getY()<0 || a.getX()+a.getWidth()>screen.width || a.getY()+a.getHeight()>screen.height)
+                throw new IllegalStateException("Wheel button outside viewport");
+            if (!(a instanceof ButtonWidget)) throw new IllegalStateException("Missing wheel button");
+            double angle=-Math.PI/2+i*2*Math.PI/5;
+            double x=screen.menuCenterX()+Math.cos(angle)*68,y=screen.menuCenterY()+Math.sin(angle)*68;
+            if (x<a.getX() || x>=a.getX()+a.getWidth() || y<a.getY() || y>=a.getY()+a.getHeight())
+                throw new IllegalStateException("Original wheel target outside button "+i);
+            for (int j=i+1;j<6;j++) {
+                UIComponent b=root.child(j);
+                if (a.getX()<b.getX()+b.getWidth() && b.getX()<a.getX()+a.getWidth()
+                        && a.getY()<b.getY()+b.getHeight() && b.getY()<a.getY()+a.getHeight())
+                    throw new IllegalStateException("Wheel overlap "+i+" and "+j);
+            }
+        }
+        if (root.mouseClicked(screen.menuCenterX(),screen.menuCenterY(),0))
+            throw new IllegalStateException("Status accepted a click");
+    }
+
     private void selectProfile(MultitoolMode mode) {
         if(panel!=null) panel.tick(); // Consume the authoritative acknowledgement before Back navigation.
-        press(findButton(screen.uiRuntime().root(),"Back"));
+        press(findButton(screen.uiRuntime().root(),"Tools"));
+        capture("workshop-wheel.png");
+        capture("wheel-"+MultitoolState.getActiveMode(Minecraft.getInstance().player.getMainHandItem()).name().toLowerCase(java.util.Locale.ROOT)+".png");
+        checkWheel();
         double angle=-Math.PI/2+mode.ordinal()*(Math.PI*2/MultitoolMode.values().length);
         double x=screen.menuCenterX()+Math.cos(angle)*68, y=screen.menuCenterY()+Math.sin(angle)*68;
         if(!screen.mouseClicked(x,y,0)) throw new IllegalStateException("general profile wheel unreachable");

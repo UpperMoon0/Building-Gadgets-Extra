@@ -17,12 +17,12 @@
     "GadgetExchangerMixin",
     "GadgetUtilsMultitoolRangeMixin",
     "TemplateAccessor",
-    "VanillaPaletteAccessor",
-    "VanillaTemplateAccessor"
+    "VanillaPaletteAccessor"
   ],
   "client": [
     "LegacyBuildRenderMixin",
     "DestructionGUIAccessor",
+    "SelectionScreenAccessor",
     "DestructionGUIMultitoolRangeMixin",
     "DestructionSliderMultitoolRangeMixin",
     "ModeRadialMenuMixin",

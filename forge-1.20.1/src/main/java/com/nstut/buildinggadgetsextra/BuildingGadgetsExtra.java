@@ -13,6 +13,9 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 public final class BuildingGadgetsExtra {
     public BuildingGadgetsExtra() {
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ExtraConfig.SPEC);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.event.RegisterCommandsEvent event) ->
+                        com.nstut.buildinggadgetsextra.workshop.Workshop.register(event.getDispatcher()));
         ExtraRegistration.register(FMLJavaModLoadingContext.get().getModEventBus());
         ExtraNetwork.register();
     }

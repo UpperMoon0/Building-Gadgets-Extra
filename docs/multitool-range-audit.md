@@ -33,14 +33,14 @@ Copy/Paste and Cut/Paste have no Build/Exchange range slider. They gain the long
 
 ## Configuration and compatibility
 
-The addon **server** config is normally `<world>/serverconfig/buildinggadgetsextra-server.toml`. Configure:
+Use `buildinggadgetsextra-server.toml` in the world serverconfig directory on Forge or the server config directory on NeoForge. See [the workshop guide](workshop.md) for current defaults.
 
 ```toml
 multitoolRangeMultiplier = 2.0
 multitoolMaxRange = 0
 ```
 
-The multiplier accepts 1.0–4.0. Zero for `multitoolMaxRange` selects automatic scaling; positive values 1–64 explicitly override only the Build/Exchange range cap. Existing positive values, including the previous default 32, are preserved. The absolute Build/Exchange safety ceiling remains 64.
+The multiplier accepts 1.0–4.0. Zero for `multitoolMaxRange` selects automatic scaling; positive values 1–4096 explicitly override only the Build/Exchange range cap. Existing positive values, including the previous default 32, are preserved. The explicit Build/Exchange ceiling is 4096. Large planar patterns can consume substantial client and server memory.
 
 Targeting scales the upstream targeting config. On BG1, automatic Build/Exchange range and destruction dimensions also follow their upstream configs. BG2 has literal native Build/Exchange and destruction caps.
 

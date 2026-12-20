@@ -83,6 +83,17 @@ public final class ClientStructureFiles {
         });
     }
 
+    static void loadLibrary(Path path) {
+        Object current = Minecraft.getInstance().getConnection();
+        dialogThread(() -> {
+            try {
+                upload(com.nstut.buildinggadgetsextra.common.TemplateLibrary.checked(root(), path), current);
+            } catch (java.io.IOException error) {
+                message(ExtraConstants.STRUCTURE_LOAD_FAILED, "library");
+            }
+        });
+    }
+
     public static void chooseLoad() {
         final Object requestConnection=Minecraft.getInstance().getConnection();
         final long requestGeneration=generation;

@@ -35,6 +35,7 @@ configurations {
 }
 
 minecraft {
+    accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
     mappings channel: 'official', version: minecraft_version
     copyIdeResources = true
     runs {

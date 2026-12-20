@@ -67,6 +67,20 @@ class TransferRegressionContractTest {
         contains(capture, pasteGuard, "Paste-mode authorization at transfer capture");
         contains(matches, pasteGuard, "Paste-mode authorization during transfer revalidation");
 
+        int senderCheck = upload.indexOf("StructureUploadPolicy.current().acceptSender(player.getUUID()");
+        int allocation = upload.indexOf("TRANSFERS.beginBounded");
+        assertTrue(senderCheck >= 0 && senderCheck < allocation,
+                label("check the authenticated sender before retaining chunks"));
+        contains(upload, "NativeStructureBridge.isUploadOperator(player)", "use the current operator status");
+        String bridge = source("structure/NativeStructureBridge.java");
+        String guard = "if (!allowImport(player)) return;";
+        int entry = bridge.indexOf(guard, bridge.indexOf("void importStructure("));
+        int publication = bridge.indexOf("1.16.5".equals(minecraftVersion)
+                ? "c.provider.setTemplate(" : "data.addToCopyPaste(");
+        int recheck = bridge.lastIndexOf(guard, publication);
+        assertTrue(entry >= 0 && recheck > entry && recheck < publication,
+                label("enforce server policy before import and before writing the template"));
+
         int perChunkRevalidation = upload.indexOf("if (!transfer.matches(player) ||");
         int acceptChunk = upload.indexOf("TRANSFERS.accept");
         assertTrue(perChunkRevalidation >= 0 && acceptChunk > perChunkRevalidation,

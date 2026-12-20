@@ -49,10 +49,10 @@ The mod and [PacketWeave 0.1.3+](https://github.com/UpperMoon0/PacketWeave) must
 
 The Builder's Multitool keeps each virtual gadget profile independent while sharing a single physical FE battery. Fresh profiles start on the intended native Building Gadgets mode: Build To Me for Build, Surface for Exchange, Copy for Copy/Paste, and Cut for Cut/Paste.
 
-To move blocks with the **Cut/Paste** profile:
+Choose **Move** to use the Cut/Paste profile.
 
 1. Right-click the first corner, then Shift + right-click the opposite corner.
-2. Open the menu and press **Cut selection**. The button stays disabled until both corners are selected.
+2. Open the wheel, choose **Move** and press **Cut selection**. The button stays disabled until both corners are selected.
 3. The tool automatically enters Paste and the menu shows placement instructions. Wait for the cut to finish, close the menu, aim at the destination, and right-click to paste once.
 4. After pasting, the tool returns to selecting a new area. Switching profiles preserves cut contents until they are pasted; a second cut cannot replace them.
 
@@ -60,11 +60,11 @@ Selection and Paste offset controls update from the server while the menu is ope
 
 The server config option `multitoolRangeMultiplier` defaults to **2.0** (allowed: **1.0-4.0**). It scales targeting reach for **all five profiles**, Build To Me's distance cap, the Build/Exchange range cap, and destruction dimensions. With upstream defaults, targeting increases from **32 to 64** blocks and the Build/Exchange range setting increases from **15 to 30**. The range slider controls the size of Build/Exchange patterns; Build To Me instead uses targeting distance.
 
-`multitoolMaxRange` is an optional **Build/Exchange** override: **0** (the new default) follows the multiplier; **1-64** sets an explicit cap. Existing configurations such as `multitoolMaxRange=32` retain that override. Set it to **0** to follow the multiplier. Legacy 1.16.5 also follows Building Gadgets' configured native range and targeting distance.
+`multitoolMaxRange` is an optional **Build/Exchange** override: **0** (the new default) follows the multiplier; **1-4096** sets an explicit cap. Existing configurations such as `multitoolMaxRange=32` retain that override. Set it to **0** to follow the multiplier. Legacy 1.16.5 also follows Building Gadgets' configured native range and targeting distance.
 
 Destruction sliders/depth increase from **16 to 32** by default. Combined left+right and up+down limits increase from **16 to 32** on 1.16.5/1.20.1, and from **32 to 64** on 1.21.1/26.1.2, matching each upstream version's geometry. These spans exclude the center block. The GUI, server validation, and restored item values use the configured limits.
 
-Native gadgets keep their upstream limits. Copy/Paste and Cut/Paste receive the longer targeting reach; template dimensions, block-count limits, and structure-file transfer limits are separate and are not multiplied. See [the range audit](docs/multitool-range-audit.md) for the mode-by-mode comparison.
+Native BG2 Build and Exchange gadgets default to 15. Set `nativeMaxRange` from 1 to 64 to change their range. Copy/Paste and Cut/Paste receive the longer targeting reach; template dimensions, block-count limits, and structure-file transfer limits are separate and are not multiplied. See [the range audit](docs/multitool-range-audit.md) for the mode-by-mode comparison.
 
 For diagnosing multitool range/state synchronization, set the server config option `debugInstrumentation=true`. It is **disabled by default**. When enabled, the mod logs structured range-request outcomes such as packet source, active profile, current/requested/resolved range, configured cap, rejection reason, and authoritative publication/state. Logging uses a shared per-category token bucket with a burst of **4** and refill of **2 messages/second**; throttled entries are counted and the next emitted entry reports `suppressedSinceLastLog` so repeated slider/key input cannot flood the server log.
 
@@ -152,11 +152,50 @@ No manual tag creation is required for a normal release. If a release job is ret
 
 All Rights Reserved.
 
+### Server upload permissions
+
+Set `uploadPolicy=OPERATORS` in `config/buildinggadgetsextra-uploads.properties` on the server and restart to restrict .nbt imports to operators and optional moderator UUIDs. Use `DISABLED` to block all uploads. Without the file, uploads remain open. Check your access with `/bge uploads`. Exports remain available.
+
+### Multitool controls
+
+Tap the gadget menu key (G by default) for the wheel. Hold for at least 180 ms, point beyond the center and release to switch directly. A tap or a release near the center leaves the wheel open. The top-left HUD follows your held Multitool.
+
+| Wheel | Use |
+|---|---|
+| Build | Place blocks with ordinary right-click controls or plan a shape. |
+| Replace | Exchange existing blocks using the Exchange profile. |
+| Select | Copy a region, paste a template or open the library. |
+| Move | Review a Cut selection and place it once. |
+| Remove | Adjust the Destruction profile. |
+
+When the multitool opens Adjust Selection, use the **Select** panel. Enter both corners or use **+** and **-** to change a coordinate by one. **World** edits absolute block positions. In **Relative**, Start moves the whole region and End measures from the new Start. Press Enter to save. **Clear selection** forgets the corners and leaves the world intact. The same OpenUI panel handles paste offsets and removal dimensions in their respective modes. Ordinary Building Gadgets items retain their own screens.
+
+Changes save automatically after a short pause. If the server rejects a change, the editor shows the error and restores the last accepted settings. Close the editor with **X** to aim. Changing a setting never places blocks.
+
+On BG2, **Material** opens the palette directly. An empty palette uses the gadget selection. Choose **Add block** once for a single material or repeat to mix blocks. Select a row to replace just that entry. Removing the last entry restores the gadget selection. Search by the name in your Minecraft language or by registry ID, such as `Block of Gold` or `minecraft:gold_block`. Hover to see the ID. The same search works for filters and remap choices. Saved settings always use IDs.
+
+The wheel center summarizes the current tool. Choose an outer tool, then **Patterns** to see **Basic** and **Shapes** together. Selecting a basic mode restores the gadget’s geometry and range while keeping the palette, filters and alignment. Selecting a shape replaces the native pattern. Use **Controls** to return to the tool panel and **Tools** for the wheel. **Find** searches shapes and settings. F6 opens the current editor.
+
+If Build shows **No matching blocks**, aim at a surface with free space. Open **Settings → Filters → Match** and choose **Only empty spaces** or **Clear all**. Build needs air at the destination. **Selected block** tests what is already there, so matching a solid block belongs in Replace. Check the anchor in Controls if the preview stays in one place.
+
+The volume setting counts positions, including air. The maximum config value is not a recommended operating size. Dense templates allocate memory per position. Existing transfer, NBT and axis limits still apply. Test larger values gradually and keep a separate Cut limit on shared servers.
+
+On BG2, hover over the block count above Undo and Redo for a material breakdown. Scroll for longer palettes. The footer shows the estimated cost. When charge is low it shows stored / required energy in red, for example `3k FE / 3.88k FE`. The suffixes k, m, b and t mean thousand, million, billion and trillion. Creative mode shows a star. Copy and Move show the selection dimensions before paste. The server checks placement and inventory when you use the tool.
+
+Esc exits to the world. The inventory key (E by default) goes back one level and closes the top-level wheel. Text fields and blocking overlays keep the inventory key while focused. Scroll over the tabs or drag the horizontal bar to reveal more sections. Scroll over the content to move down the page. Under **Settings**, click the panel position to switch between right and center. The preference stays on this client. Removing `config/buildinggadgetsextra-centered.flag` while the game is closed restores right docking.
+
+Choose **Build → Patterns → Cone**, set the dimensions and choose **Hollow**. Select a block or add one under **Material** on BG2. Watch the Building Gadgets preview update, close the menu and right-click to place. On BG2, planned removals and plans above the server threshold require `/bge confirm` within 20 seconds. On BG1, use the normal Build or Replace action.
+
+See [the pack and player guide](docs/workshop.md) for limits, examples, version differences and fallback behavior.
+
 ### Copying more than 100,000 positions
 
-Set `maxCopyVolume = 1000000` in the world's `serverconfig/buildinggadgetsextra-server.toml` to allow up to 1,000,000 positions. The default remains a 100,000-position bounding volume; air still counts because Building Gadgets stores every position in the selection. This setting applies to the native BG2 Copy/Paste gadget, the Builder's Multitool Copy/Paste profile, and Extra's native structure imports. It is a server/world setting, not a client option. Restart the server/world after editing it.
+On BG2, run `/bge` to see the server's active limits. Stop the world or server, set `maxCopyVolume = 1000000` in the **server's** generated `buildinggadgetsextra-server.toml`, restart and check `/bge` again.
 
-The configurable range is 1–1,000,000. Larger copies use more memory and may pause copying or rendering. Existing compressed-transfer and decoded-NBT budgets, upstream axis limits, and Cut/Paste limits still apply. Sparse or air-only selections also consume the volume budget.
+- Forge 1.20.1 uses `<world>/serverconfig/`.
+- NeoForge 1.21.1 and 26.1.2 generated the file in `config/` in our GameTest runs. Check for a world override if the displayed value differs.
+- The default 100,000-position bounding volume includes air. The allowed range is 1 to 2,147,483,647. This applies to Copy/Paste, native structure imports and Cut/Paste on BG2. Set `maxCutVolume` to a positive value to give cuts their own cap. The default 0 inherits `maxCopyVolume`.
+- Larger selections consume more memory and can stall world ticks. The 8 MiB transfer and 64 MiB decoded-NBT budgets still apply. The separate workshop budget applies to interactive plans.
 
 Forge 1.16.5 already supports larger world copies through Building Gadgets' `Max Copy Dimensions` server setting (and its operator-controlled `OverrideCopySize` command); Extra's `maxCopyVolume` controls native structure imports on that version.
 
@@ -172,11 +211,11 @@ Interactive plans are limited to 65,536 positions. Oversized or overflowing plan
 
 Select the Builder's Multitool Building or Exchanging profile. Its settings area contains Range, the existing profile options, and a **Modifiers** group. Horizontal/Vertical Mirror, Array and Radial have visible On/Off states. The separate Array and Radial icons (or disclosure buttons) expand their numeric controls inline; they do not open another screen.
 
-The profile toolbar, Range, mode wheel and modifier controls use one flat visual style. Total copies and compact axis fields keep the expanded forms readable at larger GUI scales.
+The profile toolbar, Range, mode grid and modifier controls use one flat visual style. Total copies and compact axis fields keep the expanded forms readable at larger GUI scales.
 
 Array repeats with signed X/Y/Z spacing in blocks. Radial repeats around the vertical Y axis with center offsets relative to the operation origin. Counts include the original. Enabled counts are 2-16; spacing and center offsets are bounded to -64..64. Turning a stage off preserves its configured count and offsets. Each expanded stage has its own reset. Composition order is shown only when multiple stages are enabled and lists only those stages.
 
-Valid numeric edits save on Enter or leaving the field. Toggles save immediately. The server confirms the active profile's settings; there is no extra Apply/Cancel screen. Invalid fields show a specific error. Scrolling and resizing preserve edits; settings do not overlap the operation wheel at smaller GUI sizes. Build and Exchange settings are independent. Copy/Paste and Destruction keep their native actions; Cut/Paste advances automatically from selection to one-time placement.
+Valid numeric edits save on Enter or leaving the field. Toggles save immediately. The server confirms the active profile's settings; there is no extra Apply/Cancel screen. Invalid fields show a specific error. Scrolling and resizing preserve edits; settings do not overlap the mode grid at smaller GUI sizes. Build and Exchange settings are independent. Copy/Paste and Destruction keep their native actions; Cut/Paste advances automatically from selection to one-time placement.
 
 Radial geometry rounds to blocks and directional states rotate to the nearest supported quarter turn. Overlaps keep the first candidate and are charged once. Preview and placement share the common planner. Plans above 65,536 positions or coordinate overflow are rejected with feedback; normal inventory, FE, world and protection rules still apply. All four versions support live modifiers; update clients and servers together.
 

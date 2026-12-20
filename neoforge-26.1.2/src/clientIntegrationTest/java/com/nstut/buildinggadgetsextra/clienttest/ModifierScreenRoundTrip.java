@@ -32,7 +32,51 @@ public final class ModifierScreenRoundTrip {
             if(phase==0) {
                 Minecraft.getInstance().options.pauseOnLostFocus=false;
                 if(MultitoolState.getActiveMode(stack)!=com.nstut.buildinggadgetsextra.common.MultitoolMode.BUILD) return false;
+                if (!com.nstut.buildinggadgetsextra.client.PreviewChecks.ready(stack,captureTicks++)) return false;
 
+                screen=new MultitoolRadialScreen(stack);
+                Minecraft.getInstance().setScreen(screen);
+                if (!screen.keyPressed(new net.minecraft.client.input.KeyEvent(295,0,0)) || !(Minecraft.getInstance().screen instanceof com.nstut.buildinggadgetsextra.client.WorkshopScreen))
+                    throw new IllegalStateException("F6 did not open the Multitool workshop");
+                com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop =
+                        (com.nstut.buildinggadgetsextra.client.WorkshopScreen) Minecraft.getInstance().screen;
+                new WorkshopScreenChecks(workshop).run();
+                // The native Cut fixture can leave the player facing straight down
+                // on the flat world's floor. Keep the air-only review above ground.
+                int distance=Minecraft.getInstance().player.getXRot()>60 ? 1 : 5;
+                Minecraft.getInstance().getConnection().sendCommand("bge anchor "+distance);
+                workshop.resize(Minecraft.getInstance().getWindow().getGuiScaledWidth(),
+                        Minecraft.getInstance().getWindow().getGuiScaledHeight());
+                new WorkshopScreenChecks(workshop).preview();
+                captureTicks=0;phase=40;return false;
+            }
+            if(phase==40) {
+                var mc=Minecraft.getInstance();
+                if(++captureTicks>240) throw new IllegalStateException("No live BG2 model after autosave");
+                if (mc.screen instanceof com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop) {
+                    if (!workshop.pendingOptions().isEmpty() || captureTicks<12) return false;
+                    new WorkshopScreenChecks(workshop)
+                            .summaryAndBack(()->workshop.keyPressed(new net.minecraft.client.input.KeyEvent(69,18,0)));
+                    if (!workshop.keyPressed(new net.minecraft.client.input.KeyEvent(256,1,0)) || mc.screen!=null)
+                        throw new IllegalStateException("Esc did not exit the editor");
+                    return false;
+                }
+                if (!com.nstut.buildinggadgetsextra.client.PreviewChecks.rendered()) return false;
+                com.nstut.buildinggadgetsextra.client.PreviewChecks.useLiveModel();
+                captureTicks=0; phase=45; return false;
+            }
+            if(phase==45) {
+                if (++captureTicks>160) throw new IllegalStateException("Right-click did not place the BG2 preview");
+                if (!com.nstut.buildinggadgetsextra.client.PreviewChecks.placed()) return false;
+                Minecraft.getInstance().getConnection().sendCommand("bge reset");
+                captureTicks=0; phase=46; return false;
+            }
+            if(phase==46) {
+                // Wait for the native profile before checking range controls. Shapes use dimensions.
+                if (com.nstut.buildinggadgetsextra.workshop.Workshop.planned(stack,"")) {
+                    if (++captureTicks>160) throw new IllegalStateException("Reset did not restore native BG2 mode");
+                    return false;
+                }
                 screen=new MultitoolRadialScreen(stack); Minecraft.getInstance().setScreen(screen); screen.openActiveProfile(); ToolSettingsPanelChecks.run(screen.uiRuntime()); screen.openActiveProfile(); panel=screen.inlineModifiers();
                 if(screen.uiRuntime()==null) throw new IllegalStateException("OpenUI screen runtime was not initialized");
                 if(panel==null) throw new IllegalStateException("inline Build settings missing");
@@ -131,6 +175,13 @@ public final class ModifierScreenRoundTrip {
             }
             if(phase==29) {
                 if(com.direwolf20.buildinggadgets2.util.GadgetNBT.getRelativePaste(stack).getX()!=3) return false;
+                press(findButton(screen.uiRuntime().root(),"Crop"));
+                com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop =
+                        (com.nstut.buildinggadgetsextra.client.WorkshopScreen) Minecraft.getInstance().screen;
+                new WorkshopScreenChecks(workshop).templates();
+                screen=new MultitoolRadialScreen(stack);
+                Minecraft.getInstance().setScreen(screen);
+                screen.openActiveProfile();
                 capture("paste-settings.png");screen.toolSettings().field(0).setValue("0");screen.toolSettings().flush();
                 press(findButton(screen.uiRuntime().root(),"Copy"));phase=30;return false;
             }
@@ -161,7 +212,7 @@ public final class ModifierScreenRoundTrip {
     }
     private void selectProfile(MultitoolMode mode) {
         if(panel!=null) panel.tick(); // Consume the authoritative acknowledgement before Back navigation.
-        press(findButton(screen.uiRuntime().root(),"Back"));
+        press(findButton(screen.uiRuntime().root(),"Tools"));
         double angle=-Math.PI/2+mode.ordinal()*(Math.PI*2/MultitoolMode.values().length);
         double x=screen.menuCenterX()+Math.cos(angle)*68, y=screen.menuCenterY()+Math.sin(angle)*68;
         if(!screen.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(x,y,new net.minecraft.client.input.MouseButtonInfo(0,0)),false)) throw new IllegalStateException("general profile wheel unreachable");

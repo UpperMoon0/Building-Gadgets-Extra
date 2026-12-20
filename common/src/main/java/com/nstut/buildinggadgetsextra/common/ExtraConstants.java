@@ -22,6 +22,7 @@ public final class ExtraConstants {
     public static final String INVALID_STRUCTURE_NAME = MOD_ID + ".message.invalid_structure_name";
     public static final String STRUCTURE_SAVE_FAILED = MOD_ID + ".message.structure_save_failed";
     public static final String STRUCTURE_TOO_LARGE = MOD_ID + ".message.structure_too_large";
+    public static final String STRUCTURE_UPLOAD_DENIED = MOD_ID + ".message.structure_upload_denied";
     public static final String STRUCTURE_LOAD_FAILED = MOD_ID + ".message.structure_load_failed";
     public static final String STRUCTURE_IMPORT_REQUIRES_COPY = MOD_ID + ".message.structure_import_requires_copy";
     public static final String STRUCTURE_BLOCK_ENTITY_STRIPPED = MOD_ID + ".message.structure_block_entity_stripped";
@@ -34,7 +35,7 @@ public final class ExtraConstants {
 
     // Keep imported structures in the same rough envelope as native BG/BG2 copy operations.
     public static final long MAX_STRUCTURE_BLOCKS = 100_000L;
-    public static final int HARD_MAX_COPY_VOLUME = 1_000_000;
+    public static final int HARD_MAX_COPY_VOLUME = Integer.MAX_VALUE;
     public static final long MAX_STRUCTURE_NBT_BYTES = 64L * 1024L * 1024L;
     public static final int STRUCTURE_CHUNK_SIZE = com.nstut.packetweave.api.ChunkedTransfer.CHUNK_BYTES;
     public static final int MAX_STRUCTURE_FILE_BYTES = 8 * 1024 * 1024;

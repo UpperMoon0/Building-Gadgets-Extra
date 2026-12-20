@@ -24,6 +24,16 @@ public final class StructureLimits {
         }
     }
 
+    /** BG2 sends an uncompressed int per position, plus palette and coordinate metadata. */
+    public static boolean fitsIndexArray(long volume) {
+        return volume>0 && volume<ExtraConstants.MAX_STRUCTURE_FILE_BYTES/Integer.BYTES;
+    }
+
+    /** The native Cut check multiplies size by cost in a signed int. */
+    public static int affordableCutCeiling(int configured,int cost,boolean creative) {
+        return creative || cost<=0 ? configured : Math.min(configured,Integer.MAX_VALUE/cost);
+    }
+
     /** Prevent a crafted palette from allocating more entries than its declared structure can contain. */
     public static boolean validPaletteEntryCount(int entries, long volume) {
         return validPaletteEntryCount(entries, volume, (int) ExtraConstants.MAX_STRUCTURE_BLOCKS);

@@ -8,6 +8,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class StructureLimitsTest {
     @Test
+    void denseIndexBudgetAndNativeCutArithmeticRemainIndependentOfVolumeConfig() {
+        assertTrue(StructureLimits.fitsIndexArray(1_000_001));
+        assertFalse(StructureLimits.fitsIndexArray(ExtraConstants.MAX_STRUCTURE_FILE_BYTES/Integer.BYTES));
+        assertFalse(StructureLimits.fitsIndexArray(Integer.MAX_VALUE));
+        assertEquals(Integer.MAX_VALUE/50,StructureLimits.affordableCutCeiling(Integer.MAX_VALUE,50,false));
+        assertEquals(123,StructureLimits.affordableCutCeiling(123,50,false));
+        assertEquals(Integer.MAX_VALUE,StructureLimits.affordableCutCeiling(Integer.MAX_VALUE,50,true));
+        assertEquals(Integer.MAX_VALUE,StructureLimits.affordableCutCeiling(Integer.MAX_VALUE,0,false));
+    }
+
+    @Test
     void acceptsVolumeAtConfiguredLimit() {
         assertEquals(100_000L, StructureLimits.checkedVolume(100, 100, 10));
     }
@@ -43,7 +54,10 @@ class StructureLimitsTest {
         assertEquals(-1L, StructureLimits.checkedVolume(110, 100, 10, 109_999));
         assertEquals(1_000_000L, StructureLimits.checkedVolume(100, 100, 100, 1_000_000));
         assertEquals(-1L, StructureLimits.checkedVolume(100, 100, 101, 1_000_000));
-        assertEquals(-1L, StructureLimits.checkedVolume(1, 1, 1, 1_000_001));
+        assertEquals(1_000_001L, StructureLimits.checkedVolume(1_000_001, 1, 1, 1_000_001));
+        assertEquals(Integer.MAX_VALUE, StructureLimits.checkedVolume(Integer.MAX_VALUE, 1, 1, Integer.MAX_VALUE));
+        assertEquals(-1L, StructureLimits.checkedVolume(2048, 1024, 1024, Integer.MAX_VALUE));
+        assertTrue(StructureLimits.validPaletteEntryCount(Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE));
         assertEquals(-1L, StructureLimits.checkedVolume(1, 1, 1, 0));
         assertEquals(-1L, StructureLimits.checkedVolume(Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, 1_000_000));
         assertTrue(StructureLimits.validPaletteEntryCount(110_000, 110_000L, 110_000));

@@ -1,0 +1,26 @@
+# Building Gadgets Extra CE, BG2 ports only
+# Merge selected keys into the generated buildinggadgetsextra-server.toml while stopped.
+# This example raises Copy and ordinary Build/Exchange range, keeping Cut conservative.
+# Check the effective values with /bge on the server.
+# Copy and Cut accept up to 2147483647. Cut at 0 inherits Copy. Byte limits still apply.
+maxCopyVolume = 1000000
+maxCutVolume = 100000
+nativeMaxRange = 32
+# 0 scales automatically. Set 1 through 4096 to override Build and Replace.
+multitoolMaxRange = 0
+multitoolRangeMultiplier = 2.0
+
+# Reduce workshopLimit on busy servers. Set it to zero to disable workshop actions.
+workshopLimit = 4096
+historyDepth = 10
+bulkLimit = 64
+
+# Empty strings retain built-in settings. Examples for packs follow below.
+workshopDefaults = ""
+# BG2 plans above this size require /bge confirm. Zero always asks. Planned removals always ask.
+workshopConfirmAbove = 1024
+blockFamilies = ""
+debugInstrumentation = false
+
+# workshopDefaults = "shape=ellipse size=5,1,5 shell=1"
+# blockFamilies = "example:marble/stairs=example:marble_stairs,example:marble/slab=example:marble_slab"

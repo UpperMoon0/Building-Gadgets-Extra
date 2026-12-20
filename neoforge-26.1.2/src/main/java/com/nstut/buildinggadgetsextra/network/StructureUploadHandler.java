@@ -9,6 +9,7 @@ import com.nstut.packetweave.api.ContextualTransferRegistry;
 import com.nstut.packetweave.api.TransferId;
 import com.nstut.buildinggadgetsextra.common.StructureTransfers;
 import com.nstut.buildinggadgetsextra.common.ExtraConstants;
+import com.nstut.buildinggadgetsextra.common.StructureUploadPolicy;
 import com.nstut.buildinggadgetsextra.common.MultitoolMode;
 import com.nstut.buildinggadgetsextra.common.StructureFileName;
 import com.nstut.buildinggadgetsextra.item.BuildersMultitool;
@@ -35,7 +36,13 @@ public final class StructureUploadHandler {
 
     public static void handle(StructureUploadPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (!(context.player() instanceof ServerPlayer player) || !StructureFileName.isValid(payload.name())) return;
+            if (!(context.player() instanceof ServerPlayer player)) return;
+            if (!StructureUploadPolicy.current().acceptSender(player.getUUID(),
+                    NativeStructureBridge.isUploadOperator(player), TRANSFERS)) {
+                if (payload.index() == 0) NativeStructureBridge.denyUpload(player);
+                return;
+            }
+            if (!StructureFileName.isValid(payload.name())) return;
 
             TRANSFERS.reapExpired();
             TransferId key = new TransferId(ExtraConstants.MOD_ID,player.getUUID(),payload.transferId());
@@ -80,7 +87,13 @@ public final class StructureUploadHandler {
     }
 
     @SubscribeEvent
+    public static void onServerStarting(net.neoforged.neoforge.event.server.ServerStartingEvent event) {
+        StructureUploadPolicy.start(net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get());
+    }
+
+    @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
+        StructureUploadPolicy.stop();
         TRANSFERS.clear();
     }
 

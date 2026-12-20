@@ -6,12 +6,11 @@ import com.direwolf20.buildinggadgets.common.items.*;
 import com.direwolf20.buildinggadgets.common.items.modes.BuildingModes;
 import com.direwolf20.buildinggadgets.common.items.modes.ExchangingModes;
 import com.direwolf20.buildinggadgets.common.util.GadgetUtils;
-import com.mojang.blaze3d.matrix.MatrixStack;
 import com.nstut.buildinggadgetsextra.common.ExtraConstants;
+import com.nstut.buildinggadgetsextra.client.ui.ProfileControls.Status;
 import com.nstut.buildinggadgetsextra.common.MultitoolMenuState;
 import com.nstut.buildinggadgetsextra.common.MultitoolMode;
 import com.nstut.buildinggadgetsextra.common.RadialButtonPolicy;
-import com.nstut.buildinggadgetsextra.common.RadialIconLayout;
 import com.nstut.buildinggadgetsextra.item.MultitoolState;
 import com.nstut.buildinggadgetsextra.item.BuildersMultitool;
 import com.nstut.buildinggadgetsextra.network.CutSelectionPacket;
@@ -19,12 +18,8 @@ import com.nstut.buildinggadgetsextra.network.ExtraNetwork;
 import com.nstut.buildinggadgetsextra.network.LegacyMultitoolPacket;
 import com.nstut.buildinggadgetsextra.network.MirrorPacket;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.button.Button;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.text.ITextComponent;
-import net.minecraft.util.text.StringTextComponent;
 import net.minecraft.util.text.TranslationTextComponent;
 
 
@@ -33,11 +28,6 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 
 public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiScreen {
-    private static final int TOOL_RADIUS = 68, BACK_RADIUS = 28;
-    private static final MultitoolMode[] LEGACY_TOOLS = {
-            MultitoolMode.BUILD, MultitoolMode.EXCHANGING,
-            MultitoolMode.COPY_PASTE, MultitoolMode.CUT_PASTE, MultitoolMode.DESTRUCTION
-    };
     private static MultitoolMenuState.Page rememberedPage = MultitoolMenuState.Page.GENERAL;
     private ItemStack stack;
     private String cutSnapshot="";
@@ -54,11 +44,15 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
     private final com.nstut.buildinggadgetsextra.client.ui.ProfileControls profileControls=new com.nstut.buildinggadgetsextra.client.ui.ProfileControls();
     private com.nstut.openui.api.UIComponent profileRange;
 
-    public int menuCenterX() { return settingsLayout == null ? width / 2 : settingsLayout.centerX; }
-    public int menuCenterY() { return height / 2; }
-    private int backRadius() { return settingsLayout==null?BACK_RADIUS:settingsLayout.backRadius; }
-    private int actionRadius() { return settingsLayout == null ? 82 : settingsLayout.radius; }
+    public int menuCenterX() { return settingsLayout == null || backButton==null ? width / 2 : backButton.getX()+backButton.getWidth()/2; }
+    public int menuCenterY() { return settingsLayout == null || backButton==null ? height / 2 : backButton.getY()+backButton.getHeight()/2; }
     public InlineModifiers inlineModifiers() { return inlineModifiers; }
+    public LegacyMultitoolScreen settingsPage() {
+        profileControls.revealSettings();
+        navigation.openTool(MultitoolState.getActiveMode(stack));
+        return this;
+    }
+
     public void openActiveProfile() {
         navigation.openTool(MultitoolState.getActiveMode(stack));
         rebuildSettings();
@@ -76,9 +70,6 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
     }
     private final MultitoolMenuState navigation;
     private int selectedAction;
-    private MultitoolMode hoveredTool;
-    private int hoveredAction = -1;
-    private boolean hoveredBack;
 
     public LegacyMultitoolScreen(ItemStack stack) {
         super(new TranslationTextComponent("buildinggadgetsextra.multitool.menu"));
@@ -225,19 +216,26 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
                 && MultitoolState.getActiveMode(authoritativeStack())==profile;
     }
 
-    private com.nstut.buildinggadgetsextra.client.ui.ToolSettingsPanel createToolSettings(String kind) {
-        ItemStack held=authoritativeStack();final Object connection=minecraft.getConnection(); final MultitoolMode profile=selectedTool();
+    private int[] readSettings(String kind) {
+        ItemStack held=authoritativeStack();
         if(kind.equals("destruction")) {
             int[] initial=new int[5];String[] names={"left","right","up","down","depth"};
             for(int i=0;i<5;i++) initial[i]=GadgetDestruction.getToolValue(held,names[i]);
-            return new com.nstut.buildinggadgetsextra.client.ui.ToolSettingsPanel(kind,initial,0,com.nstut.buildinggadgetsextra.setup.ExtraConfig.multitoolDestructionSide(),
-                v->com.nstut.buildinggadgetsextra.common.MultitoolRangePolicy.validDestruction(v[0],v[1],v[2],v[3],v[4],com.nstut.buildinggadgetsextra.setup.ExtraConfig.multitoolDestructionSide(),com.nstut.buildinggadgetsextra.setup.ExtraConfig.multitoolDestructionSpan()),
-                v->{if(currentProfile(connection,profile)) com.direwolf20.buildinggadgets.common.network.PacketHandler.sendToServer(new com.direwolf20.buildinggadgets.common.network.packets.PacketDestructionGUI(v[0],v[1],v[2],v[3],v[4]));});
+            return initial;
         }
         com.direwolf20.buildinggadgets.common.tainted.building.Region region=GadgetCopyPaste.getSelectedRegion(held).orElse(com.direwolf20.buildinggadgets.common.tainted.building.Region.singleZero());
         net.minecraft.util.math.BlockPos start=kind.equals("paste")?GadgetCopyPaste.getRelativeVector(held):region.getMin();
         net.minecraft.util.math.BlockPos end=region.getMax();
-        int[] initial=kind.equals("paste")?new int[]{start.getX(),start.getY(),start.getZ()}:new int[]{start.getX(),start.getY(),start.getZ(),end.getX(),end.getY(),end.getZ()};
+        return kind.equals("paste")?new int[]{start.getX(),start.getY(),start.getZ()}:new int[]{start.getX(),start.getY(),start.getZ(),end.getX(),end.getY(),end.getZ()};
+    }
+    private com.nstut.buildinggadgetsextra.client.ui.ToolSettingsPanel createToolSettings(String kind) {
+        ItemStack held=authoritativeStack();final Object connection=minecraft.getConnection(); final MultitoolMode profile=selectedTool();
+        int[] initial=readSettings(kind);
+        if(kind.equals("destruction")) {
+            return new com.nstut.buildinggadgetsextra.client.ui.ToolSettingsPanel(kind,initial,0,com.nstut.buildinggadgetsextra.setup.ExtraConfig.multitoolDestructionSide(),
+                v->com.nstut.buildinggadgetsextra.common.MultitoolRangePolicy.validDestruction(v[0],v[1],v[2],v[3],v[4],com.nstut.buildinggadgetsextra.setup.ExtraConfig.multitoolDestructionSide(),com.nstut.buildinggadgetsextra.setup.ExtraConfig.multitoolDestructionSpan()),
+                v->{if(currentProfile(connection,profile)) com.direwolf20.buildinggadgets.common.network.PacketHandler.sendToServer(new com.direwolf20.buildinggadgets.common.network.packets.PacketDestructionGUI(v[0],v[1],v[2],v[3],v[4]));}).watch(()->readSettings(kind));
+        }
         com.nstut.buildinggadgetsextra.client.ui.ToolSettingsPanel result=new com.nstut.buildinggadgetsextra.client.ui.ToolSettingsPanel(kind,initial,kind.equals("paste")?-16:-30000000,kind.equals("paste")?16:30000000,v->true,v->{
             if(!currentProfile(connection,profile)) return;
             if(kind.equals("paste")) com.direwolf20.buildinggadgets.common.network.PacketHandler.sendToServer(new com.direwolf20.buildinggadgets.common.network.packets.PacketPasteGUI(v[0],v[1],v[2]));
@@ -245,7 +243,7 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
         });
         if(kind.equals("copy") && !com.direwolf20.buildinggadgets.common.config.Config.GENERAL.allowAbsoluteCoords.get()) result.relativeOnly();
         if(kind.equals("copy") && !GadgetCopyPaste.getSelectedRegion(held).isPresent()) result.emptySelection();
-        return result;
+        return result.watch(()->readSettings(kind));
     }
 
     private void navigate(Runnable action) { if(toolSettings!=null && !toolSettings.flush()) return; if(inlineModifiers!=null) inlineModifiers.navigate(action,false); else action.run(); }
@@ -273,7 +271,7 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
 
     private void addRange(int[] right) {
         final int[] range={GadgetUtils.getToolRange(authoritativeStack())};
-        profileRange=com.nstut.buildinggadgetsextra.client.ui.ProfileControls.range(GadgetUtils.getToolRange(authoritativeStack()),
+        profileRange=profileControls.range(()->GadgetUtils.getToolRange(authoritativeStack()),
                 com.nstut.buildinggadgetsextra.setup.ExtraConfig.multitoolMaxRange(), next->{
                     int current=range[0]; range[0]=next;
                     ExtraNetwork.sendToServer(new LegacyMultitoolPacket(LegacyMultitoolPacket.RANGE,next-current));
@@ -290,131 +288,139 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
     }
     private static int next(int[] value) { int result = value[0]; value[0] += 30; return result; }
 
-    @Override public void render(MatrixStack matrices, int mouseX, int mouseY, float partialTick) {
-        if(settingsLayout!=null) { super.render(matrices,mouseX,mouseY,partialTick); return; }
-        int cx = menuCenterX(), cy = height / 2;
-        double dx = mouseX - cx, dy = mouseY - cy;
-        if (navigation.page() == MultitoolMenuState.Page.GENERAL) {
-            hoveredTool = findTool(dx, dy); hoveredAction = -1; hoveredBack = false;
-            fill(matrices, cx - 34, cy - 22, cx + 34, cy + 22, 0xAA20252A);
-            drawCenteredString(matrices, font, title.getString(), cx, cy - 4, 0xFFFFFF);
-            MultitoolMode[] modes = LEGACY_TOOLS;
-            for (int i = 0; i < modes.length; i++) {
-                double angle = -Math.PI / 2 + i * Math.PI * 2 / modes.length;
-                drawTool(matrices, modes[i], cx + (int)(Math.cos(angle) * TOOL_RADIUS), cy + (int)(Math.sin(angle) * TOOL_RADIUS), modes[i] == hoveredTool);
-            }
-            if (hoveredTool != null) drawCenteredString(matrices, font, new TranslationTextComponent(hoveredTool.translationKey()).getString(), cx, cy + 31, hoveredTool.accentColor());
-        } else {
-            List<LegacyAction> actions = actions(selectedTool());
-            hoveredAction = findAction(actions.size(), dx, dy);
-            hoveredBack = Math.sqrt(dx * dx + dy * dy) <= backRadius();
-            fill(matrices, cx - backRadius(), cy - backRadius(), cx + backRadius(), cy + backRadius(), 0xCC20252A);
-            outline(matrices, cx - backRadius(), cy - backRadius(), cx + backRadius(), cy + backRadius(), hoveredBack ? 0xFF3598FF : 0);
-            drawCenteredString(matrices, font, new TranslationTextComponent("buildinggadgetsextra.multitool.back").getString(), cx, cy - 4, 0xFFFFFF);
-            drawCenteredString(matrices, font, new TranslationTextComponent(selectedTool().translationKey()).getString(), cx, cy - (settingsLayout == null ? 122 : actionRadius()+40), selectedTool().accentColor());
-            for (int i = 0; i < actions.size(); i++) {
-                double angle = -Math.PI / 2 + i * Math.PI * 2 / actions.size();
-                drawAction(matrices, actions.get(i), cx + (int)(Math.cos(angle) * actionRadius()), cy + (int)(Math.sin(angle) * actionRadius()), i == selectedAction, i == hoveredAction);
-            }
-            if (!actions.isEmpty()) {
-                int label = hoveredAction >= 0 ? hoveredAction : Math.min(selectedAction, actions.size() - 1);
-                drawCenteredString(matrices, font, new TranslationTextComponent(actions.get(label).translation).getString(), cx, cy + (settingsLayout != null && actionRadius() < 82 ? actionRadius()+24 : 34), selectedTool().accentColor());
-            }
-        }
-
-        super.render(matrices, mouseX, mouseY, partialTick);
-    }
-
-    private void drawTool(MatrixStack matrices, MultitoolMode mode, int x, int y, boolean hovered) {
-        int half = RadialIconLayout.MULTITOOL_MODE_BUTTON_SIZE / 2;
-        fill(matrices, x-half, y-half, x+half, y+half, 0xAA394149);
-        outline(matrices, x-half, y-half, x+half, y+half, hovered ? 0xFF3598FF : mode == selectedTool() ? 0xFF00E640 : 0);
-        String namespace; String path; int source; int renderSize;
-        if (mode == MultitoolMode.BUILD) { namespace = ExtraConstants.MOD_ID; path = "textures/gui/setting/build.png"; source = 44; renderSize = 24; }
-        else if (mode == MultitoolMode.EXCHANGING) { namespace = ExtraConstants.MOD_ID; path = "textures/gui/setting/exchange.png"; source = 44; renderSize = 24; }
-        else if (mode == MultitoolMode.DESTRUCTION) { namespace = ExtraConstants.MOD_ID; path = "textures/gui/setting/delete.png"; source = 44; renderSize = 24; }
-        else if (mode == MultitoolMode.CUT_PASTE) { namespace = ExtraConstants.MOD_ID; path = "textures/gui/setting/cut.png"; source = 15; renderSize = 16; }
-        else { namespace = "buildinggadgets"; path = "textures/gui/mode/copy.png"; source = 15; renderSize = 16; }
-        minecraft.getTextureManager().bind(new ResourceLocation(namespace, path));
-        blit(matrices, x - renderSize / 2, y - renderSize / 2, renderSize, renderSize, 0, 0, source, source, source, source);
-    }
-
-    private static final int BG1_ACTION_ICON_SIZE = 16;
-
-    private void drawAction(MatrixStack matrices, LegacyAction action, int x, int y, boolean selected, boolean hovered) {
-        int half = RadialIconLayout.MULTITOOL_MODE_BUTTON_SIZE / 2;
-        fill(matrices, x-half, y-half, x+half, y+half, 0xAA394149);
-        outline(matrices, x-half, y-half, x+half, y+half, hovered ? 0xFF3598FF : selected ? 0xFF00E640 : 0);
-        minecraft.getTextureManager().bind(new ResourceLocation(action.namespace, action.icon));
-        blit(matrices, x - BG1_ACTION_ICON_SIZE / 2, y - BG1_ACTION_ICON_SIZE / 2,
-                BG1_ACTION_ICON_SIZE, BG1_ACTION_ICON_SIZE,
-                0, 0,
-                15, 15, 15, 15);
-    }
-
-    private static void outline(MatrixStack matrices, int l, int t, int r, int b, int color) {
-        if (color == 0) return;
-        fill(matrices,l,t,r,t+2,color); fill(matrices,l,b-2,r,b,color); fill(matrices,l,t+2,l+2,b-2,color); fill(matrices,r-2,t+2,r,b-2,color);
-    }
-
     @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if(inlineModifiers!=null && inlineModifiers.needsCommitBeforeClick(mouseX,mouseY)) {
             inlineModifiers.navigate(() -> mouseClicked(mouseX,mouseY,button),false); return true;
         }
-        if (super.mouseClicked(mouseX, mouseY, button)) return true;
-        if(inlineModifiers != null) { inlineModifiers.navigate(() -> handleWheel(mouseX, mouseY, button), false); return true; }
-        return handleWheel(mouseX, mouseY, button);
+        return super.mouseClicked(mouseX, mouseY, button);
     }
-    private boolean handleWheel(double mouseX, double mouseY, int button) {
-        if(settingsLayout!=null) return false;
-        double dx = mouseX-(double)menuCenterX(), dy=mouseY-height/2.0;
-        if (navigation.page() == MultitoolMenuState.Page.GENERAL) {
-            MultitoolMode mode = findTool(dx,dy); if (mode == null) return false;
-            navigation.openTool(mode); rememberedPage=MultitoolMenuState.Page.SUBMENU;
-            if (mode == MultitoolMode.CUT_PASTE) {
-                boolean hasCutBuffer = stack.getOrCreateTag().getBoolean("cutBufferActive")
-                        && GadgetCopyPaste.getSelectedRegion(stack).isPresent();
-                selectedAction = hasCutBuffer ? 1 : 0;
-                MultitoolState.selectTool(stack, mode);
-                ExtraNetwork.sendToServer(new LegacyMultitoolPacket(LegacyMultitoolPacket.SELECT_TOOL, mode.ordinal()));
-            } else {
-                selectedAction = MultitoolState.getProfile(stack, mode);
-                MultitoolState.selectTool(stack, mode);
-                ExtraNetwork.sendToServer(new LegacyMultitoolPacket(LegacyMultitoolPacket.SELECT_TOOL, mode.ordinal()));
+
+    private long opened;
+    private double pointerX,pointerY;
+
+    public LegacyMultitoolScreen quickWheel() {
+        navigation.back();
+        opened=System.nanoTime();
+        return this;
+    }
+
+    @Override public void mouseMoved(double x,double y) {
+        super.mouseMoved(x,y);
+        pointerX=x-width/2.0;
+        pointerY=y-height/2.0;
+    }
+
+    @Override public boolean keyReleased(int key,int scan,int modifiers) {
+        if (opened!=0 && com.direwolf20.buildinggadgets.client.KeyBindings.menuSettings.matches(key,scan)) {
+            long held=(System.nanoTime()-opened)/1000000L;
+            opened=0;
+            MultitoolMode target=MultitoolMenuState.gesture(pointerX,pointerY,held);
+            if (settingsLayout==null && target!=null) {
+                chooseProfile(target);
+                closeNow();
             }
-            rebuildSettings(); return true;
+            return true;
         }
-        if (Math.sqrt(dx*dx+dy*dy)<=backRadius()) { navigation.back(); rememberedPage=MultitoolMenuState.Page.GENERAL; rebuildSettings(); return true; }
-        List<LegacyAction> actions=actions(selectedTool()); int action=findAction(actions.size(),dx,dy); if(action<0)return false;
-        selectedAction=action; MultitoolState.applyProfile(stack,selectedTool(),action);
-        ExtraNetwork.sendToServer(new LegacyMultitoolPacket(LegacyMultitoolPacket.SELECT_ACTION,action)); rebuildSettings(); return true;
+        return super.keyReleased(key,scan,modifiers);
     }
 
-    private MultitoolMode findTool(double dx,double dy){double d=Math.sqrt(dx*dx+dy*dy);if(d<42||d>94)return null;int n=LEGACY_TOOLS.length;double s=Math.PI*2/n;int i=(int)Math.floor((angle(dx,dy)+s/2)/s)%n;return LEGACY_TOOLS[i];}
-    private int findAction(int n,double dx,double dy){double d=Math.sqrt(dx*dx+dy*dy);if(n==0||d<(settingsLayout==null?54:actionRadius()-18)||d>(settingsLayout==null?108:actionRadius()+18))return-1;double s=Math.PI*2/n;return(int)Math.floor((angle(dx,dy)+s/2)/s)%n;}
-    private static double angle(double dx,double dy){double a=Math.atan2(dy,dx)+Math.PI/2;return a<0?a+Math.PI*2:a;}
+    private final java.util.Map<MultitoolMode,LegacyWorkshopScreen> editors=new java.util.EnumMap<>(MultitoolMode.class);
+    private LegacyWorkshopScreen editor() {
+        // F6 can jump straight from the top wheel. Modes must always return to this tool.
+        navigation.openTool(selectedTool());
+        rememberedPage=MultitoolMenuState.Page.SUBMENU;
+        return editors.computeIfAbsent(selectedTool(),ignored->new LegacyWorkshopScreen(this));
+    }
 
-    @Override protected com.nstut.openui.api.UIComponent buildUI() {
-        if(settingsLayout==null) return com.nstut.openui.api.Ui.column();
-        com.nstut.openui.api.Radial wheel=new com.nstut.openui.api.Radial(settingsLayout.radius,36);
+    private void openPanel(com.nstut.buildinggadgetsextra.client.ui.ProfileControls.Action action) {
+        if (selectedTool()==MultitoolMode.CUT_PASTE || selectedTool()==MultitoolMode.DESTRUCTION) {
+            openActiveProfile();
+            return;
+        }
+        if (MultitoolState.getActiveMode(authoritativeStack())==selectedTool())
+            Minecraft.getInstance().setScreen(editor().start(action));
+    }
+
+    private Status wheelDetail() {
+        ItemStack held=authoritativeStack();
+        if (selectedTool()==MultitoolMode.DESTRUCTION)
+            return new Status(GadgetDestruction.getIsFluidOnly(held)?"Fluids only":"Destruction",
+                    "Depth "+GadgetDestruction.getToolValue(held,"depth"),GadgetDestruction.getOverlay(held)?"Overlay on":"Overlay off",null);
+        boolean move=selectedTool()==MultitoolMode.CUT_PASTE;
+        if (move || selectedTool()==MultitoolMode.COPY_PASTE) {
+            if (move ? held.hasTag() && held.getTag().getBoolean("cutBufferActive") : selectedAction==1) {
+                net.minecraft.util.math.BlockPos pos=GadgetCopyPaste.getRelativeVector(held);
+                return Status.paste(move,pos.getX(),pos.getY(),pos.getZ());
+            }
+            return GadgetCopyPaste.getSelectedRegion(held).map(r->Status.selection(move?"Review cut":"Copy",
+                    r.getMax().getX()-r.getMin().getX()+1,r.getMax().getY()-r.getMin().getY()+1,
+                    r.getMax().getZ()-r.getMin().getZ()+1)).orElse(new Status(move?"Cut":"Copy","Pick corners","In world",null));
+        }
+        List<LegacyAction> modes=actions(selectedTool());
+        String action=modes.isEmpty()?"":new TranslationTextComponent(modes.get(Math.min(selectedAction,modes.size()-1)).translation).getString();
+        String option=selectedTool()==MultitoolMode.BUILD?"Place on top "+(GadgetBuilding.shouldPlaceAtop(held)?"on":"off"):
+                "Fuzzy match "+(AbstractGadget.getFuzzy(held)?"on":"off");
+        return new Status(action,"Range "+GadgetUtils.getToolRange(held),option,null);
+    }
+
+    private void chooseProfile(MultitoolMode mode) {
+        navigation.openTool(mode); rememberedPage=MultitoolMenuState.Page.SUBMENU;
+        if (mode == MultitoolMode.CUT_PASTE) {
+            boolean hasCutBuffer = stack.getOrCreateTag().getBoolean("cutBufferActive")
+                    && GadgetCopyPaste.getSelectedRegion(stack).isPresent();
+            selectedAction = hasCutBuffer ? 1 : 0;
+            MultitoolState.selectTool(stack, mode);
+            ExtraNetwork.sendToServer(new LegacyMultitoolPacket(LegacyMultitoolPacket.SELECT_TOOL, mode.ordinal()));
+        } else {
+            selectedAction = MultitoolState.getProfile(stack, mode);
+            MultitoolState.selectTool(stack, mode);
+            ExtraNetwork.sendToServer(new LegacyMultitoolPacket(LegacyMultitoolPacket.SELECT_TOOL, mode.ordinal()));
+        }
+        rebuildSettings();
+    }
+
+    void showTools() {
+        navigation.back();
+        rememberedPage=MultitoolMenuState.Page.GENERAL;
+        if (Minecraft.getInstance().screen!=this) Minecraft.getInstance().setScreen(this);
+        else rebuildSettings();
+    }
+
+    private com.nstut.openui.api.ButtonWidget backButton;
+
+    private void selectBasic(Runnable select) {
+        editor().view.selectBasic(()->{
+            if (Minecraft.getInstance().screen!=this) Minecraft.getInstance().setScreen(this);
+            select.run();
+        });
+    }
+
+    java.util.List<com.nstut.openui.api.ButtonWidget> nativeModes() {
+        java.util.List<com.nstut.openui.api.ButtonWidget> buttons=new java.util.ArrayList<>();
         List<LegacyAction> actions=actions(selectedTool());
         for(int i=0;i<actions.size();i++) {
             final int index=i; LegacyAction action=actions.get(i);
-            com.nstut.openui.api.ButtonWidget button=new com.nstut.openui.api.ButtonWidget(new TranslationTextComponent(action.translation)).radius(2)
-                    .content(com.nstut.openui.controls.IconWidget.texture(action.namespace,action.icon,16,16).size(24))
-                    .onPress(()->navigate(()->{
+            String name=new TranslationTextComponent(action.translation).getString();
+            buttons.add(com.nstut.buildinggadgetsextra.client.ui.WorkshopView.basicCard(name,
+                    com.nstut.buildinggadgetsextra.client.ui.ProfileControls.modeHelp(action.translation,name),
+                    com.nstut.buildinggadgetsextra.client.ui.WorkshopView.patternIcon(action.translation,
+                            com.nstut.openui.controls.IconWidget.texture(action.namespace,action.icon,16,16).size(14)),
+                    !editor().view.shaped() && i==selectedAction,()->selectBasic(()->navigate(()->{
                         selectedAction=index; MultitoolState.applyProfile(stack,selectedTool(),index);
                         ExtraNetwork.sendToServer(new LegacyMultitoolPacket(LegacyMultitoolPacket.SELECT_ACTION,index)); rebuildSettings();
-                    }));
-            button.setActive(i==selectedAction); button.tooltip(new TranslationTextComponent(action.translation)); wheel.item(button);
+                    }))));
         }
-        String label=actions.isEmpty()?"":new TranslationTextComponent(actions.get(Math.min(selectedAction,actions.size()-1)).translation).getString();
-        if(selectedTool()==MultitoolMode.CUT_PASTE) label=authoritativeStack().getOrCreateTag().getBoolean("cutBufferActive")?"Paste":"Select area";
-        wheel.center(com.nstut.buildinggadgetsextra.client.ui.ModifierPanel.button("Back",()->navigate(()->{
-            navigation.back(); rememberedPage=MultitoolMenuState.Page.GENERAL; rebuildSettings();
-        })),settingsLayout.backRadius*2);
-        return profileControls.root(new TranslationTextComponent(selectedTool().translationKey()).getString(),
-                wheel,label,settingsLayout.panelWidth,profileRange,inlineModifiers==null?null:inlineModifiers.panel,toolSettings);
+        return buttons;
+    }
+
+    @Override protected com.nstut.openui.api.UIComponent buildUI() {
+        if(settingsLayout==null) return profileControls.general(selectedTool(),this::chooseProfile,wheelDetail(),height);
+        backButton=com.nstut.buildinggadgetsextra.client.ui.WorkshopView.toolsButton(()->navigate(this::showTools));
+        int panelWidth=com.nstut.buildinggadgetsextra.client.ui.WorkshopView.panelWidth(width);
+        profileControls.actions(selectedTool(),true,action -> navigate(()->openPanel(action)));
+        return profileControls.root(editor().view.activeMode(wheelDetail().action),
+                editor().view,backButton,this::onClose,body->editor().view.modeGrid(body,panelWidth),
+                panelWidth,editor().view.shaped()?null:profileRange,inlineModifiers==null?null:inlineModifiers.panel,toolSettings);
     }
 
     private MultitoolMode selectedTool(){return navigation.selectedTool();}
@@ -428,6 +434,20 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
     }
     private static final class LegacyAction { final String translation, icon, namespace; LegacyAction(String translation, String icon, String namespace){this.translation=translation;this.icon=icon;this.namespace=namespace;} LegacyAction(String translation, String icon){this(translation, icon, "buildinggadgets");} }
     @Override public boolean keyPressed(int key,int scan,int modifiers) {
+        if (key==256) { onClose(); return true; }
+        if (minecraft!=null && minecraft.options.keyInventory.matches(key,scan) && com.nstut.buildinggadgetsextra.client.ui.WorkshopView.inventoryBack(uiRuntime())) {
+            if (navigation.page()!=MultitoolMenuState.Page.SUBMENU) { onClose(); return true; }
+            navigate(()->{
+                navigation.back();
+                rememberedPage=MultitoolMenuState.Page.GENERAL;
+                rebuildSettings();
+            });
+            return true;
+        }
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_F6) {
+            navigate(() -> openPanel(com.nstut.buildinggadgetsextra.client.ui.ProfileControls.Action.PRIMARY));
+            return true;
+        }
         if(key==257 && inlineModifiers!=null && inlineModifiers.enter()) return true;
         return super.keyPressed(key,scan,modifiers);
     }

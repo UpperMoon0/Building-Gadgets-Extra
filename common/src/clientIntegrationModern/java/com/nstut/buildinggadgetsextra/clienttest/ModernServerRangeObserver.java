@@ -96,7 +96,7 @@ public final class ModernServerRangeObserver {
                     && GadgetNBT.getCopyEndPos(held).equals(new BlockPos(9, 0, 7))) {
                 if (!nativeCopyGuiObserved) {
                     nativeCopyGuiObserved = true;
-                    write("copy-gui-server-pass.txt", "authoritative BG2 CopyGUI Confirm: start=(4,-2,0), end=(9,0,7)");
+                    write("copy-gui-server-pass.txt", "authoritative BG2 CopyGUI via OpenUI: start=(4,-2,0), end=(9,0,7)");
                 }
             }
             if (mode == MultitoolMode.DESTRUCTION

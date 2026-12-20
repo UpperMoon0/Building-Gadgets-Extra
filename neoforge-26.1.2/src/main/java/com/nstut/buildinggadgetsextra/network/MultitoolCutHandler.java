@@ -33,7 +33,6 @@ import java.util.UUID;
 
 public final class MultitoolCutHandler {
     private static final int MAX_AXIS = 500;
-    private static final int MAX_BLOCKS = 100_000;
 
     private MultitoolCutHandler() {}
 
@@ -58,8 +57,9 @@ public final class MultitoolCutHandler {
         AABB area = VecHelpers.aabbFromBlockPos(start, end);
         if (!validSize(player, area)) return;
         long selected = BlockPos.betweenClosedStream(area).count();
-        if (selected > MAX_BLOCKS) {
-            player.sendSystemMessage(Component.translatable("buildinggadgets2.messages.areatoolarge", MAX_BLOCKS, selected));
+        int cutLimit = com.nstut.buildinggadgetsextra.setup.ExtraConfig.maxCutVolume();
+        if (selected > cutLimit) {
+            player.sendSystemMessage(Component.translatable("buildinggadgets2.messages.areatoolarge", cutLimit, selected));
             return;
         }
 
@@ -78,10 +78,8 @@ public final class MultitoolCutHandler {
         }
 
         int cutCost = Registration.CutPaste_Gadget.get().getEnergyCost();
-        long totalCostLong = (long) cutCost * accepted.size();
-        if (totalCostLong > Integer.MAX_VALUE) return;
-        int totalCost = (int) totalCostLong;
-        if (!player.isCreative() && !BuildingUtils.hasEnoughEnergy(stack, totalCost)) {
+        long totalCost = (long) cutCost * accepted.size();
+        if (!player.isCreative() && totalCost > BuildingUtils.getEnergyStored(stack)) {
             player.sendSystemMessage(Component.translatable("buildinggadgets2.messages.notenoughenergy",
                     totalCost, BuildingUtils.getEnergyStored(stack)));
             return;

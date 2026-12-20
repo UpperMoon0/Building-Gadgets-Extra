@@ -32,7 +32,6 @@ import java.util.function.Supplier;
 
 public final class MultitoolCutPacket {
     private static final int MAX_AXIS = 500;
-    private static final int MAX_BLOCKS = 100_000;
 
     public static void encode(MultitoolCutPacket packet, FriendlyByteBuf buffer) {}
     public static MultitoolCutPacket decode(FriendlyByteBuf buffer) { return new MultitoolCutPacket(); }
@@ -61,8 +60,9 @@ public final class MultitoolCutPacket {
         AABB area = new AABB(start, end);
         if (!validSize(player, area)) return;
         long selected = BlockPos.betweenClosedStream(area).count();
-        if (selected > MAX_BLOCKS) {
-            player.displayClientMessage(Component.translatable("buildinggadgets2.messages.areatoolarge", MAX_BLOCKS, selected), false);
+        int cutLimit = com.nstut.buildinggadgetsextra.setup.ExtraConfig.maxCutVolume();
+        if (selected > cutLimit) {
+            player.displayClientMessage(Component.translatable("buildinggadgets2.messages.areatoolarge", cutLimit, selected), false);
             return;
         }
 
@@ -78,10 +78,8 @@ public final class MultitoolCutPacket {
         }
 
         int cutCost = ((GadgetCutPaste) com.direwolf20.buildinggadgets2.setup.Registration.CutPaste_Gadget.get()).getEnergyCost();
-        long totalCostLong = (long) cutCost * accepted.size();
-        if (totalCostLong > Integer.MAX_VALUE) return;
-        int totalCost = (int) totalCostLong;
-        if (!player.isCreative() && !BuildingUtils.hasEnoughEnergy(stack, totalCost)) {
+        long totalCost = (long) cutCost * accepted.size();
+        if (!player.isCreative() && totalCost > BuildingUtils.getEnergyStored(stack)) {
             player.displayClientMessage(Component.translatable("buildinggadgets2.messages.notenoughenergy",
                     totalCost, BuildingUtils.getEnergyStored(stack)), false);
             return;

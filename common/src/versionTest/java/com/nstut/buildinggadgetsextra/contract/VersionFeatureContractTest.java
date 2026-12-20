@@ -87,8 +87,15 @@ class VersionFeatureContractTest {
     void mixinsMetadataAndAssetsArePackagedForThisPort() throws Exception {
         String mixins = read(module.resolve("src/main/resources/buildinggadgetsextra.mixins.json"));
         contains(mixins, "ModeRadialMenuMixin", "client radial mixin registration");
-        contains(mixins, legacyCut ? "VanillaTemplateAccessor" : "StructureTemplateAccessor",
-                "vanilla structure accessor registration");
+        if ("forge".equals(System.getProperty("bge.loader"))) {
+            String at = read(module.resolve("src/main/resources/META-INF/accesstransformer.cfg"));
+            contains(at, legacyCut ? "Template field_204769_a" : "StructureTemplate f_74482_", "palette access");
+            contains(at, legacyCut ? "Template field_186272_c" : "StructureTemplate f_74484_", "size access");
+            org.junit.jupiter.api.Assertions.assertFalse(mixins.contains(legacyCut ? "VanillaTemplateAccessor" : "StructureTemplateAccessor"));
+        } else {
+            contains(mixins, "StructureTemplateAccessor",
+                    "vanilla structure accessor registration");
+        }
 
         Path commonResources = module.getParent().resolve("common/src/main/resources").normalize();
         assertTrue(Files.isRegularFile(commonResources.resolve("logo.png")), label("shared mod logo"));
@@ -146,8 +153,11 @@ class VersionFeatureContractTest {
         String radial = read(radialPath);
         contains(radial, "MultitoolMenuState", "shared two-level navigation state");
         contains(radial, "rememberedPage", "submenu persistence across reopen");
-        contains(radial, "0xFF00E640", "green selected outline");
-        contains(radial, "0xFF3598FF", "blue hovered outline");
+        contains(radial, "profileControls.general", "OpenUI profile selector");
+        String controls = read(module.getParent().resolve(
+                "common/src/clientShared/java/com/nstut/buildinggadgetsextra/client/ui/ProfileControls.java"));
+        contains(controls, "tile.setActive(mode == selected)", "selected profile indication");
+        contains(controls, "tile.setColors", "distinct normal and hover colors");
         String[] settings = "forge".equals(loader)
                 ? new String[]{"PacketUndo", "PacketAnchor", "PacketRangeChange", "PacketRotate",
                 "PacketToggleSetting", "PacketRenderChange"}

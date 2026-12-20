@@ -23,6 +23,7 @@
   "buildinggadgetsextra.message.invalid_structure_name": "Use lowercase letters, numbers, /, ., _ or -",
   "buildinggadgetsextra.message.structure_save_failed": "Could not save structure %s",
   "buildinggadgetsextra.message.structure_too_large": "Structure %s is too large to load safely",
+  "buildinggadgetsextra.message.structure_upload_denied": "The server does not allow you to upload structures.",
   "buildinggadgetsextra.message.structure_load_failed": "Could not read structure %s",
   "buildinggadgetsextra.message.structure_import_requires_copy": "Structure files can only be loaded into a Copy / Paste gadget",
   "buildinggadgetsextra.message.structure_block_entity_stripped": "Loaded structure %s; external block-entity data was removed for safety",
@@ -43,6 +44,7 @@
   "buildinggadgetsextra.multitool.action.cut": "Cut",
   "buildinggadgetsextra.multitool.mode.destruction": "Destruction",
   "buildinggadgetsextra.multitool.active": "Active tool: %s",
+  "buildinggadgetsextra.workshop.hint": "Press F6 in the tool wheel for shapes and templates",
   "buildinggadgetsextra.multitool.menu": "Select Tool",
   "buildinggadgetsextra.multitool.back": "Back",
   "buildinggadgetsextra.multitool.configure_destruction": "Configure Destruction"

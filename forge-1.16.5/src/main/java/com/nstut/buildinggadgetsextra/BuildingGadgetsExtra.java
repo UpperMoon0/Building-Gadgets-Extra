@@ -16,6 +16,7 @@ public final class BuildingGadgetsExtra {
         Mixins.addConfiguration("buildinggadgetsextra.mixins.json");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ExtraConfig.SPEC);
         ExtraRegistration.register(FMLJavaModLoadingContext.get().getModEventBus());
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(LegacyWorkshop::register);
         ExtraNetwork.register();
     }
 }

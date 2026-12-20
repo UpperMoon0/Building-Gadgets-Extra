@@ -21,7 +21,8 @@ public final class ModifierPanel {
     private final TextField[] fields = new TextField[7];
     public final ButtonWidget[] toggles = new ButtonWidget[2], expanders = new ButtonWidget[2];
     private final ButtonWidget mirrorH, mirrorV, order;
-    private final TextWidget status = new TextWidget("Saved");
+    private SaveFeedback feedback=new SaveFeedback();
+    private final TextWidget status = new TextWidget("");
     private final VStack content = new VStack().gap(4);
     private int expanded = -1, waitTicks;
     private Consumer<UIComponent> reveal=target->{};
@@ -43,23 +44,33 @@ public final class ModifierPanel {
             final int index=i;
             text[i]=Signals.of(Integer.toString(fieldValue(i)));
             fields[i]=new TextField(text[i]).maxLength(4).onCommit(value->commit(index));
-            fields[i].radius(2); fields[i].height(24); fields[i].tooltip(NAMES[i]);
+            fields[i].radius(2); fields[i].height(24); fields[i].tooltip((i==0 || i==4)?"Total copies including the original, from 2 to 16":
+                    (i<4?"Distance per copy along ":"Rotation center offset along ")+NAMES[i].substring(NAMES[i].length()-1)+" in blocks (-64 to 64)");
         }
-        mirrorH=button("Horizontal",()->{if(flush()) mirror.accept(false);});
-        mirrorV=button("Vertical",()->{if(flush()) mirror.accept(true);});
+        mirrorH=button("Horizontal",()->{toggleMirror(false);});
+        mirrorV=button("Vertical",()->{toggleMirror(true);});
         for(int stage=0;stage<2;stage++) {
             final int selected=stage;
             toggles[stage]=button("",()->toggle(selected));
             expanders[stage]=button("+",()->expand(selected));
         }
         order=button("",this::cycleOrder);
+        order.tooltip("Change the order of active modifiers. This can move the copies.");
+        mirrorH.tooltip("Reflect the plan horizontally across the anchor.");
+        mirrorV.tooltip("Reflect the plan vertically across the anchor.");
+        toggles[0].tooltip("Repeat the plan at a fixed spacing along X, Y and Z.");
+        toggles[1].tooltip("Repeat the plan around a vertical axis.");
+        expanders[0].tooltip("Show or hide array count and spacing.");
+        expanders[1].tooltip("Show or hide radial count and rotation center.");
         rebuild(); tickLabels();
     }
-    public static ButtonWidget button(String label,Runnable action) { return new ButtonWidget(label).radius(2).height(24).onPress(action); }
+    public static ButtonWidget button(String label,Runnable action) {
+        return WorkshopView.button(label,ProfileControls.help(label),24,action);
+    }
     public static ButtonWidget icon(String name,String label,Runnable action) {
         int sourceSize=name.equals("array") || name.equals("radial")?16:44;
         ButtonWidget button=button(label,action).content(IconWidget.texture(ExtraConstants.MOD_ID,"textures/gui/setting/"+name+".png",sourceSize,sourceSize).size(16));
-        button.width(24); button.tooltip(label); return button;
+        button.width(24); button.tooltip(ProfileControls.help(label)); return button;
     }
     public void onReveal(Consumer<UIComponent> reveal) { this.reveal=reveal; }
     public UIComponent content() { return content; }
@@ -72,7 +83,8 @@ public final class ModifierPanel {
         if(previous==null || previous.profile!=profile) return;
         System.arraycopy(previous.draft,0,draft,0,draft.length);
         for(int i=0;i<fields.length;i++) text[i].set(previous.text[i].get());
-        expanded=previous.expanded; pending=previous.pending; waitTicks=previous.waitTicks;
+        expectedVertical=previous.expectedVertical; expectedHorizontal=previous.expectedHorizontal;
+        feedback=new SaveFeedback(); if(previous.pending || expectedHorizontal!=null || expectedVertical!=null) feedback.watch(this::synced); expanded=previous.expanded; pending=previous.pending; waitTicks=previous.waitTicks;
         error=previous.error; navigation=previous.navigation; rebuild(); tickLabels();
     }
     public void expand(int stage) { if(flush()) { expanded=expanded==stage?-1:stage; rebuild(); if(expandedEnd!=null) reveal.accept(expandedEnd); } }
@@ -80,9 +92,9 @@ public final class ModifierPanel {
     private HStack row(UIComponent... children) { return Ui.row(children).gap(6); }
     private void rebuild() {
         content.clearChildren(); expandedEnd=null;
-        content.child(new TextWidget("Modifiers"));
-        content.child(row(icon("mirror_horizontal","Horizontal mirror",()->{if(flush()) mirror.accept(false);}), mirrorH.flex()));
-        content.child(row(icon("mirror_vertical","Vertical mirror",()->{if(flush()) mirror.accept(true);}), mirrorV.flex()));
+        content.child(WorkshopView.heading("Modifiers"));
+        content.child(row(icon("mirror_horizontal","Horizontal mirror",()->{toggleMirror(false);}), mirrorH.flex()));
+        content.child(row(icon("mirror_vertical","Vertical mirror",()->{toggleMirror(true);}), mirrorV.flex()));
         for(int stage=0;stage<2;stage++) {
             final int selected=stage;
             content.child(row(icon(stage==0?"array":"radial",stage==0?"Array settings":"Radial settings",()->expand(selected)), toggles[stage].flex(), expanders[stage].width(24)));
@@ -126,7 +138,20 @@ public final class ModifierPanel {
         }
         error=""; return true;
     }
-    private void send() { save.accept(LiveModifiers.from(draft)); pending=true; waitTicks=0; LivePlanFeedback.clear(profile); }
+    private Boolean expectedHorizontal,expectedVertical;
+    private void toggleMirror(boolean verticalAxis) {
+        if(!flush()) return;
+        if(verticalAxis) expectedVertical=!vertical.getAsBoolean();
+        else expectedHorizontal=!horizontal.getAsBoolean();
+        mirror.accept(verticalAxis);
+        feedback.watch(this::synced);
+    }
+    private boolean synced() {
+        return !pending && activeProfile.getAsInt()==profile
+            && (expectedHorizontal==null || expectedHorizontal==horizontal.getAsBoolean())
+            && (expectedVertical==null || expectedVertical==vertical.getAsBoolean());
+    }
+    private void send() { feedback.watch(this::synced); save.accept(LiveModifiers.from(draft)); pending=true; waitTicks=0; LivePlanFeedback.clear(profile); }
     public void navigate(Runnable action,boolean discardInvalid) {
         if(!flush()) {
             if(!discardInvalid) return;
@@ -150,8 +175,9 @@ public final class ModifierPanel {
         for(int i=0;i<2;i++) { toggles[i].setLabel((i==0?"Array: ":"Radial: ")+(draft[i==0?0:4]>1?"On":"Off")); toggles[i].setActive(draft[i==0?0:4]>1); expanders[i].setLabel(expanded==i?"-":"+"); }
         order.setLabel(activeOrder());
         String rejected=LivePlanFeedback.reason(profile);
-        status.setText(!error.isEmpty()?error:rejected!=null?rejected:pending?"Saving...":"Saved");
-        status.color(!error.isEmpty() || rejected!=null?0xFFFF8888:0xFFB8BEC8);
+        boolean dirty=false;
+        for(int i=0;i<text.length;i++) dirty |= !text[i].get().equals(Integer.toString(fieldValue(i)));
+        SaveFeedback.show(status,error,rejected==null?"":rejected,dirty?"Unsaved":"",feedback.message());
     }
     private String activeOrder() {
         String result=""; boolean mirror=horizontal.getAsBoolean() || vertical.getAsBoolean();
