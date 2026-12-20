@@ -10,7 +10,10 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 @Mixin(value = GadgetCutPaste.class, remap = false)
 public abstract class CutVolumeMixin {
     @ModifyConstant(method = "cutAndStore", constant = @Constant(intValue = 100000), require = 1)
-    private int buildingGadgetsExtra$configuredCutVolume(int original) {
-        return ExtraConfig.maxCutVolume();
+    private int buildingGadgetsExtra$configuredCutVolume(int original,
+            net.minecraft.world.entity.player.Player player, net.minecraft.world.item.ItemStack gadget) {
+        int cost=((GadgetCutPaste)(Object)this).getEnergyCost();
+        return com.nstut.buildinggadgetsextra.common.StructureLimits.affordableCutCeiling(
+                ExtraConfig.maxCutVolume(),cost,player.isCreative());
     }
 }

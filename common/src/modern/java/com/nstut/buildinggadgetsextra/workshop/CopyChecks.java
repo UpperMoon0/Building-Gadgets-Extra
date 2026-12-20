@@ -101,7 +101,11 @@ public final class CopyChecks {
         justOverCap.putInt("Z", 0);
         invalid.put("endpos", justOverCap);
         invalid.putIntArray("statelist", new int[1_000_001]);
-        assertTemplateRejected(helper, invalid, "a well-sized template of 1,000,001 positions must be rejected");
+        try {
+            CopyDataTransfer.decode(CopyDataTransfer.encode(invalid));
+        } catch (IOException failure) {
+            throw new IllegalStateException("A valid template above one million must fit the existing byte budget", failure);
+        }
         invalid = twoBlockTemplate();
         CompoundTag farCorner = new CompoundTag();
         farCorner.putInt("X", Integer.MAX_VALUE);

@@ -158,7 +158,7 @@ public final class NativeStructureBridge {
         int sizeY = template.getSize().getY();
         int sizeZ = template.getSize().getZ();
         long volume = StructureLimits.checkedVolume(sizeX, sizeY, sizeZ, ExtraConfig.maxCopyVolume());
-        if (volume < 0) {
+        if (!StructureLimits.fitsIndexArray(volume)) {
             message(player, ExtraConstants.STRUCTURE_TOO_LARGE, name);
             return;
         }

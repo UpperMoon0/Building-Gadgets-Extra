@@ -8,7 +8,7 @@ public final class MultitoolRangePolicy {
     /** Zero selects the native range multiplied by the configured multiplier. */
     public static final int DEFAULT_MAX_RANGE = 0;
     public static final double DEFAULT_RANGE_MULTIPLIER = 2.0;
-    public static final int HARD_MAX_RANGE = 64;
+    public static final int HARD_MAX_RANGE = 4096;
 
     private MultitoolRangePolicy() {}
 

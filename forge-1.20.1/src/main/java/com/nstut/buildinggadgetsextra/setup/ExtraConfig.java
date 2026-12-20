@@ -21,7 +21,7 @@ public final class ExtraConfig {
         MAX_COPY_VOLUME = builder
                 .comment("Maximum Copy/Paste selection and native structure import volume, including air. Applies to native BG2 gadgets and the Builder's Multitool.")
                 .comment("Forge 1.16.5 world copying uses Building Gadgets' own Max Copy Dimensions setting. Cut/Paste follows this unless maxCutVolume is positive.")
-                .comment("Larger templates use more server memory and can pause copying/rendering. Existing byte budgets still apply.")
+                .comment("Dense templates can exhaust memory well below the integer limit. Existing byte budgets still apply.")
                 .defineInRange("maxCopyVolume", (int) ExtraConstants.MAX_STRUCTURE_BLOCKS, 1, ExtraConstants.HARD_MAX_COPY_VOLUME);
         MAX_CUT_VOLUME = builder.comment("Cut selection cap. Zero inherits maxCopyVolume. Lower this for busy servers.")
                 .defineInRange("maxCutVolume", 0, 0, ExtraConstants.HARD_MAX_COPY_VOLUME);
@@ -37,7 +37,7 @@ public final class ExtraConfig {
                 .defineInRange("bulkLimit", 64, 0, 256);
         MULTITOOL_MAX_RANGE = builder
                 .comment("Maximum Build/Exchange range for the Builder's Multitool. Native tools use nativeMaxRange.")
-                .comment("0 follows multitoolRangeMultiplier; positive values override the Build/Exchange cap.")
+                .comment("0 follows multitoolRangeMultiplier. Values 1-4096 override Build/Exchange. Large planes can exhaust memory.")
                 .defineInRange("multitoolMaxRange", MultitoolRangePolicy.DEFAULT_MAX_RANGE, 0, MultitoolRangePolicy.HARD_MAX_RANGE);
         MULTITOOL_RANGE_MULTIPLIER = builder
                 .comment("Multitool range multiplier for targeting (all profiles), Build To Me, Build/Exchange and destruction dimensions. Template size and transfer limits are separate.")

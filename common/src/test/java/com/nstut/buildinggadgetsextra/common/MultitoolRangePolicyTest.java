@@ -29,7 +29,10 @@ class MultitoolRangePolicyTest {
         assertEquals(2.0, MultitoolRangePolicy.DEFAULT_RANGE_MULTIPLIER);
         assertEquals(1, MultitoolRangePolicy.clamp(-100, 32));
         assertEquals(32, MultitoolRangePolicy.clamp(999, 32));
-        assertEquals(64, MultitoolRangePolicy.clamp(999, 999));
+        assertEquals(999, MultitoolRangePolicy.clamp(999, 999));
+        assertEquals(4096, MultitoolRangePolicy.clamp(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        assertEquals(OptionalInt.of(4096), MultitoolRangePolicy.next(MultitoolMode.BUILD, 4095, 4096));
+        assertEquals(OptionalInt.of(1), MultitoolRangePolicy.next(MultitoolMode.EXCHANGING, 4096, 4096));
         assertEquals(1, MultitoolRangePolicy.clamp(20, 0));
     }
 

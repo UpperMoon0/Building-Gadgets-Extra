@@ -18,6 +18,8 @@ On BG2, **Material** opens the palette directly. An empty palette uses the gadge
 
 The wheel center summarizes the current tool. Choose an outer tool, then **Patterns** to see **Basic** and **Shapes** together. Selecting a basic mode restores the gadget’s geometry and range while keeping the palette, filters and alignment. Selecting a shape replaces the native pattern. Use **Controls** to return to the tool panel and **Tools** for the wheel. **Find** searches shapes and settings. F6 opens the current editor.
 
+The volume setting counts positions, including air. The maximum config value is not a recommended operating size. Dense templates allocate memory per position. Existing transfer, NBT and axis limits still apply. Test larger values gradually and keep a separate Cut limit on shared servers.
+
 On BG2, hover over the block count above Undo and Redo for a material breakdown. Scroll for longer palettes. The footer shows the estimated cost. When charge is low it shows stored / required energy in red, for example `3k FE / 3.88k FE`. The suffixes k, m, b and t mean thousand, million, billion and trillion. Creative mode shows a star. Copy and Move show the selection dimensions before paste. The server checks placement and inventory when you use the tool.
 
 Esc exits to the world. The inventory key (E by default) goes back one level and closes the top-level wheel. Text fields and blocking overlays keep the inventory key while focused. Scroll over the tabs or drag the horizontal bar to reveal more sections. Scroll over the content to move down the page. Under **Settings**, click the panel position to switch between right and center. The preference stays on this client. Removing `config/buildinggadgetsextra-centered.flag` while the game is closed restores right docking.
@@ -113,10 +115,10 @@ debugInstrumentation = false
 
 | Key | Range and behavior |
 |---|---|
-| maxCopyVolume | 1–1,000,000 inclusive. Counts air inside the bounding box. Structure imports retain their 8 MiB wire and 64 MiB decoded limits. |
-| maxCutVolume | 0 inherits maxCopyVolume. Set 1–1,000,000 to cap destructive selections independently. Raising Copy to one million also raises Cut unless you set this key. |
+| maxCopyVolume | 1–2,147,483,647 inclusive. Counts air inside the bounding box. Structure imports retain their 8 MiB wire and 64 MiB decoded limits. BG2 needs four bytes per position plus metadata, so even an all-air import must be smaller than 2,097,152 positions to sync. |
+| maxCutVolume | 0 inherits maxCopyVolume. Set 1–2,147,483,647 to cap destructive selections independently. Raising Copy to one million also raises Cut unless you set this key. |
 | nativeMaxRange | 1–64 for BG2 Build and Exchange. Applies to slider, range key and reading stored values. |
-| multitoolMaxRange | 0 uses the scaled upstream base. A value from 1–64 overrides the Build/Exchange cap. |
+| multitoolMaxRange | 0 uses the scaled upstream base. A value from 1–4096 overrides the Build/Exchange cap. |
 | multitoolRangeMultiplier | 1.0–4.0 for Multitool targeting and scaled limits. |
 | workshopLimit | 0 disables workshop actions. 1–65,536 limits unique positions, and also bounds the input size of stamps. Start small on busy servers. |
 | historyDepth | 0–32 tracked operations per profile and direction, with an additional ceiling of 65,536 change records per direction. |

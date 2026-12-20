@@ -282,7 +282,7 @@ public final class Workshop {
         String encoded=read(slot+"mods");
         if (encoded.length()>100) throw new IllegalArgumentException("Invalid modifier preset");
         LiveModifiers modifiers=LiveModifiers.from(Arrays.stream(encoded.split(",")).mapToInt(Integer::parseInt).toArray());
-        int range=WorkshopOptions.bounded(read(slot+"range"),1,64);
+        int range=WorkshopOptions.bounded(read(slot+"range"),1,com.nstut.buildinggadgetsextra.common.MultitoolRangePolicy.HARD_MAX_RANGE);
         String mirrors=read(slot+"mirrors");
         if (!mirrors.matches("[01]{2}")) throw new IllegalArgumentException("Invalid mirror preset");
         BuildersMultitool item=(BuildersMultitool)tool.getItem();

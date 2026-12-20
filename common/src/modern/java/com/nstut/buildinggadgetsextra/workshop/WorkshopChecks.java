@@ -148,6 +148,7 @@ public final class WorkshopChecks {
                 "Initial loaded server copy limit must match the on-disk fixture");
         int previousCut = ExtraConfig.MAX_CUT_VOLUME.get();
         int previousRange = ExtraConfig.NATIVE_RANGE.get();
+        int previousMulti = ExtraConfig.MULTITOOL_MAX_RANGE.get();
         try {
             for (var item : new net.minecraft.world.item.Item[]{Registration.Building_Gadget.get(), Registration.Exchanging_Gadget.get()}) {
                 ItemStack nativeTool = new ItemStack(item);
@@ -160,6 +161,15 @@ public final class WorkshopChecks {
             ExtraConfig.MAX_CUT_VOLUME.set(0);
             ItemStack nativeCopy = new ItemStack(com.direwolf20.buildinggadgets2.setup.Registration.CopyPaste_Gadget.get());
             ItemStack multitool = new ItemStack(ExtraRegistration.BUILDERS_MULTITOOL.get());
+            ExtraConfig.MAX_COPY_VOLUME.set(Integer.MAX_VALUE);
+            helper.assertTrue(ExtraConfig.maxCopyVolume()==Integer.MAX_VALUE && ExtraConfig.maxCutVolume()==Integer.MAX_VALUE,
+                    "Copy and inherited Cut accept the signed integer ceiling");
+            ExtraConfig.MULTITOOL_MAX_RANGE.set(4096);
+            for (var mode : new MultitoolMode[]{MultitoolMode.BUILD,MultitoolMode.EXCHANGING}) {
+                ((BuildersMultitool) multitool.getItem()).selectTool(multitool,mode);
+                GadgetNBT.setToolRange(multitool,4097);
+                helper.assertTrue(GadgetNBT.getToolRange(multitool)==4096,"Multitool range clamps at 4096");
+            }
             ((BuildersMultitool) multitool.getItem()).selectTool(multitool, MultitoolMode.COPY_PASTE);
             for (ItemStack stack : new ItemStack[]{nativeCopy, multitool}) {
                 player.setItemInHand(InteractionHand.MAIN_HAND, stack);
@@ -196,6 +206,7 @@ public final class WorkshopChecks {
             }
         } finally {
             ExtraConfig.MAX_CUT_VOLUME.set(previousCut);
+            ExtraConfig.MULTITOOL_MAX_RANGE.set(previousMulti);
             ExtraConfig.NATIVE_RANGE.set(previousRange);
             ExtraConfig.MAX_COPY_VOLUME.set(previous);
             player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);

@@ -77,10 +77,8 @@ public final class MultitoolCutHandler {
         }
 
         int cutCost = Registration.CutPaste_Gadget.get().getEnergyCost();
-        long totalCostLong = (long) cutCost * accepted.size();
-        if (totalCostLong > Integer.MAX_VALUE) return;
-        int totalCost = (int) totalCostLong;
-        if (!player.isCreative() && !BuildingUtils.hasEnoughEnergy(stack, totalCost)) {
+        long totalCost = (long) cutCost * accepted.size();
+        if (!player.isCreative() && totalCost > BuildingUtils.getEnergyStored(stack)) {
             player.displayClientMessage(Component.translatable("buildinggadgets2.messages.notenoughenergy",
                     totalCost, BuildingUtils.getEnergyStored(stack)), false);
             return;
