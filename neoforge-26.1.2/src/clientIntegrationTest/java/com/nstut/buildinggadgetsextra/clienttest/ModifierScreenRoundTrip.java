@@ -55,7 +55,8 @@ public final class ModifierScreenRoundTrip {
                 if(++captureTicks>240) throw new IllegalStateException("No live BG2 model after autosave");
                 if (mc.screen instanceof com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop) {
                     if (!workshop.pendingOptions().isEmpty() || captureTicks<12) return false;
-                    mc.setScreen(null);
+                    if (!workshop.keyPressed(new net.minecraft.client.input.KeyEvent(69,18,0)) || mc.screen!=null)
+                        throw new IllegalStateException("Inventory key did not close the editor");
                     return false;
                 }
                 if (!com.nstut.buildinggadgetsextra.client.PreviewChecks.rendered()) return false;
@@ -209,7 +210,7 @@ public final class ModifierScreenRoundTrip {
     }
     private void selectProfile(MultitoolMode mode) {
         if(panel!=null) panel.tick(); // Consume the authoritative acknowledgement before Back navigation.
-        press(findButton(screen.uiRuntime().root(),"Back"));
+        press(findButton(screen.uiRuntime().root(),"Tools"));
         double angle=-Math.PI/2+mode.ordinal()*(Math.PI*2/MultitoolMode.values().length);
         double x=screen.menuCenterX()+Math.cos(angle)*68, y=screen.menuCenterY()+Math.sin(angle)*68;
         if(!screen.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(x,y,new net.minecraft.client.input.MouseButtonInfo(0,0)),false)) throw new IllegalStateException("general profile wheel unreachable");

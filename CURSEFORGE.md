@@ -76,9 +76,11 @@ Changes save automatically after a short pause. If the server rejects a change, 
 
 On BG2, **Material** opens the palette directly. An empty palette uses the gadget selection. Choose **Add block** once for a single material or repeat to mix blocks. Select a row to replace just that entry. Removing the last entry restores the gadget selection. Search by the name in your Minecraft language or by registry ID, such as `Block of Gold` or `minecraft:gold_block`. Hover to see the ID. The same search works for filters and remap choices. Saved settings always use IDs.
 
-The wheel center summarizes the current tool. Choose an outer tool, then **Modes** to see **Basic** and **Shapes** together. Selecting a basic mode restores the gadget’s geometry and range while keeping the palette, filters and alignment. Selecting a shape replaces the native pattern. Use **Controls** to return to the tool panel and **Back** for the wheel. **Find** searches shapes and settings. F6 opens the current editor.
+The wheel center summarizes the current tool. Choose an outer tool, then **Patterns** to see **Basic** and **Shapes** together. Selecting a basic mode restores the gadget’s geometry and range while keeping the palette, filters and alignment. Selecting a shape replaces the native pattern. Use **Controls** to return to the tool panel and **Tools** for the wheel. **Find** searches shapes and settings. F6 opens the current editor.
 
-Choose **Build → Modes → Cone**, set the dimensions and choose **Hollow**. Select a block or add one under **Material** on BG2. Watch the Building Gadgets preview update, close the menu and right-click to place. On BG2, planned removals and plans above the server threshold require `/bge confirm` within 20 seconds. On BG1, use the normal Build or Replace action.
+The inventory key (E by default) closes the menu unless a text field or blocking overlay has focus. Esc goes back one step. Scroll over the tabs or drag the horizontal bar to reveal more sections. Scroll over the content to move down the page. Under **Settings**, click the panel position to switch between right and center. The preference stays on this client. Removing `config/buildinggadgetsextra-centered.flag` while the game is closed restores right docking.
+
+Choose **Build → Patterns → Cone**, set the dimensions and choose **Hollow**. Select a block or add one under **Material** on BG2. Watch the Building Gadgets preview update, close the menu and right-click to place. On BG2, planned removals and plans above the server threshold require `/bge confirm` within 20 seconds. On BG1, use the normal Build or Replace action.
 
 ### Copying more than 100,000 positions
 

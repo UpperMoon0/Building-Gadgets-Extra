@@ -24,7 +24,7 @@ import java.util.function.*;
 public final class WorkshopView {
     private static final int INK=0xFF101923, TILE=0xFF223344, HOVER=0xFF30485C;
     private static final int ACTIVE=0xFF126257, MINT=0xFF86F5D6, WHITE=0xFFF1F7FB;
-    private static final String[] TABS={"Modes","Align","Filters","Presets","Library","Material","Find","Transform"};
+    private static final String[] TABS={"Patterns","Align","Filters","Presets","Library","Material","Find","Transform"};
     private static final String[] ICONS={"cube","move","filter","save","files","palette","target","crop"};
     private final boolean legacy;
     private final Runnable refresh,close,open,save;
@@ -159,7 +159,16 @@ public final class WorkshopView {
     }
     private final Map<String,ButtonWidget> shapes=new HashMap<>();
     private String filter="", notice="", lastShape="";
-    private Runnable modes;
+    private Runnable modes,tools;
+    private static final Path DOCK=java.nio.file.Paths.get("config","buildinggadgetsextra-centered.flag");
+    private static boolean centered=java.nio.file.Files.isRegularFile(DOCK);
+    public static boolean centered() { return centered; }
+    public static boolean inventoryClose(com.nstut.openui.runtime.UiRuntime runtime) {
+        return runtime==null || (!runtime.hasTextInputFocus() && !runtime.overlays().hasBlockingOverlay());
+    }
+    public void exitEditor() { synced(close); }
+    public void tools(Runnable action) { tools=()->synced(action); }
+
     private int beforeSearch;
     private int tab,previousAction,page,widthForCards,slot=1;
     private boolean compact,narrow;
@@ -196,6 +205,8 @@ public final class WorkshopView {
         request="";
         if (action==ProfileControls.Action.PRIMARY) tab=previousAction;
         switch (action) {
+            case FIND: beforeSearch=tab==6?previousAction:tab; tab=6; query.set(""); break;
+            case STAMP_TAB: tab=7; break;
             case SHAPES: tab=0; break;
             case SETTINGS: tab=8; break;
             case MATERIAL: tab=5; break;
@@ -210,7 +221,7 @@ public final class WorkshopView {
     }
 
     public static int panelWidth(int screen) {
-        return screen>=470 ? Math.min(374,screen/2-6) : Math.min(screen-8,312);
+        return Math.min(screen-8,Math.max(212,Math.min(336,screen*44/100)));
     }
 
     public String request() { return request; }
@@ -441,6 +452,7 @@ public final class WorkshopView {
         if (feedback==null) return;
         feedback.setText(info.isEmpty() && badge!=null?estimate:info);
         feedback.color(info.isEmpty()?MINT:0xFFFF9999);
+        if (badge!=null) badge.setVisible(!info.isEmpty() || !estimate.isEmpty());
         if (badge!=null) badge.tooltip(info.isEmpty()? "Estimated blocks and energy. Right-click to use the tool.":info);
     }
 
@@ -556,6 +568,46 @@ public final class WorkshopView {
         catch (IllegalArgumentException error) { status(error.getMessage()); }
     }
 
+    public static ButtonWidget toolsButton(Runnable click) {
+        ButtonWidget back=action("undo","Tools","Return to the tool wheel",20,click);
+        back.width(54);
+        return back;
+    }
+
+    // Both screen adapters mount this same header above their own scrolling content.
+    VStack navigation(ButtonWidget back,Runnable exit,Consumer<ProfileControls.Action> route,Runnable jump) {
+        boolean controls=route!=null;
+        boolean move=profile==MultitoolMode.CUT_PASTE;
+        boolean editor=!move && !(legacy && profile==MultitoolMode.DESTRUCTION);
+        HStack row=Ui.row(back,ProfileControls.iconFor(profile),label(ProfileControls.name(profile)).flex())
+                .gap(3).align(Alignment.CENTER);
+        if (editor) row.child(action("search","Find","Search this tool",20,()->{
+            if (controls) route.accept(ProfileControls.Action.FIND);
+            else { start(ProfileControls.Action.FIND); redraw(); }
+        }).width(48));
+        row.child(button("Close","Return to the world",20,exit).content(icon("remove",10)).width(21));
+        ToolTabs tabs=new ToolTabs();
+        tabs.tab("tools","Controls","Range, actions and modifiers",controls,controls?jump:modes);
+        if (editor) {
+            for (int index:new int[]{0,5,7,4}) {
+                if (!visibleTab(index)) continue;
+                ProfileControls.Action page=index==0?ProfileControls.Action.SHAPES:index==5?ProfileControls.Action.MATERIAL:
+                        index==7?ProfileControls.Action.STAMP_TAB:ProfileControls.Action.LIBRARY;
+                tabs.tab(ICONS[index],TABS[index],ProfileControls.help(TABS[index]),!controls && tab==index,()->{
+                    if (controls) route.accept(page);
+                    else { tab=index; status(""); redraw(); }
+                });
+            }
+            if (visibleTab(1)) tabs.tab("limits","Settings","Show all settings",
+                    !controls && (tab>=1 && tab<=3 || tab>=8),()->{
+                if (controls) route.accept(ProfileControls.Action.SETTINGS);
+                else { tab=8; redraw(); }
+            });
+        } else if (move) tabs.tab("axis","Coordinates","Jump to coordinates and offsets",false,
+                ()->route.accept(ProfileControls.Action.SETTINGS));
+        return Ui.column(row,tabs.finish()).gap(3);
+    }
+
     public UIComponent build(int width,int height) {
         if (reviewing()) return reviewBar();
         compact=height<300;
@@ -575,27 +627,11 @@ public final class WorkshopView {
             viewport=new ScrollView(matches);
             populate(pickerQuery.get());
             root.child(viewport.flex()).child(feedback);
-            return new Panel().radius(7).padding(compact?7:10).colors(INK,0xFF456474).child(root);
+            return new Panel().radius(7).padding(6).colors(INK,0xFF456474).child(root);
         }
         boolean settings=tab>=1 && tab<=3 || tab>=8;
         if (!settings && tab!=6) previousAction=tab;
-        badge=new Panel().radius(5).padding(3).colors(0,0).child(feedback);
-        HStack header=Ui.row(ProfileControls.iconFor(profile),new TextWidget(ProfileControls.name(profile)).color(WHITE),
-                badge.height(18).flex(),action("search","Find","Search this tool",20,()->{if(tab!=6) beforeSearch=tab;tab=6;query.set("");refresh.run();}).width(54),
-                button("Close","Return to the world with these settings",18,()->synced(close)).content(icon("remove",10)).width(22)).gap(4).align(Alignment.CENTER);
-        HStack tabs=new HStack().gap(3);
-        tabs.child(button("Controls","Return to range, actions and modifiers",22,modes).width(51));
-        int[] pages=new int[]{0,5,7,4};
-        for (int index:pages) {
-            if (!visibleTab(index)) continue;
-            Runnable select=()->{tab=index;status("");refresh.run();};
-            String title=TABS[index];
-            ButtonWidget b=width<530?button(title,"",22,select):action(ICONS[index],title,"",select);
-            b.setColors(0xFF182636,ACTIVE);
-            b.setActive(index==tab);
-            tabs.child(b.flex());
-        }
-        if (visibleTab(1)) tabs.child(choice("Settings","Show all settings",settings,()->{tab=8;redraw();}).width(54));
+        badge=new Panel(0).radius(0).padding(1).colors(0,0).child(feedback);
         VStack body=new VStack().gap(4);
         switch(tab) {
             case 0: buildShapes(body); break;
@@ -614,7 +650,7 @@ public final class WorkshopView {
                 break;
             default: throw new IllegalStateException();
         }
-        VStack root=Ui.column(header,tabs).gap(compact?3:6);
+        VStack root=navigation(toolsButton(tools),this::exitEditor,null,null);
         if (tab==6) root.child(Ui.row(input(query,48,"Search this tool").flex(),button("Back","Close search",22,this::back).width(38)).gap(3));
         if (tab==5) root.child(settingsEditor.addBlock());
         else if (settings && tab!=8 && tab!=2) root.child(heading(tab==9?"Geometry":TABS[tab]));
@@ -631,8 +667,9 @@ public final class WorkshopView {
             root.child(equal(action("undo","Undo","Review changes to undo",()->synced(()->review("undo"))),
                     action("redo","Redo","Review changes to redo",()->synced(()->review("redo")))));
         }
+        root.child(badge.height(16));
         status(notice);
-        return new Panel().radius(7).padding(compact?7:10).colors(INK,0xFF456474).child(root);
+        return new Panel().radius(7).padding(6).colors(INK,0xFF456474).child(root);
     }
 
     private void section(VStack body,int index,String art,String title,String hint) {
@@ -645,6 +682,14 @@ public final class WorkshopView {
         section(body,1,"move","Align","Grid, offset and anchor");
         section(body,2,"filter","Filters","Conditions, area and output");
         section(body,3,"save","Presets","Save, load or reset this profile");
+        body.child(action("grid",centered?"Panel: Center":"Panel: Right","Switch between centered and right-docked menus",()->{
+            try {
+                if (centered) java.nio.file.Files.deleteIfExists(DOCK);
+                else { java.nio.file.Files.createDirectories(DOCK.getParent()); java.nio.file.Files.createFile(DOCK); }
+                centered=!centered;
+                redraw();
+            } catch (IOException failure) { status("Cannot save panel position"); }
+        }));
         body.child(heading("Expert"));
         body.child(action("show","Raw configuration","Enter options to change or remove",this::raw));
     }
@@ -697,6 +742,24 @@ public final class WorkshopView {
         synced(select);
     }
 
+    public static UIComponent patternIcon(String key,UIComponent original) {
+        String art;
+        switch(key.substring(key.lastIndexOf('.')+1)) {
+            case "build_to_me": art="target"; break;
+            case "horizontal_row": case "horizontal_column": art="line"; break;
+            case "vertical_column": art="axis"; break;
+            case "horizontal_wall": art="grid"; break;
+            case "vertical_wall": art="wall"; break;
+            case "surface": art="cube"; break;
+            case "stairs": art="ramp"; break;
+            case "grid": art="family"; break;
+            case "copy": art="crop"; break;
+            case "paste": art="stamp"; break;
+            default: return original;
+        }
+        return icon(art,14);
+    }
+
     public static ButtonWidget basicCard(String name,String hint,UIComponent art,boolean active,Runnable click) {
         // Keep localized labels. Compact the long English BG captions and retain the full name in help.
         switch (name) {
@@ -715,7 +778,7 @@ public final class WorkshopView {
 
     public void modeGrid(VStack body,int width) {
         List<ButtonWidget> basic=nativeModes.get();
-        int columns=width<360?4:6;
+        int columns=width<210?3:width<320?4:5;
         if (!basic.isEmpty()) {
             body.child(heading("Basic"));
             grid(body,Math.min(columns,basic.size()),basic);

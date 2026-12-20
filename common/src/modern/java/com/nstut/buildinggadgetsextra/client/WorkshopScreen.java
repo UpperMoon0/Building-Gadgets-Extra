@@ -2,13 +2,13 @@ package com.nstut.buildinggadgetsextra.client;
 
 import com.nstut.buildinggadgetsextra.client.ui.WorkshopView;
 import com.nstut.openui.api.UIComponent;
-import com.nstut.openui.minecraft.UiScreen;
 
-public final class WorkshopScreen extends UiScreen {
+public final class WorkshopScreen extends EditorScreen {
     final WorkshopView view = new WorkshopView(false, this::refresh, this::closeEditor, this::send,
             ClientStructureFiles.root(), ClientStructureFiles::loadLibrary,
             ClientStructureFiles::chooseLoad, ClientStructureFiles::chooseSave);
 
+    @Override void exitToWorld() { view.exitEditor(); }
     private void closeEditor() { super.onClose(); }
     @Override public void onClose() { view.back(); }
 
@@ -38,6 +38,7 @@ public final class WorkshopScreen extends UiScreen {
             }
         });
         view.nativeModes(parent::nativeModes);
+        view.tools(parent::showTools);
         view.modes(()->net.minecraft.client.Minecraft.getInstance().setScreen(parent));
         var player = net.minecraft.client.Minecraft.getInstance().player;
         if (player != null) view.profile(com.nstut.buildinggadgetsextra.item.MultitoolState.getActiveMode(player.getMainHandItem()));
@@ -88,7 +89,7 @@ public final class WorkshopScreen extends UiScreen {
 
     @Override protected int uiWidth() { return Math.min(width - 8, view.reviewing()?300:WorkshopView.panelWidth(width)); }
     @Override protected int uiHeight() { return view.reviewing()?70:Math.min(height - 8, 364); }
-    @Override protected int uiLeft() { return view.reviewing()?(width-uiWidth())/2:width-uiWidth()-4; }
+    @Override protected int uiLeft() { return view.reviewing()?(width-uiWidth())/2:WorkshopView.centered()?(width-uiWidth())/2:width-uiWidth()-4; }
     @Override protected int uiTop() { return view.reviewing()?8:(height-uiHeight())/2; }
     @Override protected UIComponent buildUI() { return view.build(uiWidth(), uiHeight()); }
     @Override public boolean isPauseScreen() { return false; }

@@ -16,9 +16,11 @@ Changes save automatically after a short pause. If the server rejects a change, 
 
 On BG2, **Material** opens the palette directly. An empty palette uses the gadget selection. Choose **Add block** once for a single material or repeat to mix blocks. Select a row to replace just that entry. Removing the last entry restores the gadget selection. Search by the name in your Minecraft language or by registry ID, such as `Block of Gold` or `minecraft:gold_block`. Hover to see the ID. The same search works for filters and remap choices. Saved settings always use IDs.
 
-The wheel center summarizes the current tool. Choose an outer tool, then **Modes** to see **Basic** and **Shapes** together. Selecting a basic mode restores the gadget’s geometry and range while keeping the palette, filters and alignment. Selecting a shape replaces the native pattern. Use **Controls** to return to the tool panel and **Back** for the wheel. **Find** searches shapes and settings. F6 opens the current editor.
+The wheel center summarizes the current tool. Choose an outer tool, then **Patterns** to see **Basic** and **Shapes** together. Selecting a basic mode restores the gadget’s geometry and range while keeping the palette, filters and alignment. Selecting a shape replaces the native pattern. Use **Controls** to return to the tool panel and **Tools** for the wheel. **Find** searches shapes and settings. F6 opens the current editor.
 
-Choose **Build → Modes → Cone**, set the dimensions and choose **Hollow**. Select a block or add one under **Material** on BG2. Watch the Building Gadgets preview update, close the menu and right-click to place. On BG2, planned removals and plans above the server threshold require `/bge confirm` within 20 seconds. On BG1, use the normal Build or Replace action.
+The inventory key (E by default) closes the menu unless a text field or blocking overlay has focus. Esc goes back one step. Scroll over the tabs or drag the horizontal bar to reveal more sections. Scroll over the content to move down the page. Under **Settings**, click the panel position to switch between right and center. The preference stays on this client. Removing `config/buildinggadgetsextra-centered.flag` while the game is closed restores right docking.
+
+Choose **Build → Patterns → Cone**, set the dimensions and choose **Hollow**. Select a block or add one under **Material** on BG2. Watch the Building Gadgets preview update, close the menu and right-click to place. On BG2, planned removals and plans above the server threshold require `/bge confirm` within 20 seconds. On BG1, use the normal Build or Replace action.
 
 ### Reading the center
 
@@ -34,11 +36,11 @@ Choose **Select → Library**. Use **Access** to check upload permission. Type p
 
 | Tool | Direct actions | Settings |
 |---|---|---|
-| Build | Modes and Material | Geometry, Align, Filters, Presets and Raw configuration |
+| Build | Patterns and Material | Geometry, Align, Filters, Presets and Raw configuration |
 | Replace | Open Settings → Filters for destination rules. Material selects the replacement for a plan. | Geometry, Align, Filters, Presets and Raw configuration |
 | Select | Choose Copy or Paste. Crop, Rotate and Stamp start an editable transform. Library browses templates. | Align, Filters, Presets and Raw configuration |
 | Move | Review the selection, cut once and place it. | Jump to coordinates or the paste offset. |
-| Remove | Modes and native destruction dimensions | Geometry, Align, Filters, Presets and Raw configuration |
+| Remove | Patterns and native destruction dimensions | Geometry, Align, Filters, Presets and Raw configuration |
 
 **Crop**, **Rotate** and **Stamp** open the corresponding controls without changing the draft. Crop sets low and high face counts. Trim controls empty borders and the pivot. Rotate selects the angle around Y. Stamp sets the total number of copies and their spacing along X, Y and Z. For three arches five blocks apart, set Copies to 3 and Step to 5, 0, 0. Choose Original or Remapped separately for export. In small windows, the slider icon opens Settings.
 
@@ -46,7 +48,7 @@ Use **Find** inside a tool for shapes and settings. For example, search for `rem
 
 ## Editing a plan
 
-- **Modes → Shapes** sets the shape, dimensions and orientation. Open **Settings → Geometry** for thickness and precise measurements. Use + and − or click the number to type a value. Path and Bezier open the control points directly.
+- **Patterns → Shapes** sets the shape, dimensions and orientation. Open **Settings → Geometry** for thickness and precise measurements. Use + and − or click the number to type a value. Path and Bezier open the control points directly.
 - **Material** shows each block beside its weight controls. Click **Add block** at the top, search by name or ID, then click a result. Each new entry starts at weight 1. The + and − buttons change its relative weight. Click an existing block to replace it or Remove to delete it. When two or more entries are present, scroll down to set Seed. The palette saves automatically.
 - **Settings → Align** sets grid, offsets and individual axis locks. **Pin hit**, **Air +5** and **Unpin** act immediately with a clean draft.
 - **Settings → Filters → Match** starts with **Add condition**. Search for a property, block ID or tag. Pick **Logs**, click **Include** to switch to **Exclude**, then add **Non-air**. **Match all** now keeps non-air blocks outside the logs tag. **Match any** accepts a block when at least one row passes. Non-air includes liquids. Exact state checks both the selected block and its properties.

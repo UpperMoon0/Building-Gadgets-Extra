@@ -21,7 +21,8 @@ public final class WorkshopScreenChecks {
             int width=com.nstut.buildinggadgetsextra.client.ui.WorkshopView.panelWidth(screen.width);
             int height=Math.min(364,screen.height-8);
             screen.uiRuntime().root().layoutTree(net.minecraft.client.Minecraft.getInstance().font,
-                    screen.width-width-4,(screen.height-height)/2,width,height);
+                    com.nstut.buildinggadgetsextra.client.ui.WorkshopView.centered()?(screen.width-width)/2:screen.width-width-4,
+                    (screen.height-height)/2,width,height);
         });
         layoutOnly=true;
     }
@@ -68,7 +69,7 @@ public final class WorkshopScreenChecks {
         }
     }
 
-    private void checkConditionIcon(String label) {
+    private void checkLeadingIcon(String label) {
         UIComponent button=control(label);
         checkInsets(button,button);
         if(button.childCount()!=1 || button.child(0).childCount()<2 ||
@@ -86,6 +87,16 @@ public final class WorkshopScreenChecks {
     private void press(String label) {
         frame.run();
         UIComponent b=control(label);
+        if (b.parent() instanceof com.nstut.buildinggadgetsextra.client.ui.ToolTabs strip) {
+            for (int i=0;i<6;i++) {
+                int direction=b.getX()<strip.getX()?1:b.getX()+b.getWidth()>strip.getX()+strip.getWidth()?-1:0;
+                if (direction==0) break;
+                screen.uiRuntime().mouseScrolled(strip.getX()+5,strip.getY()+5,direction);
+                frame.run();
+            }
+            if (b.getX()<strip.getX() || b.getX()+b.getWidth()>strip.getX()+strip.getWidth())
+                throw new IllegalStateException("Cannot reveal tab "+label);
+        }
         // A short window can put the last row behind the fixed editor.
         // Scroll the actual viewport before hit testing, just as a player would.
         for (UIComponent p=b.parent();p!=null;p=p.parent()) {
@@ -119,7 +130,7 @@ public final class WorkshopScreenChecks {
     }
 
     private void raw(String value) {
-        press("Find"); enter("raw"); press("Raw configuration"); enter(value); press("Done"); press("Modes");
+        press("Find"); enter("raw"); press("Raw configuration"); enter(value); press("Done"); press("Patterns");
     }
 
     public void automatic() {
@@ -136,16 +147,49 @@ public final class WorkshopScreenChecks {
             throw new IllegalStateException("Unrelated controls visible before review");
         if (find(screen.uiRuntime().root(),"Align")!=null || find(screen.uiRuntime().root(),"Presets")!=null)
             throw new IllegalStateException("Settings leaked into primary actions");
-        checkCards("Find","Undo","Redo","Controls","Modes");
+        checkCards("Tools","Close","Find","Undo","Redo","Controls","Patterns","Material","Settings");
+        for (String name:new String[]{"Controls","Patterns","Material","Settings"}) checkLeadingIcon(name);
+        UIComponent strip=control("Patterns").parent();
+        UIComponent last=control("Settings");
+        if (last.getX()+last.getWidth()>strip.getX()+strip.getWidth()) {
+            double x=strip.getX()+5, y=strip.getY()+23;
+            var runtime=screen.uiRuntime();
+            runtime.mouseClicked(x,y,0);
+            runtime.mouseDragged(x+strip.getWidth(),y+8,0,strip.getWidth(),8);
+            runtime.mouseReleased(x+strip.getWidth(),y+8,0);
+            frame.run();
+            if (last.getX()+last.getWidth()>strip.getX()+strip.getWidth())
+                throw new IllegalStateException("Scrollbar drag failed to reveal Settings");
+        }
+        press("Tools");
+        var game=net.minecraft.client.Minecraft.getInstance();
+        if (!(game.screen instanceof com.nstut.buildinggadgetsextra.client.MultitoolRadialScreen wheel)
+                || find(wheel.uiRuntime().root(),"Build")==null)
+            throw new IllegalStateException("Tools did not return directly to wheel");
+        wheel.openActiveProfile();
+        wheel.uiRuntime().root().layoutTree(game.font,0,0,wheel.width,wheel.height);
+        var patternTab=find(wheel.uiRuntime().root(),"Patterns");
+        if (patternTab==null || !wheel.uiRuntime().mouseClicked(patternTab.getX()+6,patternTab.getY()+6,0)
+                || game.screen!=screen) throw new IllegalStateException("Cannot reopen Patterns");
         press("Controls");
         var mc=net.minecraft.client.Minecraft.getInstance();
         if (!(mc.screen instanceof com.nstut.buildinggadgetsextra.client.MultitoolRadialScreen radial))
             throw new IllegalStateException("Missing native controls");
         radial.uiRuntime().root().layoutTree(mc.font,0,0,radial.width,radial.height);
-        var modes=find(radial.uiRuntime().root(),"Modes");
+        for (String name:new String[]{"Tools","Find","Close","Controls","Patterns","Material","Settings"})
+            if (find(radial.uiRuntime().root(),name)==null) throw new IllegalStateException("Header missing "+name);
+        var modes=find(radial.uiRuntime().root(),"Patterns");
         if (modes==null || !radial.uiRuntime().mouseClicked(modes.getX()+6,modes.getY()+6,0) || mc.screen!=screen)
             throw new IllegalStateException("Cannot return to mode grid");
-        press("Find"); enter("cone"); press("Choose cone"); frame.run();
+        press("Find"); frame.run();
+        control(null).requestFocus();
+        if (!screen.uiRuntime().hasTextInputFocus() ||
+                com.nstut.buildinggadgetsextra.client.ui.WorkshopView.inventoryClose(screen.uiRuntime()))
+            throw new IllegalStateException("Inventory key stole search input");
+        screen.uiRuntime().keyPressed(69,18,0);
+        screen.uiRuntime().charTyped('e',0);
+        if (!((TextField)control(null)).getValue().equals("e")) throw new IllegalStateException("Search lost E");
+        enter("cone"); press("Choose cone"); frame.run();
         capture.accept("inspector-shapes.png");
         press("Cone"); press("Hollow"); automatic();
         expect("shape=cone"); expect("shell=1");
@@ -172,11 +216,24 @@ public final class WorkshopScreenChecks {
         if (control("Stone").childCount()==0) throw new IllegalStateException("Missing palette icon");
         press("+"); expect("stone*4"); capture.accept("palette-weights.png");
         press("Add block"); enter("block of gold"); control("Block of Gold"); enter("minecraft:gold_block"); control("Block of Gold"); enter("oak planks"); control("Oak Planks"); enter("minecraft:oak_planks"); press("Oak Planks"); expect("minecraft:oak_planks*1");
-        press("Modes"); press("Bezier"); expect("points=");
+        press("Patterns"); press("Bezier"); expect("points=");
         press("Add point"); expect(";6,0,0;0,0,0"); press("Remove point 4");
         capture.accept("workshop-bezier.png");
-        press("Modes"); press("Cone"); press("Settings"); expect("shape=cone");
+        press("Patterns"); press("Cone"); press("Settings"); expect("shape=cone");
         frame.run(); capture.accept("settings-index.png");
+        boolean startedCentered=find(screen.uiRuntime().root(),"Panel: Center")!=null;
+        if (startedCentered) press("Panel: Center");
+        try {
+            press("Panel: Right"); frame.run();
+            var centered=screen.uiRuntime().root();
+            if (Math.abs(centered.getX()*2+centered.getWidth()-screen.width)>1)
+                throw new IllegalStateException("Center preference ignored");
+            capture.accept("centered-panel.png");
+        } finally {
+            frame.run();
+            if (!startedCentered && find(screen.uiRuntime().root(),"Panel: Center")!=null) press("Panel: Center");
+        }
+        frame.run();
         press("Raw configuration"); enter("grid=0"); press("Done"); expect("shape=cone");
         enter("grid=3 offset=0,1,0"); capture.accept("raw-options.png"); press("Cancel"); expect("shape=cone");
         press("Align"); press("+"); press("Lock Y"); expect("grid="); expect("lock=");
@@ -186,10 +243,10 @@ public final class WorkshopScreenChecks {
         press("Add condition"); frame.run(); capture.accept("condition-picker.png");
         press("Logs"); press("Include"); press("Add condition"); enter("non-air"); press("Non-air");
         expect("mask=!#logs&solid"); checkCards("Add condition","Clear all","Exclude","Include");
-        checkConditionIcon("Logs"); checkConditionIcon("Non-air");
+        checkLeadingIcon("Logs"); checkLeadingIcon("Non-air");
         capture.accept("workshop-filters.png");
         press("Non-air"); enter("minecraft:gold_block"); press("Block of Gold");
-        frame.run(); checkConditionIcon("Block of Gold");
+        frame.run(); checkLeadingIcon("Block of Gold");
         press("Block of Gold"); enter("non-air"); press("Non-air");
         press("Match any"); expect("mask=!#logs|solid"); press("Match all"); expect("mask=!#logs&solid");
         press("Non-air"); enter("replaceable"); press("Replaceable"); expect("mask=!#logs&replaceable");
@@ -211,7 +268,7 @@ public final class WorkshopScreenChecks {
         capture.accept("workshop-wood.png");
         press("Settings"); press("Presets"); press("2"); frame.run(); checkCards("Save","Load");
         capture.accept("workshop-tools.png");
-        press("Modes"); press("Cone"); expect("shape=cone");
+        press("Patterns"); press("Cone"); expect("shape=cone");
         press("Settings"); press("Geometry"); screen.onClose(); frame.run(); control("Filters");
         screen.onClose(); frame.run(); control("Cone"); expect("shape=cone");
     }
@@ -245,7 +302,7 @@ public final class WorkshopScreenChecks {
         press("X 1"); enter("5"); press("Done"); expect("step=5,0,0");
         capture.accept("workshop-repeat.png");
         press("Library"); frame.run(); control("Access"); press("Transform"); expect("repeat=");
-        press("Settings"); press("Filters"); press("Source"); press("Exclude logs"); expect("source=!#logs"); checkConditionIcon("Logs");
+        press("Settings"); press("Filters"); press("Source"); press("Exclude logs"); expect("source=!#logs"); checkLeadingIcon("Logs");
         press("Destination"); press("Only empty spaces"); expect("mask=air"); expect("source=!#logs"); press("Transform");
         press("Library"); frame.run(); control("Access"); control("Go");
         TextField lookup=(TextField)control(null);

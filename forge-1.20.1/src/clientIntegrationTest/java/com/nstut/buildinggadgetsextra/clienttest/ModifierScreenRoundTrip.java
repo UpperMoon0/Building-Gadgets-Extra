@@ -49,7 +49,7 @@ public final class ModifierScreenRoundTrip {
                 checkWheel();
                 press(findButton(screen.uiRuntime().root(),"Build"));
                 capture("build-actions.png");
-                press(findButton(screen.uiRuntime().root(),"Modes"));
+                press(findButton(screen.uiRuntime().root(),"Patterns"));
                 com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop =
                         (com.nstut.buildinggadgetsextra.client.WorkshopScreen) Minecraft.getInstance().screen;
                 capture("mode-grid.png");
@@ -105,7 +105,8 @@ public final class ModifierScreenRoundTrip {
                 if(++captureTicks>240) throw new IllegalStateException("No live BG2 model after autosave");
                 if (mc.screen instanceof com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop) {
                     if (!workshop.pendingOptions().isEmpty() || captureTicks<12) return false;
-                    mc.setScreen(null);
+                    if (!workshop.keyPressed(69,18,0) || mc.screen!=null)
+                        throw new IllegalStateException("Inventory key did not close the editor");
                     return false;
                 }
                 if (!com.nstut.buildinggadgetsextra.client.PreviewChecks.rendered()) return false;
@@ -324,7 +325,7 @@ public final class ModifierScreenRoundTrip {
 
     private void selectProfile(MultitoolMode mode) {
         if(panel!=null) panel.tick(); // Consume the authoritative acknowledgement before Back navigation.
-        press(findButton(screen.uiRuntime().root(),"Back"));
+        press(findButton(screen.uiRuntime().root(),"Tools"));
         capture("workshop-wheel.png");
         capture("wheel-"+MultitoolState.getActiveMode(Minecraft.getInstance().player.getMainHandItem()).name().toLowerCase(java.util.Locale.ROOT)+".png");
         checkWheel();

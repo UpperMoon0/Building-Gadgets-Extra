@@ -379,6 +379,13 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
         rebuildSettings();
     }
 
+    void showTools() {
+        navigation.back();
+        rememberedPage=MultitoolMenuState.Page.GENERAL;
+        if (Minecraft.getInstance().screen!=this) Minecraft.getInstance().setScreen(this);
+        else rebuildSettings();
+    }
+
     private com.nstut.openui.api.ButtonWidget backButton;
 
     private void selectBasic(Runnable select) {
@@ -396,7 +403,8 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
             String name=new TranslationTextComponent(action.translation).getString();
             buttons.add(com.nstut.buildinggadgetsextra.client.ui.WorkshopView.basicCard(name,
                     com.nstut.buildinggadgetsextra.client.ui.ProfileControls.modeHelp(action.translation,name),
-                    com.nstut.openui.controls.IconWidget.texture(action.namespace,action.icon,16,16).size(14),
+                    com.nstut.buildinggadgetsextra.client.ui.WorkshopView.patternIcon(action.translation,
+                            com.nstut.openui.controls.IconWidget.texture(action.namespace,action.icon,16,16).size(14)),
                     !editor().view.shaped() && i==selectedAction,()->selectBasic(()->navigate(()->{
                         selectedAction=index; MultitoolState.applyProfile(stack,selectedTool(),index);
                         ExtraNetwork.sendToServer(new LegacyMultitoolPacket(LegacyMultitoolPacket.SELECT_ACTION,index)); rebuildSettings();
@@ -407,14 +415,11 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
 
     @Override protected com.nstut.openui.api.UIComponent buildUI() {
         if(settingsLayout==null) return profileControls.general(selectedTool(),this::chooseProfile,wheelDetail(),height);
-        backButton=com.nstut.buildinggadgetsextra.client.ui.ModifierPanel.button("Back",()->navigate(()->{
-            navigation.back(); rememberedPage=MultitoolMenuState.Page.GENERAL; rebuildSettings();
-        }));
-        backButton.tooltip("Return to tool selection");
+        backButton=com.nstut.buildinggadgetsextra.client.ui.WorkshopView.toolsButton(()->navigate(this::showTools));
         int panelWidth=com.nstut.buildinggadgetsextra.client.ui.WorkshopView.panelWidth(width);
         profileControls.actions(selectedTool(),true,action -> navigate(()->openPanel(action)));
         return profileControls.root(editor().view.activeMode(wheelDetail().action),
-                backButton,body->editor().view.modeGrid(body,panelWidth),
+                editor().view,backButton,this::onClose,body->editor().view.modeGrid(body,panelWidth),
                 panelWidth,editor().view.shaped()?null:profileRange,inlineModifiers==null?null:inlineModifiers.panel,toolSettings);
     }
 
@@ -429,6 +434,7 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
     }
     private static final class LegacyAction { final String translation, icon, namespace; LegacyAction(String translation, String icon, String namespace){this.translation=translation;this.icon=icon;this.namespace=namespace;} LegacyAction(String translation, String icon){this(translation, icon, "buildinggadgets");} }
     @Override public boolean keyPressed(int key,int scan,int modifiers) {
+        if (minecraft!=null && minecraft.options.keyInventory.matches(key,scan) && com.nstut.buildinggadgetsextra.client.ui.WorkshopView.inventoryClose(uiRuntime())) { onClose(); return true; }
         if (key==256 && navigation.page()==MultitoolMenuState.Page.SUBMENU) {
             navigate(()->{
                 navigation.back();

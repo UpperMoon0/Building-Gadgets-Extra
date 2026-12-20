@@ -170,7 +170,7 @@ public final class CutPasteRoundTrip {
         require(result!=null,"missing control "+label);return result;
     }
     private void select(MultitoolMode tool) {
-        click.accept(button("Back"));
+        click.accept(button("Tools"));
         // The native general wheel uses the same entry path as a player choosing a profile.
         MultitoolRadialScreen s=screen();double angle=-Math.PI/2+tool.ordinal()*Math.PI*2/MultitoolMode.values().length;
         ModernClientRangeAdapter.clickGeneral(s,s.width/2.0+Math.cos(angle)*68,s.height/2.0+Math.sin(angle)*68);

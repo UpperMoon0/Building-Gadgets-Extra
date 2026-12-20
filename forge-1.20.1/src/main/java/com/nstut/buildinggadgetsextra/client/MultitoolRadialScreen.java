@@ -449,6 +449,13 @@ public final class MultitoolRadialScreen extends com.nstut.openui.minecraft.UiSc
     }
 
 
+    void showTools() {
+        navigation.back();
+        rememberedPage=MultitoolMenuState.Page.GENERAL;
+        if (Minecraft.getInstance().screen!=this) Minecraft.getInstance().setScreen(this);
+        else rebuildContextButtons();
+    }
+
     private com.nstut.openui.api.ButtonWidget backButton;
 
     private void selectBasic(Runnable select) {
@@ -464,7 +471,8 @@ public final class MultitoolRadialScreen extends com.nstut.openui.minecraft.UiSc
             String name=Component.translatable(action.i18n()).getString();
             buttons.add(com.nstut.buildinggadgetsextra.client.ui.WorkshopView.basicCard(name,
                     com.nstut.buildinggadgetsextra.client.ui.ProfileControls.modeHelp(action.i18n(),name),
-                    com.nstut.openui.controls.IconWidget.texture("buildinggadgets2","textures/gui/mode/"+action.getId().getPath()+".png",15,15).size(14),
+                    com.nstut.buildinggadgetsextra.client.ui.WorkshopView.patternIcon(action.i18n(),
+                            com.nstut.openui.controls.IconWidget.texture("buildinggadgets2","textures/gui/mode/"+action.getId().getPath()+".png",15,15).size(14)),
                     !editor().view.shaped() && action.equals(selectedAction),()->selectBasic(()->navigate(()->{ selectedAction=action; sendSelection(); rebuildContextButtons(); }))));
         }
         if (buttons.isEmpty() && selectedTool()==MultitoolMode.DESTRUCTION)
@@ -479,14 +487,11 @@ public final class MultitoolRadialScreen extends com.nstut.openui.minecraft.UiSc
                 ToolHud.wheelDetail(authoritativeStack(),"placeontop","fuzzy","affecttiles"),height);
         if(MultitoolState.getActiveMode(authoritativeStack()) != selectedTool()) return com.nstut.openui.api.Ui.column(
                 new com.nstut.openui.api.TextWidget("Waiting for profile sync..."));
-        backButton=com.nstut.buildinggadgetsextra.client.ui.ModifierPanel.button("Back",()->navigate(()->{
-            navigation.back(); rememberedPage=MultitoolMenuState.Page.GENERAL; rebuildContextButtons();
-        }));
-        backButton.tooltip("Return to tool selection");
+        backButton=com.nstut.buildinggadgetsextra.client.ui.WorkshopView.toolsButton(()->navigate(this::showTools));
         int panelWidth=com.nstut.buildinggadgetsextra.client.ui.WorkshopView.panelWidth(width);
         profileControls.actions(selectedTool(),false,action -> navigate(()->openPanel(action)));
         return profileControls.root(editor().view.activeMode(selectedAction==null?"Area":Component.translatable(selectedAction.i18n()).getString()),
-                backButton,body->editor().view.modeGrid(body,panelWidth),
+                editor().view,backButton,this::onClose,body->editor().view.modeGrid(body,panelWidth),
                 panelWidth,editor().view.shaped()?null:profileRange,inlineModifiers==null?null:inlineModifiers.panel,toolSettings);
     }
 
@@ -501,6 +506,7 @@ public final class MultitoolRadialScreen extends com.nstut.openui.minecraft.UiSc
         return false;
     }
     @Override public boolean keyPressed(int key,int scan,int modifiers) {
+        if (minecraft!=null && minecraft.options.keyInventory.matches(key,scan) && com.nstut.buildinggadgetsextra.client.ui.WorkshopView.inventoryClose(uiRuntime())) { onClose(); return true; }
         if (key==256 && navigation.page()==MultitoolMenuState.Page.SUBMENU) {
             navigate(()->{
                 navigation.back();

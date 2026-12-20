@@ -64,8 +64,9 @@ public final class ModifierPanel {
         expanders[1].tooltip("Show or hide radial count and rotation center.");
         rebuild(); tickLabels();
     }
-    public static ButtonWidget button(String label,Runnable action) { ButtonWidget b=new ButtonWidget(label).radius(2).height(24).onPress(action);
-        b.tooltip(ProfileControls.help(label)); return b; }
+    public static ButtonWidget button(String label,Runnable action) {
+        return WorkshopView.button(label,ProfileControls.help(label),24,action);
+    }
     public static ButtonWidget icon(String name,String label,Runnable action) {
         int sourceSize=name.equals("array") || name.equals("radial")?16:44;
         ButtonWidget button=button(label,action).content(IconWidget.texture(ExtraConstants.MOD_ID,"textures/gui/setting/"+name+".png",sourceSize,sourceSize).size(16));
@@ -91,7 +92,7 @@ public final class ModifierPanel {
     private HStack row(UIComponent... children) { return Ui.row(children).gap(6); }
     private void rebuild() {
         content.clearChildren(); expandedEnd=null;
-        content.child(new TextWidget("Modifiers"));
+        content.child(WorkshopView.heading("Modifiers"));
         content.child(row(icon("mirror_horizontal","Horizontal mirror",()->{toggleMirror(false);}), mirrorH.flex()));
         content.child(row(icon("mirror_vertical","Vertical mirror",()->{toggleMirror(true);}), mirrorV.flex()));
         for(int stage=0;stage<2;stage++) {

@@ -60,7 +60,7 @@ Manual follow-up includes clipboard interoperability, atypical tag names and ver
 
 The modern client checks open Material directly, add two blocks by name and ID, change weights and exercise conditions and remap pickers. The filter checks validate the leading icon and button insets for Logs, Non-air and Block of Gold, including a source filter and an edited destination filter. The editor fixture walks each visited control tree to check for missing button and input tooltips. Searching both `Block of Gold` and `minecraft:gold_block` must return the same localized label. The ID and English word order differ. A second-language resource pack and duplicate names across mods remain manual checks. The picker reads Minecraft block names and falls back to the item name, then the readable registry path. Hover IDs distinguish identical display names.
 
-The shared editor checks verify automatic saves, navigation between Controls and Modes, and the absence of manual Apply, Discard and Preview steps. Invalid grid values leave the accepted settings intact. Coordinate checks verify the server response separately.
+The shared editor checks verify automatic saves, navigation between Controls and Patterns, and the absence of manual Apply, Discard and Preview steps. Invalid grid values leave the accepted settings intact. Coordinate checks verify the server response separately.
 
 ## Native rendering and navigation
 
@@ -69,3 +69,7 @@ Use the same mod build on the server and client. The owner-only plan payload cha
 The editor uses BG2 VBORenderer.buildRender and drawRender with a dedicated local Copy/Paste gadget. BG2DataClient receives relative state positions under that render-only identity. Real gadget IDs, templates and cut buffers remain separate. Colored boxes use BG2 MyRenderMethods and MissingBlockOverlay. The ordinary gadget renderer remains active outside the plan and the original BG1 render path is unchanged.
 
 PreviewChecks verifies the native BG2 cache revision, material and model identity after closing the editor. It issues a normal main-hand use and checks that both previously empty model positions become stone. The Forge fixture also checks a gold pyramid in the editor. WorkshopChecks compares connected stair positions, checks native fallback and palette preservation, round-trips the diagnostic packet and rejects oversized counts.
+
+### Inventory key and navigation
+
+Economy at 45d6db7 uses OpenUI’s UiContainerScreen for inventory handling. Our non-container screens use the same inventory binding, text-input focus and blocking-overlay checks. The integrated clients exercise an E in search, inventory-key exit, header icons, horizontal tab access and the Tools shortcut during Cut/Paste.
