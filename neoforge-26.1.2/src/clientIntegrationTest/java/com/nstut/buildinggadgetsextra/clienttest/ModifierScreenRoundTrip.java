@@ -40,7 +40,10 @@ public final class ModifierScreenRoundTrip {
                 com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop =
                         (com.nstut.buildinggadgetsextra.client.WorkshopScreen) Minecraft.getInstance().screen;
                 new WorkshopScreenChecks(workshop).run();
-                Minecraft.getInstance().getConnection().sendCommand("bge anchor 5");
+                // The native Cut fixture can leave the player facing straight down
+                // on the flat world's floor. Keep the air-only review above ground.
+                int distance=Minecraft.getInstance().player.getXRot()>60 ? 1 : 5;
+                Minecraft.getInstance().getConnection().sendCommand("bge anchor "+distance);
                 workshop.resize(Minecraft.getInstance().getWindow().getGuiScaledWidth(),
                         Minecraft.getInstance().getWindow().getGuiScaledHeight());
                 new WorkshopScreenChecks(workshop).preview();
