@@ -476,7 +476,7 @@ public final class WorkshopView {
 
     private void patch(String text) { edit(text); }
     boolean edit(String text) {
-        try { draft.set(WorkshopDraft.merge(draft.get(),text)); return true; }
+        try { draft.set(WorkshopDraft.merge(draft.get(),WorkshopDraft.compactEdit(text))); return true; }
         catch (IllegalArgumentException error) { status(error.getMessage()); return false; }
     }
 

@@ -64,11 +64,27 @@ public final class WorkshopDraft {
         return options;
     }
 
+    /** Shorten generated edits without changing namespaced mod IDs or built-in mask predicates. */
+    public static String compactEdit(String patch) {
+        int eq=patch.indexOf('=');
+        if (eq<1 || patch.indexOf(' ')>=0) return patch;
+        String key=patch.substring(0,eq), value=patch.substring(eq+1);
+        if (key.equals("palette") || key.equals("remap")) {
+            value=value.replaceAll("(^|[,>])minecraft:","$1");
+            if (key.equals("palette")) value=value.replaceAll("[*]1(?=,|$)","");
+        } else if (key.equals("mask") || key.equals("source")) {
+            value=value.replaceAll("(^|[&|])(!?#?)minecraft:(?!(?:any|air|replaceable|solid|selected|exact|offhand)(?:[&|]|$))","$1$2");
+        }
+        return key+"="+value;
+    }
+
     public static String merge(String draft, String patch) {
         Map<String,String> options = parse(draft);
         options.putAll(parse(patch));
         StringBuilder next = new StringBuilder();
         options.forEach((key,value) -> {
+            if (key.length()+1+value.length()>MAX_LENGTH)
+                throw new IllegalArgumentException("Shorten "+key+" to "+MAX_LENGTH+" characters including its name.");
             if (next.length()>0) next.append(' ');
             next.append(key).append('=').append(value);
         });

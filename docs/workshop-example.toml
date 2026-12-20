@@ -2,9 +2,11 @@
 # Merge selected keys into the generated buildinggadgetsextra-server.toml while stopped.
 # This example raises Copy and ordinary Build/Exchange range, keeping Cut conservative.
 # Check the effective values with /bge on the server.
+# Copy and Cut accept up to 2147483647. Cut at 0 inherits Copy. Byte limits still apply.
 maxCopyVolume = 1000000
 maxCutVolume = 100000
 nativeMaxRange = 32
+# 0 scales automatically. Set 1 through 4096 to override Build and Replace.
 multitoolMaxRange = 0
 multitoolRangeMultiplier = 2.0
 

@@ -72,4 +72,4 @@ PreviewChecks verifies the native BG2 cache revision, material and model identit
 
 ### Inventory key and navigation
 
-Economy at 45d6db7 uses OpenUI’s UiContainerScreen for inventory handling. Our non-container screens use the same inventory binding, text-input focus and blocking-overlay checks. The integrated clients exercise an E in search, inventory-key exit, header icons, horizontal tab access and the Tools shortcut during Cut/Paste.
+Economy at 45d6db7 uses OpenUI’s UiContainerScreen for inventory handling. Our non-container screens use the same inventory binding, text-input focus and blocking-overlay checks. The integrated clients exercise an E in search, inventory-key back navigation, Esc exit, header icons, horizontal tab access and the Tools shortcut during Cut/Paste.

@@ -50,8 +50,13 @@ final class Blueprint {
         if (!GadgetNBT.hasCopyUUID(tool)) throw new IllegalArgumentException("Copy a template first");
         var data=BG2Data.get(world.getServer().overworld());
         var raw=data.getCopyPasteList(GadgetNBT.getUUID(tool),false);
-        if (raw==null || raw.isEmpty() || raw.size()>Math.min(limit,ExtraConfig.maxCopyVolume()))
-            throw new IllegalArgumentException("Empty or oversized workshop template");
+        return checkedTemplate(raw,options,limit);
+    }
+
+    static List<StatePos> checkedTemplate(List<StatePos> raw,WorkshopOptions options,int budget) {
+        if (raw==null || raw.isEmpty()) throw new IllegalArgumentException("Copy or load a template first");
+        int max=Math.min(budget,ExtraConfig.maxCopyVolume());
+        if (raw.size()>max) throw new IllegalArgumentException("Template exceeds "+max+" positions");
         return crop(raw,options);
     }
 
@@ -168,8 +173,7 @@ final class Blueprint {
         var selected=GadgetNBT.getGadgetBlockState(tool);
         List<StatePos> raw;
         if (mode==MultitoolMode.COPY_PASTE) {
-            if (template==null || template.size()>budget) return List.of();
-            raw=crop(template,options);
+            raw=checkedTemplate(template,options,budget);
         } else raw=geometry(player,tool,options,anchor,budget,false);
         var cells=repeat(raw,options);
         var expanded=expand(player,tool,cells,budget);

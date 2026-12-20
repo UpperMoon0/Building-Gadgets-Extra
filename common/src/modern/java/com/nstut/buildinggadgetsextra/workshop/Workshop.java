@@ -79,8 +79,14 @@ public final class Workshop {
         if (encoded.isBlank() && draft.isBlank() && Platform.read(tool,"BGEWorkshop1_"+mode.serializedName()+"_anchor").isEmpty()) return false;
         try {
             var o=new WorkshopOptions(encoded+" "+draft);
-            for(String key:new String[]{"shape","palette","mask","source","offset","grid","lock","connected","repeat","trim","crop","turn","origin","remap","variant","properties"})
-                if(!o.get(key,"").isEmpty()) return true;
+            // Editors write explicit defaults when a control is reset. Keep native limits in that case.
+            for (String key : new String[]{"shape","palette","lock","remap","variant","properties"})
+                if (!o.get(key,"").isEmpty()) return true;
+            if (o.number("grid",1,1,128)>1 || o.number("repeat",1,1,32)>1
+                    || o.number("connected",0,0,1)!=0 || o.number("trim",0,0,1)!=0 || o.number("turn",0,0,3)!=0
+                    || !o.get("mask","any").equals("any") || !o.get("source","any").equals("any")
+                    || !o.get("offset","0,0,0").equals("0,0,0") || !o.get("origin","0,0,0").equals("0,0,0")
+                    || !o.get("crop","0,0,0;0,0,0").equals("0,0,0;0,0,0")) return true;
             return !Platform.read(tool,"BGEWorkshop1_"+mode.serializedName()+"_anchor").isEmpty();
         } catch(IllegalArgumentException malformed) { return !draft.isBlank(); }
     }
@@ -111,27 +117,30 @@ public final class Workshop {
         var profiles=sessions.computeIfAbsent(player,k->new LinkedHashMap<>(16,0.75f,true));
         session=profiles.computeIfAbsent(new Key(GadgetNBT.getUUID(tool),mode,dimension),k->new Session());
         if(profiles.size()>8) profiles.remove(profiles.keySet().iterator().next());
-        String stored=read("settings");
-        WorkshopOptions loaded;
-        try {
-            loaded=new WorkshopOptions(stored.isEmpty()?ExtraConfig.WORKSHOP_DEFAULTS.get():stored);
-            if (stored.isEmpty()) {
-                new Materials(loaded,p,tool);
-                loaded.geometry(ExtraConfig.PLAN_LIMIT.get());
-            }
-        } catch (IllegalArgumentException invalid) {
-            loaded=new WorkshopOptions("");
-            say("Invalid workshop defaults or saved settings. Using built-in defaults.");
-        }
-        options=loaded;
+        options=effectiveSettings(p,tool);
         blueprint=new Blueprint(player,tool,options);
+    }
+
+    private static WorkshopOptions effectiveSettings(ServerPlayer player,ItemStack tool) {
+        try {
+            var loaded=new WorkshopOptions(configured(tool));
+            if (storedSettings(tool).isEmpty()) {
+                new Materials(loaded,player,tool);
+                loaded.geometry(ExtraConfig.PLAN_LIMIT.get());
+                loaded.number("export",0,0,1);
+            }
+            return loaded;
+        } catch (IllegalArgumentException invalid) {
+            player.sendSystemMessage(Component.literal("Multitool: Invalid workshop defaults or saved settings. Using built-in defaults."));
+            return new WorkshopOptions("");
+        }
     }
 
     /** Export only the derived states. Never move tile data to a different block. */
     public static ArrayList<StatePos> export(ServerPlayer player,ItemStack stack,ArrayList<StatePos> source) {
         if (!(stack.getItem() instanceof BuildersMultitool) || MultitoolState.getActiveMode(stack)!=MultitoolMode.COPY_PASTE
                 || ExtraConfig.PLAN_LIMIT.get()==0) return source;
-        WorkshopOptions settings=new WorkshopOptions(Platform.read(stack,"BGEWorkshop1_copy_paste_settings"));
+        WorkshopOptions settings=effectiveSettings(player,stack);
         if (settings.number("export",0,0,1)==0) return source;
         if (source.size()>ExtraConfig.maxCopyVolume()) throw new IllegalArgumentException("Template exceeds server limit");
         Materials rules=new Materials(settings,player,stack);
@@ -149,7 +158,7 @@ public final class Workshop {
         var root=Commands.literal("bge").executes(c -> {
             c.getSource().getPlayerOrException().sendSystemMessage(Component.literal(
                 "Copy "+ExtraConfig.maxCopyVolume()+" • Cut "+ExtraConfig.maxCutVolume()+" • Native range "+ExtraConfig.NATIVE_RANGE.get()
-                +" • "+Platform.CONFIG_PATH+" • Workshop "+ExtraConfig.PLAN_LIMIT.get()+" • /bge set shape=cone size=7,5,7 → /bge preview → /bge confirm"));
+                +" • Multitool range "+ExtraConfig.multitoolMaxRange()+" • "+Platform.CONFIG_PATH+" • Workshop "+ExtraConfig.PLAN_LIMIT.get()+" • /bge set shape=cone size=7,5,7 → /bge preview → /bge confirm"));
             return 1;
         });
         for (String name:List.of("apply","review","accept","show","reset","set","save","load","anchor","clear","preview","confirm","undo","redo","finish")) {
@@ -346,8 +355,7 @@ public final class Workshop {
     public static List<Cell> sketch(net.minecraft.world.entity.player.Player player,ItemStack tool,String draft,List<com.direwolf20.buildinggadgets2.util.datatypes.StatePos> template) {
         var mode=MultitoolState.getActiveMode(tool);
         if (mode==MultitoolMode.CUT_PASTE) return List.of();
-        String savedOptions=storedSettings(tool);
-        var settings=new WorkshopOptions((savedOptions.isEmpty()?ExtraConfig.WORKSHOP_DEFAULTS.get():savedOptions)+" "+draft);
+        var settings=new WorkshopOptions(configured(tool)+" "+draft);
         String saved=Platform.read(tool,"BGEWorkshop1_"+mode.serializedName()+"_anchor");
         BlockPos anchor;
         if (saved.isEmpty()) {

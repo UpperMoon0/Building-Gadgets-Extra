@@ -2,6 +2,10 @@
 
 UI acceptance requires a complete player workflow and independent authoritative observations. A rendered menu, a server method test, or a generic range-test pass alone cannot establish that Cut/Paste works.
 
+## Editor navigation and preview
+
+The modern integrated client checks that E types in Find, goes back from Settings to Patterns outside text fields, and that Esc returns to the world. A two-block Creative preview verifies the material breakdown and stable Undo position. A simulated energy shortfall verifies the compact stored / required display. The Forge 1.20.1 captures are `preview-summary.png`, `preview-materials.png` and `preview-energy-fixture.png` in `build/client-integration`. Only the first two use the live preview totals.
+
 ## Required modern Cut/Paste lifecycle
 
 The shared native client driver runs on Forge 1.20.1, NeoForge 1.21.1, and NeoForge 26.1.2. It uses the same scenario against integrated and dedicated servers; there is no single-player-only early return.

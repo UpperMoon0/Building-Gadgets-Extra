@@ -43,8 +43,7 @@ public final class WorkshopScreen extends EditorScreen {
         var player = net.minecraft.client.Minecraft.getInstance().player;
         if (player != null) view.profile(com.nstut.buildinggadgetsextra.item.MultitoolState.getActiveMode(player.getMainHandItem()));
         if (player != null) {
-            String stored=com.nstut.buildinggadgetsextra.workshop.Workshop.storedSettings(player.getMainHandItem());
-            view.restore(stored.isEmpty()?com.nstut.buildinggadgetsextra.setup.ExtraConfig.WORKSHOP_DEFAULTS.get():stored);
+            view.restore(com.nstut.buildinggadgetsextra.workshop.Workshop.configured(player.getMainHandItem()));
         }
     }
 

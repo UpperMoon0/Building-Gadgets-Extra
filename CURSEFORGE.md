@@ -78,6 +78,8 @@ On BG2, **Material** opens the palette directly. An empty palette uses the gadge
 
 The wheel center summarizes the current tool. Choose an outer tool, then **Patterns** to see **Basic** and **Shapes** together. Selecting a basic mode restores the gadget’s geometry and range while keeping the palette, filters and alignment. Selecting a shape replaces the native pattern. Use **Controls** to return to the tool panel and **Tools** for the wheel. **Find** searches shapes and settings. F6 opens the current editor.
 
+If Build shows **No matching blocks**, aim at a surface with free space. Open **Settings → Filters → Match** and choose **Only empty spaces** or **Clear all**. Build needs air at the destination. **Selected block** tests what is already there, so matching a solid block belongs in Replace. Check the anchor in Controls if the preview stays in one place.
+
 The volume setting counts positions, including air. The maximum config value is not a recommended operating size. Dense templates allocate memory per position. Existing transfer, NBT and axis limits still apply. Test larger values gradually and keep a separate Cut limit on shared servers.
 
 On BG2, hover over the block count above Undo and Redo for a material breakdown. Scroll for longer palettes. The footer shows the estimated cost. When charge is low it shows stored / required energy in red, for example `3k FE / 3.88k FE`. The suffixes k, m, b and t mean thousand, million, billion and trillion. Creative mode shows a star. Copy and Move show the selection dimensions before paste. The server checks placement and inventory when you use the tool.

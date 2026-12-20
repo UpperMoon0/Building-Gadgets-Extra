@@ -8,6 +8,17 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WorkshopTest {
+    @Test void compactPaletteAndRuleEditsPreserveMeaningAndReportOversize() {
+        String palette="palette="+String.join(",",Collections.nCopies(16,"minecraft:oak_planks*1"));
+        String compact=WorkshopDraft.compactEdit(palette);
+        assertEquals("palette="+String.join(",",Collections.nCopies(16,"oak_planks")),WorkshopDraft.checked("",compact,false));
+        assertEquals("palette=stone*10,mod:ore",WorkshopDraft.compactEdit("palette=minecraft:stone*10,mod:ore*1"));
+        assertEquals("remap=stone>mod:rock",WorkshopDraft.compactEdit("remap=minecraft:stone>mod:rock"));
+        assertEquals("mask=!#logs|minecraft:air&stone",WorkshopDraft.compactEdit("mask=!#minecraft:logs|minecraft:air&minecraft:stone"));
+        assertTrue(assertThrows(IllegalArgumentException.class,()->WorkshopDraft.merge("",palette)).getMessage().contains("Shorten palette"));
+        assertTrue(assertThrows(IllegalArgumentException.class,()->WorkshopDraft.merge(compact,"remap="+compact.substring(8))).getMessage().contains("autosave"));
+    }
+
     @Test void editConditionsPreservesAlternativeGroupsAndExclusions() {
         ConditionRules rules=new ConditionRules("air|!#logs&solid|state:half=top");
         assertTrue(rules.mixed());

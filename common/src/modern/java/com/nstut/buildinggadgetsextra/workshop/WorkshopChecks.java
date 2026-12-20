@@ -28,6 +28,25 @@ public final class WorkshopChecks {
         BlockPos start=helper.absolutePos(new BlockPos(1,3,1));
         player.setPos(start.getX()+0.5,start.getY()+1,start.getZ()+0.5);
         for(int i=0;i<4;i++) helper.getLevel().setBlockAndUpdate(start.offset(i,0,0),Blocks.AIR.defaultBlockState());
+        String defaults=ExtraConfig.WORKSHOP_DEFAULTS.get();
+        try {
+            ItemStack fresh=new ItemStack(ExtraRegistration.BUILDERS_MULTITOOL.get());
+            tool.selectTool(fresh,MultitoolMode.COPY_PASTE);
+            var blocks=new java.util.ArrayList<com.direwolf20.buildinggadgets2.util.datatypes.StatePos>();
+            blocks.add(new com.direwolf20.buildinggadgets2.util.datatypes.StatePos(Blocks.STONE.defaultBlockState(),BlockPos.ZERO));
+            GadgetNBT.setMode(fresh,new com.direwolf20.buildinggadgets2.util.modes.Paste());
+            ExtraConfig.WORKSHOP_DEFAULTS.set("turn=1 repeat=2");
+            String reset="turn=0 repeat=1 trim=0 connected=0 offset=0,0,0 grid=1 crop=0,0,0;0,0,0 origin=0,0,0 mask=any source=any";
+            helper.assertTrue(Workshop.planned(fresh,"") && !Workshop.planned(fresh,reset)
+                    && Workshop.planned(fresh,reset+" origin=min") && Workshop.planned(fresh,reset+" turn=1"),
+                    "Returning transforms to defaults restores native Paste until a transform is active again");
+            ExtraConfig.WORKSHOP_DEFAULTS.set("export=1 remap=stone>dirt");
+            helper.assertTrue(Workshop.export(player,fresh,blocks).get(0).state.is(Blocks.DIRT),"New templates honor pack export rules");
+            ExtraConfig.WORKSHOP_DEFAULTS.set("export=1 remap=stone>unknown:missing");
+            helper.assertTrue(Workshop.export(player,fresh,blocks)==blocks,"Invalid defaults keep original blocks");
+        } finally {
+            ExtraConfig.WORKSHOP_DEFAULTS.set(defaults);
+        }
         String expectedPolicy=System.getenv("BGE_TEST_UPLOAD_POLICY");
         if (expectedPolicy!=null) {
             var policy=com.nstut.buildinggadgetsextra.common.StructureUploadPolicy.current();
@@ -201,6 +220,12 @@ public final class WorkshopChecks {
                         && copied.stream().anyMatch(entry -> entry.pos.equals(last)),
                         "relative selection bounds must be preserved");
                 ExtraConfig.MAX_COPY_VOLUME.set(expected - 1);
+                try {
+                    Blueprint.checkedTemplate(copied,new com.nstut.buildinggadgetsextra.common.planner.WorkshopOptions(""),expected);
+                    throw new IllegalStateException("Cached preview ignored lowered copy limit");
+                } catch (IllegalArgumentException rejected) {
+                    helper.assertTrue(rejected.getMessage().contains(Integer.toString(expected-1)),"Show actual copy limit");
+                }
                 helper.assertTrue(copy.collectWorld(net.minecraft.core.Direction.UP, player, start,
                         Blocks.AIR.defaultBlockState()).isEmpty(), "lowering the server cap must reject existing selections");
             }

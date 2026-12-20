@@ -207,15 +207,15 @@ public final class WorkshopScreenChecks {
         if (find(screen.uiRuntime().root(),"Stone")!=null) throw new IllegalStateException("Block search did not filter");
         enter("minecraft:stone"); checkCards("Stone");
         capture.accept("material-search.png");
-        press("Stone"); expect("palette=minecraft:stone*1");
+        press("Stone"); expect("palette=stone");
         press("+"); press("+"); expect("stone*3");
         press("Add block"); enter("ANDESITE"); press("Andesite");
-        expect("palette=minecraft:stone*3,minecraft:andesite*1");
+        expect("palette=stone*3,andesite");
         capture.accept("workshop-palette.png");
         frame.run(); checkCards("Stone","Andesite","Add block");
         if (control("Stone").childCount()==0) throw new IllegalStateException("Missing palette icon");
         press("+"); expect("stone*4"); capture.accept("palette-weights.png");
-        press("Add block"); enter("block of gold"); control("Block of Gold"); enter("minecraft:gold_block"); control("Block of Gold"); enter("oak planks"); control("Oak Planks"); enter("minecraft:oak_planks"); press("Oak Planks"); expect("minecraft:oak_planks*1");
+        press("Add block"); enter("block of gold"); control("Block of Gold"); enter("minecraft:gold_block"); control("Block of Gold"); enter("oak planks"); control("Oak Planks"); enter("minecraft:oak_planks"); press("Oak Planks"); expect("oak_planks");
         press("Patterns"); press("Bezier"); expect("points=");
         press("Add point"); expect(";6,0,0;0,0,0"); press("Remove point 4");
         capture.accept("workshop-bezier.png");
@@ -246,7 +246,7 @@ public final class WorkshopScreenChecks {
         checkLeadingIcon("Logs"); checkLeadingIcon("Non-air");
         capture.accept("workshop-filters.png");
         press("Non-air"); enter("minecraft:gold_block"); press("Block of Gold");
-        frame.run(); checkLeadingIcon("Block of Gold");
+        expect("mask=!#logs&gold_block"); checkLeadingIcon("Block of Gold");
         press("Block of Gold"); enter("non-air"); press("Non-air");
         press("Match any"); expect("mask=!#logs|solid"); press("Match all"); expect("mask=!#logs&solid");
         press("Non-air"); enter("replaceable"); press("Replaceable"); expect("mask=!#logs&replaceable");
@@ -262,7 +262,7 @@ public final class WorkshopScreenChecks {
         capture.accept("workshop-stairs.png");
         raw("shape=cone"); press("Find"); enter("remap"); press("Output blocks"); press("Remap");
         press("Add pair"); enter("oak_planks"); press("Oak Planks"); enter("spruce_planks"); press("Spruce Planks");
-        expect("remap=minecraft:oak_planks>minecraft:spruce_planks");
+        expect("remap=oak_planks>spruce_planks");
         if (net.minecraft.client.Minecraft.getInstance().font.width("Remap")+8>control("Remap").getWidth())
             throw new IllegalStateException("Remap caption truncated");
         capture.accept("workshop-wood.png");
