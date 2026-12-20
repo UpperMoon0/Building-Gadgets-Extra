@@ -46,7 +46,7 @@ class RadialIconAssetsTest {
             "crop", "cube", "cylinder", "ellipse", "ellipsoid", "eye", "family",
             "files", "filter", "grid", "limits", "line", "load", "lock",
             "move", "palette", "path", "pin", "pivot", "pyramid", "ramp",
-            "redo", "remove", "rotate", "save", "show", "stamp", "star",
+            "redo", "remove", "rotate", "save", "search", "show", "stamp", "star",
             "swap", "tag", "target", "tools", "undo", "wall"
         };
         for (String name : icons) {

@@ -23,6 +23,27 @@ final class ToolHud {
         return name+"  /  "+(Math.abs(a.getX()-b.getX())+1)+" x "+(Math.abs(a.getY()-b.getY())+1)+" x "+(Math.abs(a.getZ()-b.getZ())+1);
     }
 
+    static String wheelDetail(ItemStack tool) {
+        var mode=MultitoolState.getActiveMode(tool);
+        if (mode==MultitoolMode.BUILD || mode==MultitoolMode.EXCHANGING)
+            return "Range "+GadgetNBT.getToolRange(tool);
+        if (mode==MultitoolMode.DESTRUCTION) {
+            int width=1+GadgetNBT.getToolValue(tool,"left")+GadgetNBT.getToolValue(tool,"right");
+            int height=1+GadgetNBT.getToolValue(tool,"up")+GadgetNBT.getToolValue(tool,"down");
+            int depth=GadgetNBT.getToolValue(tool,"depth");
+            String dimensions=width+"x"+height+"x"+depth;
+            return dimensions.length()<=8?dimensions:"Depth "+depth;
+        }
+        if (placing(tool)) return mode==MultitoolMode.CUT_PASTE?"Paste x1":"Paste";
+        var a=GadgetNBT.getCopyStartPos(tool);
+        var b=GadgetNBT.getCopyEndPos(tool);
+        if (a.equals(GadgetNBT.nullPos)) return "Corner 1";
+        if (b.equals(GadgetNBT.nullPos)) return "Corner 2";
+        if (mode==MultitoolMode.CUT_PASTE) return "Cut ready";
+        String size=(Math.abs(a.getX()-b.getX())+1)+"x"+(Math.abs(a.getY()-b.getY())+1)+"x"+(Math.abs(a.getZ()-b.getZ())+1);
+        return size.length()<=8?size:"Selected";
+    }
+
     private static boolean placing(ItemStack tool) {
         return MultitoolState.getActiveMode(tool)==MultitoolMode.CUT_PASTE ? GadgetNBT.hasCopyUUID(tool)
                 : GadgetNBT.getMode(tool).getId().getPath().equals("paste");

@@ -429,7 +429,7 @@ public final class MultitoolRadialScreen extends com.nstut.openui.minecraft.UiSc
 
 
     @Override protected com.nstut.openui.api.UIComponent buildUI() {
-        if(settingsLayout==null) return profileControls.general(selectedTool(),this::chooseProfile,this::openActiveProfile);
+        if(settingsLayout==null) return profileControls.general(selectedTool(),this::chooseProfile,ToolHud.wheelDetail(authoritativeStack()));
         if(MultitoolState.getActiveMode(authoritativeStack()) != selectedTool()) return com.nstut.openui.api.Ui.column(
                 new com.nstut.openui.api.TextWidget("Waiting for profile sync..."));
         com.nstut.openui.api.Radial wheel=new com.nstut.openui.api.Radial(settingsLayout.radius,36);

@@ -37,7 +37,9 @@ public final class ModifierScreenRoundTrip {
                 capture("tools-hud.png");
                 screen=new MultitoolRadialScreen(stack);
                 Minecraft.getInstance().setScreen(screen);
-                press(findButton(screen.uiRuntime().root(),"Open"));
+                renderFrame();
+                checkWheel();
+                press(findButton(screen.uiRuntime().root(),"Build"));
                 capture("build-actions.png");
                 press(findButton(screen.uiRuntime().root(),"Shapes"));
                 com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop =
@@ -220,10 +222,29 @@ public final class ModifierScreenRoundTrip {
         panel=screen.inlineModifiers();
         return panel!=null && panel.panel.profile()==mode.ordinal();
     }
+    private void checkWheel() {
+        UIComponent root=screen.uiRuntime().root();
+        if (root.childCount()!=6 || root.child(5) instanceof ButtonWidget || findButton(root,"Open")!=null)
+            throw new IllegalStateException("Expected five tools and a passive status");
+        for (int i=0;i<5;i++) {
+            UIComponent a=root.child(i);
+            if (!(a instanceof ButtonWidget)) throw new IllegalStateException("Missing wheel button");
+            for (int j=i+1;j<6;j++) {
+                UIComponent b=root.child(j);
+                if (a.getX()<b.getX()+b.getWidth() && b.getX()<a.getX()+a.getWidth()
+                        && a.getY()<b.getY()+b.getHeight() && b.getY()<a.getY()+a.getHeight())
+                    throw new IllegalStateException("Wheel overlap "+i+" and "+j);
+            }
+        }
+        if (root.mouseClicked(screen.menuCenterX(),screen.menuCenterY(),0))
+            throw new IllegalStateException("Status accepted a click");
+    }
+
     private void selectProfile(MultitoolMode mode) {
         if(panel!=null) panel.tick(); // Consume the authoritative acknowledgement before Back navigation.
         press(findButton(screen.uiRuntime().root(),"Back"));
         capture("workshop-wheel.png");
+        checkWheel();
         double angle=-Math.PI/2+mode.ordinal()*(Math.PI*2/MultitoolMode.values().length);
         double x=screen.menuCenterX()+Math.cos(angle)*68, y=screen.menuCenterY()+Math.sin(angle)*68;
         if(!screen.mouseClicked(x,y,0)) throw new IllegalStateException("general profile wheel unreachable");

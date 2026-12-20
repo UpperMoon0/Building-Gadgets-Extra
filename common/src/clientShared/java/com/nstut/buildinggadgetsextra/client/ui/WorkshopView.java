@@ -403,7 +403,7 @@ public final class WorkshopView {
         boolean settings=tab>=1 && tab<=3;
         if (!settings && tab!=6) previousAction=tab;
         HStack header=Ui.row(new TextWidget(ProfileControls.name(profile)).color(MINT),
-                feedback.flex(),button("Find","Search this tool",18,()->{tab=6;query.set("");refresh.run();}).width(32),
+                feedback.flex(),action("search","Find","Search this tool",20,()->{tab=6;query.set("");refresh.run();}).width(54),
                 button("X","Close tool",18,close).width(22)).gap(4).align(Alignment.CENTER);
         HStack tabs=new HStack().gap(3);
         int[] pages=settings?new int[]{1,2,3}:new int[]{0,5,7,4};

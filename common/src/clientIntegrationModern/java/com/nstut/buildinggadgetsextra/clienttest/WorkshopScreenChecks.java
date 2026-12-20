@@ -106,6 +106,7 @@ public final class WorkshopScreenChecks {
             throw new IllegalStateException("Unrelated controls visible before review");
         if (find(screen.uiRuntime().root(),"Align")!=null || find(screen.uiRuntime().root(),"Presets")!=null)
             throw new IllegalStateException("Settings leaked into primary actions");
+        checkCards("Find");
         press("Find"); enter("cone"); press("Choose cone"); frame.run();
         capture.accept("inspector-shapes.png");
         press("Cone"); press("Hollow"); press("Advanced"); expect("shape=cone"); expect("shell=1");

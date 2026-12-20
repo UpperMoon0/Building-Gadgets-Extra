@@ -13,8 +13,8 @@ public final class ProfileControls {
     private static final String[] NAMES={"Build","Replace","Select","Move","Remove"};
     public static String name(MultitoolMode mode) { return NAMES[mode.ordinal()]; }
 
-    public UIComponent general(MultitoolMode selected, Consumer<MultitoolMode> choose, Runnable open) {
-        Radial wheel = new Radial(82,64);
+    public UIComponent general(MultitoolMode selected, Consumer<MultitoolMode> choose, String detail) {
+        Radial wheel = new Radial(82,60);
         String[] names = NAMES;
         String[] art = {"tools","swap","crop","move","remove"};
         for (MultitoolMode mode : MultitoolMode.values()) {
@@ -27,13 +27,13 @@ public final class ProfileControls {
             tile.setActive(mode == selected);
             wheel.item(tile);
         }
-        ButtonWidget resume = new ButtonWidget("Open").radius(7)
-                .content(Ui.column(WorkshopView.icon(art[selected.ordinal()],24), new TextWidget("Open").centered())
-                        .gap(4).align(Alignment.CENTER).justify(Justification.CENTER))
-                .onPress(open);
-        resume.setColors(0xFA182B3E,0xFF245A86);
-        resume.tooltip("Open "+name(selected));
-        return wheel.center(resume,64);
+        // The lower pair is 66 units below center. Leave eight units clear
+        // between the passive readout and the nearest 60-unit tool button.
+        VStack status=Ui.column(new TextWidget("ACTIVE").color(0xFF86F5D6).centered(),
+                new TextWidget(name(selected)).color(0xFFFFFFFF).centered(),
+                new TextWidget(detail).color(0xFFBDD5E6).centered().ellipsis())
+                .gap(3).justify(Justification.CENTER);
+        return wheel.center(new Panel().padding(2).radius(4).colors(0xD0101923,0x00101923).child(status),56);
     }
 
     public static UIComponent selection(boolean complete,Runnable paste,Runnable move,Runnable library) {

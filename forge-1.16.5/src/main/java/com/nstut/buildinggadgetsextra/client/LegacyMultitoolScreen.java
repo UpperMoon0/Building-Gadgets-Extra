@@ -319,6 +319,15 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
             Minecraft.getInstance().setScreen(new LegacyWorkshopScreen().start(action));
     }
 
+    private String wheelDetail() {
+        ItemStack held=authoritativeStack();
+        if (selectedTool()==MultitoolMode.DESTRUCTION) return "Depth "+GadgetDestruction.getToolValue(held,"depth");
+        if (selectedTool()==MultitoolMode.CUT_PASTE && held.hasTag() && held.getTag().getBoolean("cutBufferActive")) return "Paste x1";
+        if (selectedTool()==MultitoolMode.COPY_PASTE || selectedTool()==MultitoolMode.CUT_PASTE)
+            return GadgetCopyPaste.getSelectedRegion(held).isPresent()?"Selected":"Corners";
+        return "Range "+GadgetUtils.getToolRange(held);
+    }
+
     private void chooseProfile(MultitoolMode mode) {
         navigation.openTool(mode); rememberedPage=MultitoolMenuState.Page.SUBMENU;
         if (mode == MultitoolMode.CUT_PASTE) {
@@ -336,7 +345,7 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
     }
 
     @Override protected com.nstut.openui.api.UIComponent buildUI() {
-        if(settingsLayout==null) return profileControls.general(selectedTool(),this::chooseProfile,this::openActiveProfile);
+        if(settingsLayout==null) return profileControls.general(selectedTool(),this::chooseProfile,wheelDetail());
         com.nstut.openui.api.Radial wheel=new com.nstut.openui.api.Radial(settingsLayout.radius,36);
         List<LegacyAction> actions=actions(selectedTool());
         for(int i=0;i<actions.size();i++) {
