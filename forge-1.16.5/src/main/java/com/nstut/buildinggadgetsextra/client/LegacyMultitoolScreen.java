@@ -7,6 +7,7 @@ import com.direwolf20.buildinggadgets.common.items.modes.BuildingModes;
 import com.direwolf20.buildinggadgets.common.items.modes.ExchangingModes;
 import com.direwolf20.buildinggadgets.common.util.GadgetUtils;
 import com.nstut.buildinggadgetsextra.common.ExtraConstants;
+import com.nstut.buildinggadgetsextra.client.ui.ProfileControls.Status;
 import com.nstut.buildinggadgetsextra.common.MultitoolMenuState;
 import com.nstut.buildinggadgetsextra.common.MultitoolMode;
 import com.nstut.buildinggadgetsextra.common.RadialButtonPolicy;
@@ -319,13 +320,26 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
             Minecraft.getInstance().setScreen(new LegacyWorkshopScreen().start(action));
     }
 
-    private String wheelDetail() {
+    private Status wheelDetail() {
         ItemStack held=authoritativeStack();
-        if (selectedTool()==MultitoolMode.DESTRUCTION) return "Depth "+GadgetDestruction.getToolValue(held,"depth");
-        if (selectedTool()==MultitoolMode.CUT_PASTE && held.hasTag() && held.getTag().getBoolean("cutBufferActive")) return "Paste x1";
-        if (selectedTool()==MultitoolMode.COPY_PASTE || selectedTool()==MultitoolMode.CUT_PASTE)
-            return GadgetCopyPaste.getSelectedRegion(held).isPresent()?"Selected":"Corners";
-        return "Range "+GadgetUtils.getToolRange(held);
+        if (selectedTool()==MultitoolMode.DESTRUCTION)
+            return new Status(GadgetDestruction.getIsFluidOnly(held)?"Fluids only":"Destruction",
+                    "Depth "+GadgetDestruction.getToolValue(held,"depth"),GadgetDestruction.getOverlay(held)?"Overlay on":"Overlay off",null);
+        boolean move=selectedTool()==MultitoolMode.CUT_PASTE;
+        if (move || selectedTool()==MultitoolMode.COPY_PASTE) {
+            if (move ? held.hasTag() && held.getTag().getBoolean("cutBufferActive") : selectedAction==1) {
+                net.minecraft.util.math.BlockPos pos=GadgetCopyPaste.getRelativeVector(held);
+                return Status.paste(move,pos.getX(),pos.getY(),pos.getZ());
+            }
+            return GadgetCopyPaste.getSelectedRegion(held).map(r->Status.selection(move?"Review cut":"Copy",
+                    r.getMax().getX()-r.getMin().getX()+1,r.getMax().getY()-r.getMin().getY()+1,
+                    r.getMax().getZ()-r.getMin().getZ()+1)).orElse(new Status(move?"Cut":"Copy","Pick corners","In world",null));
+        }
+        List<LegacyAction> modes=actions(selectedTool());
+        String action=modes.isEmpty()?"":new TranslationTextComponent(modes.get(Math.min(selectedAction,modes.size()-1)).translation).getString();
+        String option=selectedTool()==MultitoolMode.BUILD?"Place on top "+(GadgetBuilding.shouldPlaceAtop(held)?"on":"off"):
+                "Fuzzy match "+(AbstractGadget.getFuzzy(held)?"on":"off");
+        return new Status(action,"Range "+GadgetUtils.getToolRange(held),option,null);
     }
 
     private void chooseProfile(MultitoolMode mode) {
@@ -345,7 +359,7 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
     }
 
     @Override protected com.nstut.openui.api.UIComponent buildUI() {
-        if(settingsLayout==null) return profileControls.general(selectedTool(),this::chooseProfile,wheelDetail());
+        if(settingsLayout==null) return profileControls.general(selectedTool(),this::chooseProfile,wheelDetail(),height);
         com.nstut.openui.api.Radial wheel=new com.nstut.openui.api.Radial(settingsLayout.radius,36);
         List<LegacyAction> actions=actions(selectedTool());
         for(int i=0;i<actions.size();i++) {

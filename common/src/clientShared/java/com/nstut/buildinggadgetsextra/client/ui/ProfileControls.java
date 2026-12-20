@@ -13,8 +13,27 @@ public final class ProfileControls {
     private static final String[] NAMES={"Build","Replace","Select","Move","Remove"};
     public static String name(MultitoolMode mode) { return NAMES[mode.ordinal()]; }
 
-    public UIComponent general(MultitoolMode selected, Consumer<MultitoolMode> choose, String detail) {
-        Radial wheel = new Radial(82,60);
+    public static final class Status {
+        final String action,measure,setting;
+        final IconWidget material;
+        public Status(String action,String measure,String setting,IconWidget material) {
+            this.action=action;
+            this.measure=measure;
+            this.setting=setting;
+            this.material=material;
+        }
+        public static Status selection(String action,int x,int y,int z) {
+            long volume=(long)x*y*z;
+            return new Status(action,x+" x "+y+" x "+z,volume==1?"1 cell":volume+" cells",null);
+        }
+        public static Status paste(boolean once,int x,int y,int z) {
+            return new Status(once?"Paste once":"Paste","Offset X Y Z",x+"  "+y+"  "+z,null);
+        }
+    }
+
+    public UIComponent general(MultitoolMode selected, Consumer<MultitoolMode> choose, Status detail,int height) {
+        int radius=Math.max(86,Math.min(95,height/2-32));
+        Radial wheel = new Radial(radius,56);
         String[] names = NAMES;
         String[] art = {"tools","swap","crop","move","remove"};
         for (MultitoolMode mode : MultitoolMode.values()) {
@@ -27,13 +46,22 @@ public final class ProfileControls {
             tile.setActive(mode == selected);
             wheel.item(tile);
         }
-        // The lower pair is 66 units below center. Leave eight units clear
-        // between the passive readout and the nearest 60-unit tool button.
-        VStack status=Ui.column(new TextWidget("ACTIVE").color(0xFF86F5D6).centered(),
-                new TextWidget(name(selected)).color(0xFFFFFFFF).centered(),
-                new TextWidget(detail).color(0xFFBDD5E6).centered().ellipsis())
-                .gap(3).justify(Justification.CENTER);
-        return wheel.center(new Panel().padding(2).radius(4).colors(0xD0101923,0x00101923).child(status),56);
+        IconWidget mark=detail.material!=null?detail.material:WorkshopView.icon(art[selected.ordinal()],16);
+        HStack title=Ui.row(mark,new TextWidget(name(selected)).color(0xFF86F5D6))
+                .align(Alignment.CENTER).justify(Justification.CENTER).gap(4);
+        VStack status=Ui.column(title,
+                new TextWidget(detail.action).color(0xFFFFFFFF).centered().ellipsis(),
+                new TextWidget(detail.measure).color(0xFFB7DEFF).centered().ellipsis(),
+                new TextWidget(detail.setting).color(0xFFCFDDE8).centered().ellipsis())
+                .gap(2).justify(Justification.CENTER);
+        // Radial reserves a square. Use a shorter rectangle so the bottom
+        // corners stay clear of Move and Select even at the minimum GUI size.
+        Panel readout=new Panel() {
+            @Override public void layout(int x,int y,int w,int h) {
+                super.layout(x,y+(h-70)/2,w,70);
+            }
+        };
+        return wheel.center(readout.padding(3).radius(6).colors(0xE6101923,0xFF344758).child(status),96);
     }
 
     public static UIComponent selection(boolean complete,Runnable paste,Runnable move,Runnable library) {

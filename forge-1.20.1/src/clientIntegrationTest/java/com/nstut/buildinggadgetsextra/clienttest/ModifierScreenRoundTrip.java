@@ -37,7 +37,14 @@ public final class ModifierScreenRoundTrip {
                 capture("tools-hud.png");
                 screen=new MultitoolRadialScreen(stack);
                 Minecraft.getInstance().setScreen(screen);
-                renderFrame();
+                int originalWidth=screen.width,originalHeight=screen.height;
+                for (int[] size:new int[][]{{320,240},{640,360}}) {
+                    screen.resize(Minecraft.getInstance(),size[0],size[1]);
+                    screen.uiRuntime().root().layoutTree(Minecraft.getInstance().font,0,0,size[0],size[1]);
+                    checkWheel();
+                }
+                screen.resize(Minecraft.getInstance(),originalWidth,originalHeight);
+                capture("wheel-start.png");
                 checkWheel();
                 press(findButton(screen.uiRuntime().root(),"Build"));
                 capture("build-actions.png");
@@ -226,9 +233,17 @@ public final class ModifierScreenRoundTrip {
         UIComponent root=screen.uiRuntime().root();
         if (root.childCount()!=6 || root.child(5) instanceof ButtonWidget || findButton(root,"Open")!=null)
             throw new IllegalStateException("Expected five tools and a passive status");
+        UIComponent center=root.child(5);
+        if (center.child(0).childCount()!=4) throw new IllegalStateException("Missing wheel details");
         for (int i=0;i<5;i++) {
             UIComponent a=root.child(i);
+            if (a.getX()<0 || a.getY()<0 || a.getX()+a.getWidth()>screen.width || a.getY()+a.getHeight()>screen.height)
+                throw new IllegalStateException("Wheel button outside viewport");
             if (!(a instanceof ButtonWidget)) throw new IllegalStateException("Missing wheel button");
+            double angle=-Math.PI/2+i*2*Math.PI/5;
+            double x=screen.menuCenterX()+Math.cos(angle)*68,y=screen.menuCenterY()+Math.sin(angle)*68;
+            if (x<a.getX() || x>=a.getX()+a.getWidth() || y<a.getY() || y>=a.getY()+a.getHeight())
+                throw new IllegalStateException("Original wheel target outside button "+i);
             for (int j=i+1;j<6;j++) {
                 UIComponent b=root.child(j);
                 if (a.getX()<b.getX()+b.getWidth() && b.getX()<a.getX()+a.getWidth()
@@ -244,6 +259,7 @@ public final class ModifierScreenRoundTrip {
         if(panel!=null) panel.tick(); // Consume the authoritative acknowledgement before Back navigation.
         press(findButton(screen.uiRuntime().root(),"Back"));
         capture("workshop-wheel.png");
+        capture("wheel-"+MultitoolState.getActiveMode(Minecraft.getInstance().player.getMainHandItem()).name().toLowerCase(java.util.Locale.ROOT)+".png");
         checkWheel();
         double angle=-Math.PI/2+mode.ordinal()*(Math.PI*2/MultitoolMode.values().length);
         double x=screen.menuCenterX()+Math.cos(angle)*68, y=screen.menuCenterY()+Math.sin(angle)*68;

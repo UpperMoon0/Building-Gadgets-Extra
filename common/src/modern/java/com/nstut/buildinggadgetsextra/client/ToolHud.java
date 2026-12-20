@@ -6,6 +6,9 @@ import com.nstut.buildinggadgetsextra.client.ui.ProfileControls;
 import com.nstut.buildinggadgetsextra.common.MultitoolMode;
 import com.nstut.buildinggadgetsextra.item.MultitoolState;
 import net.minecraft.client.Minecraft;
+import com.nstut.buildinggadgetsextra.client.ui.ProfileControls.Status;
+import com.nstut.openui.controls.IconWidget;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 /** Read the synchronized native profile, never predict a completed selection or cut. */
@@ -23,25 +26,35 @@ final class ToolHud {
         return name+"  /  "+(Math.abs(a.getX()-b.getX())+1)+" x "+(Math.abs(a.getY()-b.getY())+1)+" x "+(Math.abs(a.getZ()-b.getZ())+1);
     }
 
-    static String wheelDetail(ItemStack tool) {
+    static Status wheelDetail(ItemStack tool,String top,String fuzzy,String tiles) {
         var mode=MultitoolState.getActiveMode(tool);
-        if (mode==MultitoolMode.BUILD || mode==MultitoolMode.EXCHANGING)
-            return "Range "+GadgetNBT.getToolRange(tool);
+        if (mode==MultitoolMode.BUILD || mode==MultitoolMode.EXCHANGING) {
+            var block=GadgetNBT.getGadgetBlockState(tool);
+            var item=new ItemStack(block.getBlock().asItem());
+            String option=mode==MultitoolMode.BUILD
+                    ? "Place on top "+(GadgetNBT.getSetting(tool,top)?"on":"off")
+                    : "Fuzzy match "+(GadgetNBT.getSetting(tool,fuzzy)?"on":"off");
+            return new Status(Component.translatable(GadgetNBT.getMode(tool).i18n()).getString(),
+                    "Range "+GadgetNBT.getToolRange(tool),block.isAir()?"Pick a block":option,
+                    item.isEmpty()?null:IconWidget.of(item));
+        }
         if (mode==MultitoolMode.DESTRUCTION) {
             int width=1+GadgetNBT.getToolValue(tool,"left")+GadgetNBT.getToolValue(tool,"right");
             int height=1+GadgetNBT.getToolValue(tool,"up")+GadgetNBT.getToolValue(tool,"down");
-            int depth=GadgetNBT.getToolValue(tool,"depth");
-            String dimensions=width+"x"+height+"x"+depth;
-            return dimensions.length()<=8?dimensions:"Depth "+depth;
+            return new Status(width+" x "+height+" face","Depth "+GadgetNBT.getToolValue(tool,"depth"),
+                    GadgetNBT.getSetting(tool,tiles)?"Tiles included":"Skip tiles",null);
         }
-        if (placing(tool)) return mode==MultitoolMode.CUT_PASTE?"Paste x1":"Paste";
+        boolean move=mode==MultitoolMode.CUT_PASTE;
+        if (placing(tool)) {
+            var offset=GadgetNBT.getRelativePaste(tool);
+            return Status.paste(move,offset.getX(),offset.getY(),offset.getZ());
+        }
         var a=GadgetNBT.getCopyStartPos(tool);
         var b=GadgetNBT.getCopyEndPos(tool);
-        if (a.equals(GadgetNBT.nullPos)) return "Corner 1";
-        if (b.equals(GadgetNBT.nullPos)) return "Corner 2";
-        if (mode==MultitoolMode.CUT_PASTE) return "Cut ready";
-        String size=(Math.abs(a.getX()-b.getX())+1)+"x"+(Math.abs(a.getY()-b.getY())+1)+"x"+(Math.abs(a.getZ()-b.getZ())+1);
-        return size.length()<=8?size:"Selected";
+        if (a.equals(GadgetNBT.nullPos) || b.equals(GadgetNBT.nullPos))
+            return new Status(move?"Cut":"Copy","Pick corner",a.equals(GadgetNBT.nullPos)?"1 of 2":"2 of 2",null);
+        return Status.selection(move?"Review cut":"Copy",Math.abs(a.getX()-b.getX())+1,
+                Math.abs(a.getY()-b.getY())+1,Math.abs(a.getZ()-b.getZ())+1);
     }
 
     private static boolean placing(ItemStack tool) {
