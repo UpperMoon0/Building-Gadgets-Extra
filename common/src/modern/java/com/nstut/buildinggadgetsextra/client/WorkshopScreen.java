@@ -11,6 +11,14 @@ public final class WorkshopScreen extends UiScreen {
 
     WorkshopScreen() {
         super(net.minecraft.network.chat.Component.literal("Multitool"));
+        view.catalog(()->{
+            var registry=net.minecraft.core.registries.BuiltInRegistries.BLOCK;
+            for (var block:registry) {
+                view.register(registry.getKey(block).toString(),()->com.nstut.openui.controls.IconWidget.of(
+                        new net.minecraft.world.item.ItemStack(block.asItem())));
+                block.builtInRegistryHolder().tags().forEach(tag->view.tag(tag.location().toString()));
+            }
+        });
         var player = net.minecraft.client.Minecraft.getInstance().player;
         if (player!=null) {
             var inventory=player.getInventory();
@@ -24,8 +32,13 @@ public final class WorkshopScreen extends UiScreen {
                 addMaterial((net.minecraft.world.item.BlockItem)block);
         }
         if (player != null) view.profile(com.nstut.buildinggadgetsextra.item.MultitoolState.getActiveMode(player.getMainHandItem()));
-        if (player != null) view.restore(com.nstut.buildinggadgetsextra.workshop.Workshop.storedSettings(player.getMainHandItem()));
+        if (player != null) {
+            String stored=com.nstut.buildinggadgetsextra.workshop.Workshop.storedSettings(player.getMainHandItem());
+            view.restore(stored.isEmpty()?com.nstut.buildinggadgetsextra.setup.ExtraConfig.WORKSHOP_DEFAULTS.get():stored);
+        }
     }
+
+    public String pendingOptions() { return view.draft(); }
 
     WorkshopScreen library() {
         view.libraryTab();

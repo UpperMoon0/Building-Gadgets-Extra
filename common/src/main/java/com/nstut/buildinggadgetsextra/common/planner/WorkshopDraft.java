@@ -7,6 +7,50 @@ import java.util.Map;
 public final class WorkshopDraft {
     public static final int MAX_LENGTH = 230;
 
+    public static final java.util.List<String> VARIANTS=java.util.Collections.unmodifiableList(
+            java.util.Arrays.asList("stairs","slab","wall","fence","fence_gate","button","pressure_plate"));
+
+    /** Check structure without generating geometry or resolving a server's block registry. */
+    public static String checked(String saved,String pending,boolean legacy) {
+        String text=merge("",pending);
+        WorkshopOptions o=new WorkshopOptions(saved+" "+text);
+        if (legacy) o.requireLegacyOptions();
+        WorkshopOptions.vector(o.get("size","1,1,1"),1,128);
+        o.number("shell",0,0,64);
+        o.number("seed",0,Integer.MIN_VALUE,Integer.MAX_VALUE);
+        if (!o.get("axis","y").matches("[xyz]")) throw new IllegalArgumentException("Use axis=x, y or z");
+        Geometry.Shape shape=Geometry.Shape.valueOf(o.get("shape","line").toUpperCase(java.util.Locale.ROOT));
+        String points=o.get("points","");
+        int count=points.isEmpty()?0:points.split(";",-1).length;
+        if (count>16 || (shape==Geometry.Shape.BEZIER && (count<3 || count>4))
+                || (shape==Geometry.Shape.PATH && count<2) || count==1)
+            throw new IllegalArgumentException("Check control point count");
+        if (count>0) for (String point:points.split(";",-1)) WorkshopOptions.vector(point,-128,128);
+        for (String key:new String[]{"source","mask"}) new ConditionRules(o.get(key,""));
+        if (!VARIANTS.contains(o.get("variant","stairs"))) throw new IllegalArgumentException("Unknown variant");
+        for (String key:new String[]{"palette","remap","properties"}) {
+            String value=o.get(key,"");
+            if (value.isEmpty()) continue;
+            String[] entries=value.split(",",-1);
+            if (entries.length>16) throw new IllegalArgumentException("Too many "+key+" entries");
+            for (String entry:entries) {
+                if (key.equals("properties")) {
+                    if (!entry.matches("(axis|facing|half|type):[a-z0-9_]+") || entry.endsWith(":double"))
+                        throw new IllegalArgumentException("Check state properties");
+                } else if (key.equals("remap")) {
+                    String[] pair=entry.split(">",-1);
+                    if (pair.length!=2 || !ConditionRules.id(pair[0]) || !ConditionRules.id(pair[1]))
+                        throw new IllegalArgumentException("Use remap=from>to");
+                } else {
+                    String[] pair=entry.split("[*]",-1);
+                    if (pair.length>2 || !ConditionRules.id(pair[0])) throw new IllegalArgumentException("Use block*weight");
+                    if (pair.length==2) WorkshopOptions.bounded(pair[1],1,10000);
+                }
+            }
+        }
+        return text;
+    }
+
     private WorkshopDraft() {}
 
     private static Map<String,String> parse(String text) {

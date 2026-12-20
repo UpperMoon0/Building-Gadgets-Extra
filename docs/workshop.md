@@ -10,7 +10,7 @@ Tap the gadget menu key (G by default) for the wheel. Hold for at least 180 ms, 
 | Move | Review a Cut selection and place it once. |
 | Remove | Adjust the Destruction profile. |
 
-The center shows the active tool, its native action and up to two settings or selection details. On BG2, the selected block icon replaces the tool icon for Build and Replace when that block has an item. Click one of the five outer buttons to open its controls, including the highlighted button for your current tool. **Settings** opens alignment, filters and presets where supported. Use **Back** to return to the action while retaining your draft. F6 in the menu jumps to the active tool's editor. The magnifying glass beside **Find** searches the current tool’s shapes and settings.
+The center shows the active tool, its native action and up to two settings or selection details. On BG2, the selected block icon replaces the tool icon for Build and Replace when that block has an item. Click one of the five outer buttons to open its controls, including the highlighted button for your current tool. **Settings** lists the controls for the active tool. Use **< Settings** to return to the list. Use **Back** to return to the action while retaining your draft. F6 in the menu jumps to the active tool's editor. The magnifying glass beside **Find** searches the current tool’s shapes and settings.
 
 On BG2, aim first. Choose **Build → Shapes → Cone**. Adjust dimensions, choose **Hollow** and click **Preview**. Review the server cost and conflict count, then choose **Confirm** within 20 seconds. **Apply** saves settings separately when you want to keep editing. On BG1 use **Apply** with Build or Replace, then place using normal gadget controls.
 
@@ -28,27 +28,28 @@ Choose **Select → Library**. Use **Access** to check upload permission. Type p
 
 | Tool | Direct actions | Settings |
 |---|---|---|
-| Build | Shapes and Material | Align, Filters and Presets |
-| Replace | Target opens destination filters. Material selects the replacement for a plan. | Align, Filters and Presets |
-| Select | Choose Copy or Paste. Crop, Rotate and Stamp start an editable transform. Library browses templates. | Align, Filters and Presets |
+| Build | Shapes and Material | Geometry, Custom palette, Align, Filters, Presets and Raw configuration |
+| Replace | Target opens destination filters. Material selects the replacement for a plan. | Geometry, Custom palette, Align, Filters, Presets and Raw configuration |
+| Select | Choose Copy or Paste. Crop, Rotate and Stamp start an editable transform. Library browses templates. | Align, Filters, Presets and Raw configuration |
 | Move | Review the selection, cut once and place it. | Jump to coordinates or the paste offset. |
-| Remove | Shapes and native destruction dimensions | Align, Filters and Presets |
+| Remove | Shapes and native destruction dimensions | Geometry, Align, Filters, Presets and Raw configuration |
 
-Crop starts with zero trim. Rotate stages a quarter turn. Stamp stages three copies five blocks apart on X. These buttons only prepare a draft. Check it with Preview before confirming. Select **Transform** to combine edits. In small windows, the slider icon opens Settings.
-
-## Finding an action or block
+**Crop**, **Rotate** and **Stamp** open the corresponding controls without changing the draft. Crop sets low and high face counts. Trim controls empty borders and the pivot. Rotate selects the angle around Y. Stamp sets the total number of copies and their spacing along X, Y and Z. For three arches five blocks apart, set Copies to 3 and Step to 5, 0, 0. Choose Original or Remapped separately for export. In small windows, the slider icon opens Settings.
 
 Use **Find** inside a tool for shapes and settings. For example, search for `remap` and click **Output blocks**. On BG2 the **Material** list filters as you type. Try `oak planks`, `minecraft:stone` or a mod ID. It searches inventory blocks and the built-in choices. **Clear** beside the search removes only the query. **Library** has its own filename and favorites search. Page arrows appear when multiple pages are available. Long hints and labels scroll back and forth within their bounds. Entering text hides the hint immediately. Clearing the field brings it back. Your input stays under normal cursor control.
 
 ## Editing a plan
 
-- **Shapes** shows geometry cards, axis and shell controls. **Material** offers inventory block icons, common blocks, the native selected block or a 3:1 stone and andesite mix. Use **Advanced** for custom weights and block IDs.
-- **Settings → Align** stages grid, offsets and locks. **Pin hit**, **Air +5** and **Unpin** act immediately with a clean draft.
-- **Settings → Filters → Match** chooses existing blocks. Pick **Air**, **AND**, **NOT**, **Logs** for `mask=air&!#logs`. The highlighted join stays active. NOT applies to just the next term. Clear starts a new rule. Scroll the list for more choices. Non-air includes liquids. Selected matches the gadget block and Exact state also checks its properties.
+- **Shapes** sets the shape, dimensions and orientation. Open **Settings → Geometry** for thickness and precise measurements. Use + and − or click the number to type a value. Path and Bezier open the control points directly.
+- **Material** offers inventory blocks, common blocks, the gadget selection or a 3:1 stone and andesite mix. **Custom palette** lets you search registered blocks, change weights, remove entries and set the seed.
+- **Settings → Align** sets grid, offsets and individual axis locks. **Pin hit**, **Air +5** and **Unpin** act immediately with a clean draft.
+- **Settings → Filters → Match** starts with **Add condition**. Search for a property, block ID or tag. Pick **Logs**, click **Include** to switch to **Exclude**, then add **Non-air**. **Match all** now keeps non-air blocks outside the logs tag. **Match any** accepts a block when at least one row passes. Non-air includes liquids. Exact state checks both the selected block and its properties.
+- Click a condition name to replace it, **X** to remove the row or **Clear all** to remove that filter. A quick rule replaces the current rows. Check warnings for incompatible choices. Existing mixed expressions show separate groups. Conditions within a group must all pass. Each group is an alternative. For template plans **Source** checks the input and **Destination** checks the world.
 - **Area** limits which matches count. Connected keeps only face-connected matches reachable from the anchor. All matches includes separate groups.
-- **Output** changes placed blocks. Remap starts an oak-to-spruce substitution. Variant starts a stairs example. Edit the suggested values before applying. Remove has no Output group.
-- **Settings → Presets** cycles eight slots. Choose a slot before **Save** or **Load**. **Finish**, **Undo** and **Redo** open a review before they run. **Limits** shows server caps.
-- **Advanced** opens the exact options field. Enter `shape=cone size=7,5,7 shell=1` without a command prefix. The small X beside Apply discards unsent edits. Switching tabs retains the draft. Scroll when space is tight.
+- **Output → Remap → Add pair** asks for the original and replacement blocks in order. Click either name to replace it. **Variant** sets a family and optional state overrides. Use Default to drop an override. Check the result in Preview since available families and properties depend on the target block and server. Remove has no Output group.
+- **Settings → Presets** shows eight numbered slots. Choose one before **Save** or **Load**. **Finish** and the **Undo** and **Redo** arrows open a review. **Limits** shows server caps. **Reset defaults** asks for confirmation before clearing the profile settings and anchor.
+- **Discard** clears unsent edits across sections. **Apply** sends them to the server. Library offers these actions while edits are pending.
+- **Settings → Raw configuration** is optional. It edits pending options only. Enter `shape=cone size=7,5,7 shell=1` without a command prefix. Copy and Paste transfer the draft text. **Done** checks syntax and stages edits. **Cancel** leaves the previous draft intact. Use `grid=-` to clear a saved grid. Server checks still apply. The draft limit is 230 characters.
 
 White sparkles while editing on BG2 sample up to 64 geometric positions for shapes within the local 4,096-cell budget. They do not check materials, masks, protection or reach. **Preview** saves edits, then asks the server to calculate the actual plan. Use **Apply** first for a draft over 200 characters. You can edit or close the review without placing blocks. Settings already sent remain saved. Server results take precedence over the local sketch.
 

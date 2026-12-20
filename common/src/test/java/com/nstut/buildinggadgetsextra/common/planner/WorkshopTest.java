@@ -8,6 +8,37 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WorkshopTest {
+    @Test void editConditionsPreservesAlternativeGroupsAndExclusions() {
+        ConditionRules rules=new ConditionRules("air|!#logs&solid|state:half=top");
+        assertTrue(rules.mixed());
+        rules.replace(1,"stone");
+        assertEquals("air|!stone&solid|state:half=top",rules.encode());
+        rules.remove(1);
+        assertEquals("air|solid|state:half=top",rules.encode());
+        assertTrue(rules.any());
+        assertEquals("",rules.warning());
+        rules.join(false);
+        assertFalse(rules.warning().isEmpty());
+        rules.invert(1);
+        assertEquals("",rules.warning());
+        rules.remove(0);
+        rules.remove(0);
+        rules.remove(0);
+        assertEquals("-",rules.encode());
+        assertFalse(rules.mixed());
+        assertFalse(new ConditionRules("state:half=top&state:half=bottom").warning().isEmpty());
+        assertThrows(IllegalArgumentException.class,()->new ConditionRules(String.join("|",Collections.nCopies(17,"air"))));
+    }
+
+    @Test void rawEditsCheckEffectiveOptionsAndKeepExplicitResets() {
+        assertEquals("mask=- grid=2",WorkshopDraft.checked("v1 mask=air","mask=- grid=2",false));
+        assertEquals("shell=64",WorkshopDraft.checked("size=1,1,1","shell=64",true));
+        assertThrows(IllegalArgumentException.class,()->WorkshopDraft.checked("","mask=air",true));
+        for (String invalid:Arrays.asList("mask=air|","mask=state:half=","shell=65","size=0,1,1","axis=q",
+                "variant=missing","properties=type:double","remap=stone>","palette=stone*0","shape=bezier","seed=2147483648"))
+            assertThrows(IllegalArgumentException.class,()->WorkshopDraft.checked("",invalid,false),invalid);
+    }
+
     private List<PlanPos> generate(String options) {
         return new WorkshopOptions(options).geometry(65536);
     }

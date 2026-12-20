@@ -11,6 +11,7 @@ public final class WorkshopScreenChecks {
     private final WorkshopScreen screen;
     private final Consumer<String> capture;
     private final Runnable frame;
+    private boolean layoutOnly;
 
     // Trigger the runtime's real viewport layout with a zero-delta probe outside the panel.
     public WorkshopScreenChecks(WorkshopScreen screen) {
@@ -22,6 +23,7 @@ public final class WorkshopScreenChecks {
             screen.uiRuntime().root().layoutTree(net.minecraft.client.Minecraft.getInstance().font,
                     screen.width-width-4,(screen.height-height)/2,width,height);
         });
+        layoutOnly=true;
     }
 
     public WorkshopScreenChecks(WorkshopScreen screen, Consumer<String> capture, Runnable frame) {
@@ -89,34 +91,41 @@ public final class WorkshopScreenChecks {
 
     private void expect(String part) {
         frame.run();
-        if (!((TextField)control(null)).getValue().contains(part))
+        if (!screen.pendingOptions().contains(part))
             throw new IllegalStateException("Workshop draft missing "+part);
     }
 
     private void enter(String value) {
         frame.run();
         ((TextField)control(null)).setValue(value);
-        expect(value);
+        frame.run();
+        if (!((TextField)control(null)).getValue().equals(value)) throw new IllegalStateException("Entry failed");
+    }
+
+    private void raw(String value) {
+        press("Find"); enter("raw"); press("Raw configuration"); enter(value); press("Done"); press("Back");
     }
 
     public void run() {
         frame.run();
-        for(String label:new String[]{"Material","Apply","Preview","Advanced","Undo","Redo"}) control(label);
+        for(String label:new String[]{"Material","Apply","Preview","Settings","Undo","Redo"}) control(label);
         if(find(screen.uiRuntime().root(),"Library")!=null || find(screen.uiRuntime().root(),"Confirm")!=null)
             throw new IllegalStateException("Unrelated controls visible before review");
         if (find(screen.uiRuntime().root(),"Align")!=null || find(screen.uiRuntime().root(),"Presets")!=null)
             throw new IllegalStateException("Settings leaked into primary actions");
-        checkCards("Find");
+        checkCards("Find","Undo","Redo","Discard","Apply","Preview");
+        if (net.minecraft.client.Minecraft.getInstance().font.width("Preview")+26>control("Preview").getWidth())
+            throw new IllegalStateException("Preview needs a wider button");
         press("Find"); enter("cone"); press("Choose cone"); frame.run();
         capture.accept("inspector-shapes.png");
-        press("Cone"); press("Hollow"); press("Advanced"); expect("shape=cone"); expect("shell=1");
+        press("Cone"); press("Hollow"); expect("shape=cone"); expect("shell=1");
         // A resumed integration world can retain a previous inspector size.
-        enter("shape=cone size=5,3,5 shell=1");
+        raw("shape=cone size=5,3,5 shell=1");
         press("+"); expect("size=6,3,5");
         press("+"); expect("size=7,3,5");
-        enter("shape=cone size=7,5,7 shell=1");
+        raw("shape=cone size=7,5,7 shell=1");
         capture.accept("workshop-build.png");
-        enter(""); press("Material");
+        press("Discard"); press("Material");
         enter("no_such_block");
         if (find(screen.uiRuntime().root(),"stone")!=null) throw new IllegalStateException("Block search did not filter");
         enter("OAK PLANKS"); control("oak planks");
@@ -124,37 +133,52 @@ public final class WorkshopScreenChecks {
         capture.accept("material-search.png");
         press("stone"); press("Shapes"); expect("palette=minecraft:stone");
         press("Material"); press("Clear"); frame.run(); control("oak planks");
-        press("Mix 3:1");
+        press("Mix 3:1"); frame.run();
         checkCards("stone");
         capture.accept("workshop-palette.png");
-        press("Shapes"); expect("palette=stone*3,andesite*1"); enter(""); press("Bezier"); expect("points=");
+        press("Custom palette"); expect("palette=stone*3,andesite*1");
+        press("+"); expect("stone*4"); capture.accept("palette-weights.png");
+        press("Add block"); enter("oak_planks"); press("oak planks"); expect("minecraft:oak_planks*1");
+        press("Back"); press("Shapes"); press("Discard"); press("Bezier"); expect("points=");
+        press("Add point"); expect(";6,0,0;0,0,0"); press("Remove point 4");
         capture.accept("workshop-bezier.png");
-        enter("shape=cone");
-        press("Settings"); press("Align"); expect("shape=cone");
-        enter(""); press("Grid"); press("Lock Y"); expect("grid=2 lock=y");
-        checkCards("Grid","Offset","Reset XYZ","Air +5","Pin hit","Unpin","Relative");
+        press("Back"); press("Cone"); press("Settings"); expect("shape=cone");
+        frame.run(); capture.accept("settings-index.png");
+        press("Raw configuration"); enter("grid=0"); press("Done"); expect("shape=cone");
+        enter("grid=3 offset=0,1,0"); capture.accept("raw-options.png"); press("Cancel"); expect("shape=cone");
+        press("Align"); press("Discard"); press("+"); press("Lock Y"); expect("grid="); expect("lock=");
+        checkCards("Reset XYZ","Air +5","Pin hit","Unpin","Relative");
         capture.accept("workshop-align.png");
-        enter("");
-        press("Filters"); press("Air"); press("NOT"); press("Logs"); expect("mask=air&!#logs");
-        checkCards("Air","Non-air","Selected","Exact state","Offhand","Replaceable","Any block","Logs");
+        press("Discard"); press("< Settings"); press("Filters"); press("Clear all");
+        press("Add condition"); frame.run(); capture.accept("condition-picker.png");
+        press("Logs"); press("Include"); press("Add condition"); enter("non-air"); press("Non-air");
+        expect("mask=!#logs&solid"); checkCards("Add condition","Clear all","Exclude","Include");
         capture.accept("workshop-filters.png");
-        press("Area"); press("Connected"); expect("connected=1"); expect("mask=air&!#logs");
+        press("Match any"); expect("mask=!#logs|solid"); press("Match all"); expect("mask=!#logs&solid");
+        press("Non-air"); enter("replaceable"); press("Replaceable"); expect("mask=!#logs&replaceable");
+        press("Replaceable"); enter("non-air"); press("Non-air"); expect("mask=!#logs&solid");
+        press("X"); expect("mask=solid"); press("Add condition"); press("Logs"); press("Include"); expect("mask=!solid&#logs");
+        press("Clear all"); press("Exclude logs"); press("Add condition"); press("Non-air");
+        press("Area"); press("Connected"); expect("connected=1"); expect("mask=!#logs&solid");
         capture.accept("filter-area.png");
         press("All matches"); expect("connected=0");
-        press("Output"); checkCards("Remap","Variant");
-        enter(""); press("Variant"); expect("variant=stairs");
+        press("Output"); frame.run(); checkCards("Remap","Variant");
+        press("Discard"); press("Variant"); press("Choose variant"); press("stairs"); expect("variant=stairs");
+        press("facing   Default"); press("south"); press("half   Default"); press("bottom"); expect("properties=facing:south,half:bottom");
         capture.accept("workshop-stairs.png");
-        enter(""); press("Find"); enter("remap"); press("Output blocks"); press("Remap"); expect("remap=");
+        press("Discard"); press("Find"); enter("remap"); press("Output blocks"); press("Remap");
+        press("Add pair"); enter("oak_planks"); press("oak planks"); enter("spruce_planks"); press("spruce planks");
+        expect("remap=minecraft:oak_planks>minecraft:spruce_planks");
         if (net.minecraft.client.Minecraft.getInstance().font.width("Remap")+8>control("Remap").getWidth())
             throw new IllegalStateException("Remap caption truncated");
         capture.accept("workshop-wood.png");
-        enter(""); press("Presets"); press("Slot 1 >"); frame.run(); control("Slot 2 >");
+        press("Discard"); press("< Settings"); press("Presets"); press("2"); frame.run(); checkCards("Save","Load");
         capture.accept("workshop-tools.png");
-        press("Back"); press("Shapes"); enter(""); press("Cone"); expect("shape=cone");
+        press("Back"); press("Shapes"); press("Discard"); press("Cone"); expect("shape=cone");
     }
 
     public void preview() {
-        enter("shape=line size=2,1,1 palette=stone mask=air");
+        raw("shape=line size=2,1,1 palette=stone mask=air");
         press("Preview");
         frame.run();
         if (find(screen.uiRuntime().root(),"Edit")==null) throw new IllegalStateException("Missing review bar");
@@ -169,18 +193,31 @@ public final class WorkshopScreenChecks {
     public void templates() {
         frame.run();
         if(find(screen.uiRuntime().root(),"Shapes")!=null) throw new IllegalStateException("Shapes on template profile");
-        expect("crop=");
+        if (!screen.pendingOptions().isEmpty()) throw new IllegalStateException("Crop shortcut staged an example");
+        press("+"); expect("crop=");
         checkCards("Crop","Trim","Stamp","Rotate","Settings","Preview");
         if (net.minecraft.client.Minecraft.getInstance().font.width("Remapped")+8>control("Remapped").getWidth())
             throw new IllegalStateException("Export label exceeds button");
         capture.accept("workshop-crop.png");
-        enter(""); press("Stamp"); expect("step=");
+        press("Discard"); press("Stamp"); press("+"); expect("repeat=");
+        press("Copies 2"); enter("3"); press("Done"); expect("repeat=3");
+        press("X 1"); enter("5"); press("Done"); expect("step=5,0,0");
         capture.accept("workshop-repeat.png");
-        press("Library"); frame.run(); control("Access"); control("Go");
+        press("Library"); frame.run(); control("Discard"); press("Transform"); expect("repeat=");
+        press("Discard"); press("Settings"); press("Filters"); press("Source"); press("Exclude logs"); expect("source=!#logs");
+        press("Destination"); press("Only empty spaces"); expect("mask=air"); expect("source=!#logs"); press("Back");
+        press("Discard"); press("Library"); frame.run(); control("Access"); control("Go");
         TextField lookup=(TextField)control(null);
         UIComponent hint=lookup.parent().child(1);
         if (!hint.isVisible() || hint.getX()!=lookup.getX()+4 || hint.getWidth()!=lookup.getWidth()-8)
             throw new IllegalStateException("Library placeholder outside input padding");
+        if (layoutOnly) {
+            // NeoForge's fixture lays out without painting. EditBoxWrapper normally does this in render.
+            var box=lookup.getEditBox();
+            box.setX(lookup.getX()+4);
+            box.setY(lookup.getY()+(lookup.getHeight()-net.minecraft.client.Minecraft.getInstance().font.lineHeight)/2);
+            box.setWidth(Math.max(10,lookup.getWidth()-8));
+        }
         double x=lookup.getX()+6,y=lookup.getY()+lookup.getHeight()/2.0;
         if (!screen.uiRuntime().mouseClicked(x,y,0)) throw new IllegalStateException("Hint intercepted click");
         screen.uiRuntime().mouseReleased(x,y,0);
@@ -190,6 +227,6 @@ public final class WorkshopScreenChecks {
         enter("");
         if (!hint.isVisible()) throw new IllegalStateException("Clearing did not restore hint");
         capture.accept("workshop-library.png");
-        press("Transform"); expect("repeat=3"); enter("");
+        press("Transform");
     }
 }

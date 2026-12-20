@@ -49,3 +49,9 @@ The BG2 integrated client fixture uses OpenUI hit testing to select cards, adjus
 The review command combines a settings edit with the existing planner. It constructs the preview from the newly stored options. A request ID ties the floating confirmation control to the active server preview. The server rechecks tool, dimension, player, resources, changes and expiry. The regular /bge workflow remains supported.
 
 The integrated fixture checks the Library hint bounds, focus, disappearance on input and return on clearing. It also checks empty and case-insensitive block searches, ID matching, clearing the query without losing the draft, switching between Match and Area, finding Remap in Output, a material selection and a two-cell review without committing it. After a normal Cut/Paste cycle, it also sends the existing Copy corners to Move, checks that no Cut buffer exists, then clears the corners. WorkshopChecks verifies a mismatched ID cannot consume the pending action, a valid ID executes once and replay fails. Gesture tests cover five directions, the center and tap timing. Manual checks still needed include physical key release across input devices, high-latency selection transfers and a live 1.16.5 client.
+
+## Visual settings regression checks
+
+WorkshopTest covers grouped expressions, exclusions, removal at a group boundary, state conflicts, invalid syntax, legacy options and explicit resets. WorkshopScreenChecks uses the OpenUI runtime to exercise block search, weight and point changes, raw validation and cancellation, rule edits, template source and destination, remapping, variant properties, cropping and spacing. The Crop shortcut must leave the draft empty until a value changes. The fixture checks pending options directly and submits a separate preview to the server.
+
+Manual follow-up includes clipboard interoperability, atypical tag names and very large modded registries, multiplayer defaults and the legacy client layout.
