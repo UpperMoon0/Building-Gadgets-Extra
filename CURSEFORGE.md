@@ -70,9 +70,9 @@ Tap the gadget menu key (G by default) for the wheel. Hold for at least 180 ms, 
 | Move | Review a Cut selection and place it once. |
 | Remove | Adjust the Destruction profile. |
 
-**Inspector** in the center opens controls for the active profile. F6 works inside the menu. Choose **Find** to search for settings. Move keeps its dedicated Cut controls. On BG1, Remove also uses its native settings.
+**Open** in the center resumes the active tool. Its panel contains the actions for that tool. **Settings** opens alignment, filters and presets where supported. Use **Back** to return to the action while retaining your draft. F6 in the menu jumps to the active tool's editor. **Find** searches its available controls.
 
-On BG2, aim first. Choose **Build → Inspector → Shapes → Cone**. Adjust dimensions, choose **Hollow** and click **Preview**. Review the server cost and conflict count, then choose **Confirm** within 20 seconds. **Apply** saves settings separately when you want to keep editing. On BG1 use **Apply** with Build or Replace, then place using normal gadget controls.
+On BG2, aim first. Choose **Build → Shapes → Cone**. Adjust dimensions, choose **Hollow** and click **Preview**. Review the server cost and conflict count, then choose **Confirm** within 20 seconds. **Apply** saves settings separately when you want to keep editing. On BG1 use **Apply** with Build or Replace, then place using normal gadget controls.
 
 ### Copying more than 100,000 positions
 

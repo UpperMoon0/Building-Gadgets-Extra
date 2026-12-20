@@ -37,8 +37,9 @@ public final class ModifierScreenRoundTrip {
                 capture("tools-hud.png");
                 screen=new MultitoolRadialScreen(stack);
                 Minecraft.getInstance().setScreen(screen);
-                if (!screen.keyPressed(295,0,0) || !(Minecraft.getInstance().screen instanceof com.nstut.buildinggadgetsextra.client.WorkshopScreen))
-                    throw new IllegalStateException("F6 did not open the Multitool workshop");
+                press(findButton(screen.uiRuntime().root(),"Open"));
+                capture("build-actions.png");
+                press(findButton(screen.uiRuntime().root(),"Shapes"));
                 com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop =
                         (com.nstut.buildinggadgetsextra.client.WorkshopScreen) Minecraft.getInstance().screen;
                 new WorkshopScreenChecks(workshop,this::capture,this::renderFrame).run();
@@ -57,7 +58,7 @@ public final class ModifierScreenRoundTrip {
                 var workshop=(com.nstut.buildinggadgetsextra.client.WorkshopScreen)Minecraft.getInstance().screen;
                 var accept=findButton(workshop.uiRuntime().root(),"Confirm");
                 if(accept==null || !accept.isEnabled()) {
-                    if(++captureTicks>120) throw new IllegalStateException("Inspector did not receive an approved preview");
+                    if(++captureTicks>120) throw new IllegalStateException("Tool did not receive an approved preview");
                     return false;
                 }
                 if(++captureTicks<12) return false;
@@ -173,7 +174,7 @@ public final class ModifierScreenRoundTrip {
             }
             if(phase==29) {
                 if(com.direwolf20.buildinggadgets2.util.GadgetNBT.getRelativePaste(stack).getX()!=3) return false;
-                screen.keyPressed(295,0,0);
+                press(findButton(screen.uiRuntime().root(),"Crop"));
                 com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop =
                         (com.nstut.buildinggadgetsextra.client.WorkshopScreen) Minecraft.getInstance().screen;
                 new WorkshopScreenChecks(workshop,this::capture,this::renderFrame).templates();

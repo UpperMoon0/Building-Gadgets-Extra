@@ -10,7 +10,7 @@ public final class WorkshopScreen extends UiScreen {
             ClientStructureFiles::chooseLoad, ClientStructureFiles::chooseSave);
 
     WorkshopScreen() {
-        super(net.minecraft.network.chat.Component.literal("Multitool inspector"));
+        super(net.minecraft.network.chat.Component.literal("Multitool"));
         var player = net.minecraft.client.Minecraft.getInstance().player;
         if (player!=null) {
             var inventory=player.getInventory();
@@ -67,6 +67,11 @@ public final class WorkshopScreen extends UiScreen {
         }
         for (var pos:sample) minecraft.level.addParticle(net.minecraft.core.particles.ParticleTypes.END_ROD,
                 pos.getX()+0.5,pos.getY()+0.5,pos.getZ()+0.5,0,0,0);
+    }
+
+    WorkshopScreen start(com.nstut.buildinggadgetsextra.client.ui.ProfileControls.Action action) {
+        view.start(action);
+        return this;
     }
 
     private void send(String action) {

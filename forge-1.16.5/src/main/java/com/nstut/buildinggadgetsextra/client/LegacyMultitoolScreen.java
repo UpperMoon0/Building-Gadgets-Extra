@@ -310,13 +310,13 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
         return super.keyReleased(key,scan,modifiers);
     }
 
-    private void openInspector() {
+    private void openPanel(com.nstut.buildinggadgetsextra.client.ui.ProfileControls.Action action) {
         if (selectedTool()==MultitoolMode.CUT_PASTE || selectedTool()==MultitoolMode.DESTRUCTION) {
             openActiveProfile();
             return;
         }
         if (MultitoolState.getActiveMode(authoritativeStack())==selectedTool())
-            Minecraft.getInstance().setScreen(new LegacyWorkshopScreen());
+            Minecraft.getInstance().setScreen(new LegacyWorkshopScreen().start(action));
     }
 
     private void chooseProfile(MultitoolMode mode) {
@@ -336,8 +336,7 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
     }
 
     @Override protected com.nstut.openui.api.UIComponent buildUI() {
-        if(settingsLayout==null) return profileControls.general(selectedTool(),this::chooseProfile,
-                () -> openInspector());
+        if(settingsLayout==null) return profileControls.general(selectedTool(),this::chooseProfile,this::openActiveProfile);
         com.nstut.openui.api.Radial wheel=new com.nstut.openui.api.Radial(settingsLayout.radius,36);
         List<LegacyAction> actions=actions(selectedTool());
         for(int i=0;i<actions.size();i++) {
@@ -355,7 +354,7 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
         wheel.center(com.nstut.buildinggadgetsextra.client.ui.ModifierPanel.button("Back",()->navigate(()->{
             navigation.back(); rememberedPage=MultitoolMenuState.Page.GENERAL; rebuildSettings();
         })),settingsLayout.backRadius*2);
-        profileControls.workshop(selectedTool()==MultitoolMode.CUT_PASTE || selectedTool()==MultitoolMode.DESTRUCTION?null:() -> navigate(this::openInspector));
+        profileControls.actions(selectedTool(),true,action -> navigate(()->openPanel(action)));
         return profileControls.root(new TranslationTextComponent(selectedTool().translationKey()).getString(),
                 wheel,label,settingsLayout.panelWidth,profileRange,inlineModifiers==null?null:inlineModifiers.panel,toolSettings);
     }
@@ -372,7 +371,7 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
     private static final class LegacyAction { final String translation, icon, namespace; LegacyAction(String translation, String icon, String namespace){this.translation=translation;this.icon=icon;this.namespace=namespace;} LegacyAction(String translation, String icon){this(translation, icon, "buildinggadgets");} }
     @Override public boolean keyPressed(int key,int scan,int modifiers) {
         if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_F6) {
-            navigate(() -> openInspector());
+            navigate(() -> openPanel(com.nstut.buildinggadgetsextra.client.ui.ProfileControls.Action.PRIMARY));
             return true;
         }
         if(key==257 && inlineModifiers!=null && inlineModifiers.enter()) return true;

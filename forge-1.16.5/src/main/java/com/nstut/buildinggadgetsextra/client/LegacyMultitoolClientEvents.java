@@ -31,7 +31,7 @@ public final class LegacyMultitoolClientEvents {
         else if(mode==com.nstut.buildinggadgetsextra.common.MultitoolMode.COPY_PASTE)
             hint+="  /  F6 in menu for Library";
         else if(mode!=com.nstut.buildinggadgetsextra.common.MultitoolMode.DESTRUCTION)
-            hint+="  /  F6 in menu for inspector";
+            hint+="  /  F6 for tool options";
         net.minecraft.client.gui.AbstractGui.fill(event.getMatrixStack(),6,6,mc.font.width(hint)+22,35,0xD7101923);
         mc.font.draw(event.getMatrixStack(),title,14,11,0xFF86F5D6);
         mc.font.draw(event.getMatrixStack(),hint,14,22,0xFFF1F7FB);

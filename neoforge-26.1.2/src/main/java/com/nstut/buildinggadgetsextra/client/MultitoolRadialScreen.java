@@ -380,13 +380,13 @@ public final class MultitoolRadialScreen extends com.nstut.openui.minecraft.UiSc
         return super.keyReleased(event);
     }
 
-    private void openInspector() {
+    private void openPanel(com.nstut.buildinggadgetsextra.client.ui.ProfileControls.Action action) {
         if (selectedTool()==MultitoolMode.CUT_PASTE) {
             openActiveProfile();
             return;
         }
         if (MultitoolState.getActiveMode(authoritativeStack())==selectedTool())
-            Minecraft.getInstance().setScreen(new WorkshopScreen());
+            Minecraft.getInstance().setScreen(new WorkshopScreen().start(action));
     }
 
     private void chooseProfile(MultitoolMode tool) {
@@ -426,8 +426,7 @@ public final class MultitoolRadialScreen extends com.nstut.openui.minecraft.UiSc
 
 
     @Override protected com.nstut.openui.api.UIComponent buildUI() {
-        if(settingsLayout==null) return profileControls.general(selectedTool(),this::chooseProfile,
-                () -> openInspector());
+        if(settingsLayout==null) return profileControls.general(selectedTool(),this::chooseProfile,this::openActiveProfile);
         if(MultitoolState.getActiveMode(authoritativeStack()) != selectedTool()) return com.nstut.openui.api.Ui.column(
                 new com.nstut.openui.api.TextWidget("Waiting for profile sync..."));
         com.nstut.openui.api.Radial wheel=new com.nstut.openui.api.Radial(settingsLayout.radius,36);
@@ -442,7 +441,7 @@ public final class MultitoolRadialScreen extends com.nstut.openui.minecraft.UiSc
         wheel.center(com.nstut.buildinggadgetsextra.client.ui.ModifierPanel.button("Back",()->navigate(()->{
             navigation.back(); rememberedPage=MultitoolMenuState.Page.GENERAL; rebuildContextButtons();
         })),settingsLayout.backRadius*2);
-        profileControls.workshop(selectedTool()==MultitoolMode.CUT_PASTE?null:() -> navigate(this::openInspector));
+        profileControls.actions(selectedTool(),false,action -> navigate(()->openPanel(action)));
         return profileControls.root(Component.translatable(selectedTool().translationKey()).getString(),
                 wheel,label,settingsLayout.panelWidth,profileRange,inlineModifiers==null?null:inlineModifiers.panel,toolSettings);
     }
@@ -460,7 +459,7 @@ public final class MultitoolRadialScreen extends com.nstut.openui.minecraft.UiSc
     @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
         if (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_F6) {
             if (toolSettings != null && !toolSettings.flush()) return true;
-            Runnable open = () -> openInspector();
+            Runnable open = () -> openPanel(com.nstut.buildinggadgetsextra.client.ui.ProfileControls.Action.PRIMARY);
             if (inlineModifiers != null) inlineModifiers.navigate(open, true); else open.run();
             return true;
         }

@@ -24,8 +24,8 @@ import java.util.function.Consumer;
 public final class WorkshopView {
     private static final int INK=0xFF101923, TILE=0xFF223344, HOVER=0xFF30485C;
     private static final int ACTIVE=0xFF126257, MINT=0xFF86F5D6, WHITE=0xFFF1F7FB;
-    private static final String[] TABS={"Shapes","Align","Filters","Tools","Library"};
-    private static final String[] ICONS={"cube","move","filter","tools","files"};
+    private static final String[] TABS={"Shapes","Align","Filters","Presets","Library","Material","Find","Transform"};
+    private static final String[] ICONS={"cube","move","filter","save","files","palette","target","crop"};
     private final boolean legacy;
     private final Runnable refresh,close,open,save;
     private final Consumer<String> send;
@@ -36,7 +36,7 @@ public final class WorkshopView {
     private VStack results;
     private final Map<String,ButtonWidget> shapes=new HashMap<>();
     private String filter="", join="&", notice="", lastShape="";
-    private int tab,page,widthForCards,heightForCards,slot=1;
+    private int tab,previousAction,page,widthForCards,heightForCards,slot=1;
     private boolean negate,compact,narrow,advanced;
     private MultitoolMode profile=MultitoolMode.BUILD;
     private String reviewing="",result="",request="";
@@ -70,7 +70,31 @@ public final class WorkshopView {
 
     public void profile(MultitoolMode value) {
         profile=value;
-        if (value==MultitoolMode.COPY_PASTE) tab=legacy?4:3;
+        tab=previousAction=value==MultitoolMode.COPY_PASTE?(legacy?4:7):0;
+    }
+
+    public void start(ProfileControls.Action action) {
+        switch (action) {
+            case SETTINGS: tab=1; break;
+            case MATERIAL: tab=5; break;
+            case TARGET: tab=2; break;
+            case LIBRARY: libraryTab(); break;
+            case CROP: case STAMP: case ROTATE:
+                tab=7;
+                advanced=action!=ProfileControls.Action.ROTATE;
+                patch(transformOption(action));
+                break;
+            default: break;
+        }
+    }
+
+    private static String transformOption(ProfileControls.Action action) {
+        switch (action) {
+            case CROP: return "crop=0,0,0;0,0,0";
+            case ROTATE: return "turn=1";
+            case STAMP: return "repeat=3 step=5,0,0";
+            default: throw new IllegalArgumentException(action.name());
+        }
     }
 
     public static int panelWidth(int screen) {
@@ -131,7 +155,7 @@ public final class WorkshopView {
         confirm.setColors(ACTIVE,0xFF168674);
         confirm.enabled(approved);
         return new Panel().radius(6).padding(6).colors(INK,0xFF456474).child(Ui.column(summary,details,
-                equal(action("undo","Edit","Return to inspector",()->{request="";refresh.run();}),
+                equal(action("undo","Edit","Return to tool",()->{request="";refresh.run();}),
                         action("remove","Close","Leave without placing",close),confirm)).gap(5));
     }
     private TextWidget feedback;
@@ -219,7 +243,10 @@ public final class WorkshopView {
     }
 
     private ButtonWidget tile(String art,String title,String tip,Runnable click) {
-        int size=compact?14:heightForCards<340?20:26;
+        return card(art,title,tip,compact?14:heightForCards<340?20:26,click);
+    }
+
+    static ButtonWidget card(String art,String title,String tip,int size,Runnable click) {
         ButtonWidget b=button(title,tip,tileHeight(size),click);
         b.content(Ui.column(icon(art,size),label(title)).gap(2).align(Alignment.CENTER).justify(Justification.CENTER));
         b.setColors(TILE,art.equals("remove")?0xFF7B403F:HOVER);
@@ -290,6 +317,7 @@ public final class WorkshopView {
 
     private boolean visibleTab(int i) {
         if (profile==MultitoolMode.COPY_PASTE) return legacy ? i==4 : i!=0 && i!=5;
+        if (i==7) return false;
         if (i==4 || (legacy && i==2)) return false;
         return i!=5 || (!legacy && profile!=MultitoolMode.DESTRUCTION);
     }
@@ -310,9 +338,9 @@ public final class WorkshopView {
         result(term,"palette","Materials","block palette mix weights inventory",5,null);
         result(term,"move","Align",legacy?"grid offset":"grid offset anchor pin lock relative",1,null);
         result(term,"filter","Filters","mask source connected tags remap variant",2,null);
-        result(term,"tools","Tools",legacy?"presets save load settings reset":"presets slots save load settings limits finish reset",3,null);
+        result(term,"save","Presets",legacy?"presets save load settings reset":"presets slots save load settings limits finish reset",3,null);
         if (profile==MultitoolMode.COPY_PASTE && !legacy)
-            result(term,"stamp","Stamp tools","crop rotate trim pivot repeat export",3,null);
+            result(term,"stamp","Transform","crop rotate trim pivot repeat export",7,null);
         result(term,"files","Library","import upload access template export favorites",4,null);
         if (!term.isEmpty() && visibleTab(0)) for (Geometry.Shape shape:Geometry.Shape.values()) {
             String key=shape.name().toLowerCase(Locale.ROOT);
@@ -335,25 +363,38 @@ public final class WorkshopView {
         results=null;
         Arrays.fill(dimensions,null);
         feedback=label(notice).color(MINT);
-        HStack header=Ui.row(icon("cube",16),new TextWidget(ProfileControls.name(profile)+"  /  Inspector").color(WHITE),
-                feedback.flex(),button("Find","Find settings for this tool",18,()->{tab=6;query.set("");refresh.run();}).width(32),
-                button("X","Close inspector",18,close).width(22)).gap(5).align(Alignment.CENTER);
+        boolean settings=tab>=1 && tab<=3;
+        if (!settings && tab!=6) previousAction=tab;
+        HStack header=Ui.row(new TextWidget(ProfileControls.name(profile)).color(MINT),
+                feedback.flex(),button("Find","Search this tool",18,()->{tab=6;query.set("");refresh.run();}).width(32),
+                button("X","Close tool",18,close).width(22)).gap(4).align(Alignment.CENTER);
         HStack tabs=new HStack().gap(3);
-        for(int i=0;i<TABS.length;i++) {
-            if (!visibleTab(i)) continue;
-            final int index=i;
+        int[] pages=settings?new int[]{1,2,3}:new int[]{0,5,7,4};
+        for (int index:pages) {
+            if (!visibleTab(index)) continue;
             Runnable select=()->{tab=index;status("");refresh.run();};
-            ButtonWidget b=narrow?button(TABS[i],"",22,select):action(ICONS[i],TABS[i],"",select);
+            String title=TABS[index];
+            ButtonWidget b=narrow?button(title,"",22,select):action(ICONS[index],title,"",select);
             b.setColors(0xFF182636,ACTIVE);
-            b.setActive(i==tab || i==0 && tab==5);
+            b.setActive(index==tab);
             tabs.child(b.flex());
+        }
+        if (visibleTab(1)) {
+            String caption=settings?"Back":"Settings";
+            ButtonWidget toggle=button(caption,settings?"Return to tool actions":"Alignment, filters and presets",22,()->{
+                tab=settings?previousAction:1;
+                status("");
+                refresh.run();
+            });
+            tabs.child(toggle.width(settings?34:54));
         }
         VStack body=new VStack().gap(4);
         switch(tab) {
             case 0: buildShapes(body); break;
             case 1: alignment(body); break;
             case 2: filters(body); break;
-            case 3: tools(body); break;
+            case 3: presets(body); break;
+            case 7: transform(body); break;
             case 4: library(body); break;
             case 5: materials(body); break;
             case 6:
@@ -399,8 +440,7 @@ public final class WorkshopView {
             shapes.put(key,b);
             cells.add(b);
         }
-        if (profile!=MultitoolMode.DESTRUCTION) cells.add(legacy ? tile("grid","Grid","Grid interval",()->patch("grid=2")) :
-                tile("palette","Material","Choose a block or a weighted mix",()->{tab=5;refresh.run();}));
+        if (legacy) cells.add(tile("grid","Grid","Grid interval",()->patch("grid=2")));
         grid(body,widthForCards<360?4:6,cells);
         HStack adjusters=new HStack().gap(4);
         for(int i=0;i<3;i++) {
@@ -468,25 +508,28 @@ public final class WorkshopView {
                 action("family","Type","Choose a block family variant",()->patch("variant=stairs properties=facing:north,half:bottom"))));
     }
 
-    private void tools(VStack body) {
+    private void presets(VStack body) {
         body.child(equal(button("Slot "+slot+" >","Cycle through eight presets",24,()->{slot=slot%8+1;refresh.run();}),
                 action("save","Save","Store current settings",()->{if(ready())exit("save "+slot);}),
                 action("load","Load","Restore saved settings",()->run("load "+slot))));
         if (!legacy) {
-            if(profile==MultitoolMode.COPY_PASTE) body.child(equal(tile("crop","Crop","Trim low and high faces",()->patch("crop=0,0,0;0,0,0")),
-                    tile("pivot","Trim","Trim air and pivot at the minimum corner",()->patch("trim=1 origin=min")),
-                    tile("stamp","Stamp","Repeat along a vector",()->patch("repeat=3 step=5,0,0")),
-                    tile("rotate","Rotate","Quarter turn around Y",()->patch("turn=1"))));
             body.child(equal(action("tools","Finish","Preview offhand tool use",()->review("finish")),
                     action("limits","Limits","Show active server limits",()->run("")),
-                    action("show","Settings","Show current profile",()->run("show"))));
+                    action("show","Current","Show current profile",()->run("show"))));
         }
         ButtonWidget reset=action("remove","Reset","Clear settings and anchor for this profile",()->run("reset"));
         reset.setColors(0xFF492F39,0xFF783F4A);
-        if (legacy) body.child(equal(action("show","Settings","Show settings",()->run("show")),reset));
-        else if (profile!=MultitoolMode.COPY_PASTE) body.child(reset);
-        else body.child(equal(button("Remapped","Export remapped block states",22,()->patch("export=1")),
-                button("Original","Export original template",22,()->patch("export=0")),reset));
+        if (legacy) body.child(equal(action("show","Current","Show settings",()->run("show")),reset));
+        else body.child(reset);
+    }
+
+    private void transform(VStack body) {
+        body.child(equal(tile("crop","Crop","Trim low and high faces",()->patch(transformOption(ProfileControls.Action.CROP))),
+                    tile("pivot","Trim","Trim air and pivot at the minimum corner",()->patch("trim=1 origin=min")),
+                    tile("stamp","Stamp","Repeat along a vector",()->patch(transformOption(ProfileControls.Action.STAMP))),
+                    tile("rotate","Rotate","Quarter turn around Y",()->patch(transformOption(ProfileControls.Action.ROTATE)))));
+        body.child(equal(button("Remapped","Export remapped block states",22,()->patch("export=1")),
+                button("Original","Export original template",22,()->patch("export=0"))));
     }
 
     private void library(VStack body) {

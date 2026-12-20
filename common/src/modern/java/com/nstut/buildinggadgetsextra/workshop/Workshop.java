@@ -139,7 +139,7 @@ public final class Workshop {
         } catch (IllegalArgumentException | ArithmeticException error) {
             if (name.equals("review") && args.matches("[0-9a-f]{32} .*")) {
                 String id=args.substring(0,32);
-                p.sendSystemMessage(Component.literal("Inspector: "+error.getMessage())
+                p.sendSystemMessage(Component.literal("Multitool: "+error.getMessage())
                         .withStyle(s -> s.withInsertion("bge.review."+id+".error")));
             } else p.sendSystemMessage(Component.literal("Workshop: "+error.getMessage()));
             return 0;

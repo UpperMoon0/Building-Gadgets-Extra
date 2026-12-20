@@ -27,13 +27,13 @@ public final class ProfileControls {
             tile.setActive(mode == selected);
             wheel.item(tile);
         }
-        ButtonWidget workshop = new ButtonWidget("Inspector").radius(7)
-                .content(Ui.column(WorkshopView.icon("limits",26), new TextWidget("Inspector").centered())
+        ButtonWidget resume = new ButtonWidget("Open").radius(7)
+                .content(Ui.column(WorkshopView.icon(art[selected.ordinal()],24), new TextWidget("Open").centered())
                         .gap(4).align(Alignment.CENTER).justify(Justification.CENTER))
                 .onPress(open);
-        workshop.setColors(0xFA182B3E,0xFF245A86);
-        workshop.tooltip("Inspect the active tool (F6)");
-        return wheel.center(workshop,64);
+        resume.setColors(0xFA182B3E,0xFF245A86);
+        resume.tooltip("Open "+name(selected));
+        return wheel.center(resume,64);
     }
 
     public static UIComponent selection(boolean complete,Runnable paste,Runnable move,Runnable library) {
@@ -49,8 +49,47 @@ public final class ProfileControls {
     private ScrollView scroll;
     private UIComponent undo;
     private UIComponent workflow;
-    private Runnable workshop;
-    public void workshop(Runnable action) { workshop=action; }
+    public enum Action { PRIMARY, SETTINGS, SHAPES, MATERIAL, TARGET, CROP, ROTATE, STAMP, LIBRARY }
+    private MultitoolMode tool;
+    private boolean legacy;
+    private Consumer<Action> open;
+    public void actions(MultitoolMode tool,boolean legacy,Consumer<Action> open) {
+        this.tool=tool;
+        this.legacy=legacy;
+        this.open=open;
+    }
+
+    private ButtonWidget shortcut(String art,String label,Action action) {
+        return WorkshopView.action(art,label,"Open "+name(tool)+" / "+label,()->open.accept(action));
+    }
+
+    private boolean compactActions(int width) {
+        return width<170 && !legacy && (tool==MultitoolMode.BUILD || tool==MultitoolMode.EXCHANGING);
+    }
+
+    private void primary(VStack body,int width) {
+        if (open==null || tool==MultitoolMode.CUT_PASTE || compactActions(width)) return;
+        if (tool==MultitoolMode.COPY_PASTE) {
+            if (legacy) body.child(shortcut("files","Library",Action.LIBRARY));
+            else {
+                HStack transforms=new HStack().gap(3);
+                for (Action a:new Action[]{Action.CROP,Action.ROTATE,Action.STAMP}) {
+                    String id=a.name().toLowerCase(Locale.ROOT);
+                    String title=id.substring(0,1).toUpperCase(Locale.ROOT)+id.substring(1);
+                    transforms.child(WorkshopView.card(id,title,"Edit "+id+" before preview",14,()->open.accept(a)).flex());
+                }
+                body.child(transforms);
+            }
+        } else if (!legacy || tool!=MultitoolMode.DESTRUCTION) {
+            ButtonWidget shape=shortcut("cube","Shapes",Action.SHAPES);
+            if (legacy || tool==MultitoolMode.DESTRUCTION) body.child(shape);
+            else {
+                ButtonWidget source=tool==MultitoolMode.EXCHANGING?shortcut("filter","Target",Action.TARGET):shape;
+                ButtonWidget block=shortcut("palette","Material",Action.MATERIAL);
+                body.child(Ui.row(source.flex(),block.flex()).gap(4));
+            }
+        }
+    }
     public void workflow(UIComponent value) { workflow=value; }
     private double savedScroll;
     private int lastProfile=-1;
@@ -68,6 +107,7 @@ public final class ProfileControls {
         lastProfile=profile;
         VStack settings=new VStack().gap(4);
         if(workflow!=null) settings.child(workflow);
+        primary(settings,panelWidth);
         int columns=Math.max(1,(panelWidth-16+2)/26);
         int index=0;
         // Undo stays docked to the right of the first row, including wrapped toolbars.
@@ -86,10 +126,22 @@ public final class ProfileControls {
         if(modifiers!=null) settings.child(modifiers.content());
         scroll=new ScrollView(settings).scrollTo(savedScroll);
         if(modifiers!=null) modifiers.onReveal(target->scroll.reveal(target));
-        UIComponent heading = workshop == null ? new TextWidget("Settings")
-                : Ui.row(new TextWidget("Settings").flex(),
-                        WorkshopView.action("limits","Inspector","Inspect the active tool (F6)",workshop).height(20).width(80))
-                        .align(Alignment.CENTER).gap(4);
+        UIComponent heading=new TextWidget(tool==null?title:name(tool)).color(0xFF86F5D6);
+        if (compactActions(panelWidth)) {
+            boolean replace=tool==MultitoolMode.EXCHANGING;
+            ButtonWidget options=new ButtonWidget("Settings").height(22).onPress(()->open.accept(Action.SETTINGS));
+            options.content(WorkshopView.icon("limits",14)).tooltip("Settings");
+            heading=Ui.row(new ButtonWidget(replace?"Target":"Shapes").height(22)
+                            .onPress(()->open.accept(replace?Action.TARGET:Action.SHAPES)).flex(),
+                    new ButtonWidget("Material").height(22).onPress(()->open.accept(Action.MATERIAL)).flex(),
+                    options.width(24)).gap(3);
+        } else if (tool==MultitoolMode.CUT_PASTE && extra!=null) {
+            heading=Ui.row(heading.flex(),WorkshopView.action("limits","Settings","Jump to coordinates and offsets",
+                    ()->scroll.reveal(extra.field(0))).width(78)).align(Alignment.CENTER).gap(3);
+        } else if (open!=null && tool!=MultitoolMode.CUT_PASTE
+                && !(legacy && (tool==MultitoolMode.DESTRUCTION || tool==MultitoolMode.COPY_PASTE)))
+            heading=Ui.row(heading.flex(),shortcut("limits","Settings",Action.SETTINGS).width(78))
+                    .align(Alignment.CENTER).gap(3);
         VStack right=Ui.column(heading,scroll.flex(),modifiers!=null?modifiers.status():extra!=null?extra.status():new TextWidget("")).gap(4);
         Panel panel=new Panel().radius(6).padding(6).colors(0xFA101923,0xFF456474).child(right); panel.width(panelWidth);
         VStack left=Ui.column(new TextWidget(title).centered(),wheel,new TextWidget(modeLabel).centered()).gap(12).align(Alignment.CENTER).justify(Justification.CENTER);

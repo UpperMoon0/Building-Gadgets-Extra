@@ -104,6 +104,8 @@ public final class WorkshopScreenChecks {
         for(String label:new String[]{"Material","Apply","Preview","Advanced","Undo","Redo"}) control(label);
         if(find(screen.uiRuntime().root(),"Library")!=null || find(screen.uiRuntime().root(),"Confirm")!=null)
             throw new IllegalStateException("Unrelated controls visible before review");
+        if (find(screen.uiRuntime().root(),"Align")!=null || find(screen.uiRuntime().root(),"Presets")!=null)
+            throw new IllegalStateException("Settings leaked into primary actions");
         press("Find"); enter("cone"); press("Choose cone"); frame.run();
         capture.accept("inspector-shapes.png");
         press("Cone"); press("Hollow"); press("Advanced"); expect("shape=cone"); expect("shell=1");
@@ -120,7 +122,7 @@ public final class WorkshopScreenChecks {
         enter(""); press("Shapes"); press("Bezier"); expect("points=");
         capture.accept("workshop-bezier.png");
         enter("shape=cone");
-        press("Align"); expect("shape=cone");
+        press("Settings"); press("Align"); expect("shape=cone");
         enter(""); press("Grid"); press("Lock Y"); expect("grid=2 lock=y");
         checkCards("Grid","Offset","Reset XYZ","Air +5","Pin hit","Unpin","Relative");
         capture.accept("workshop-align.png");
@@ -131,9 +133,9 @@ public final class WorkshopScreenChecks {
         capture.accept("workshop-stairs.png");
         enter(""); press("Remap"); expect("remap=");
         capture.accept("workshop-wood.png");
-        enter(""); press("Tools"); press("Slot 1 >"); frame.run(); control("Slot 2 >");
+        enter(""); press("Presets"); press("Slot 1 >"); frame.run(); control("Slot 2 >");
         capture.accept("workshop-tools.png");
-        press("Shapes"); enter(""); press("Cone"); expect("shape=cone");
+        press("Back"); press("Shapes"); enter(""); press("Cone"); expect("shape=cone");
     }
 
     public void preview() {
@@ -146,7 +148,7 @@ public final class WorkshopScreenChecks {
     public void templates() {
         frame.run();
         if(find(screen.uiRuntime().root(),"Shapes")!=null) throw new IllegalStateException("Shapes on template profile");
-        press("Crop"); expect("crop=");
+        expect("crop=");
         checkCards("Crop","Trim","Stamp","Rotate","Settings","Preview");
         if (net.minecraft.client.Minecraft.getInstance().font.width("Remapped")+8>control("Remapped").getWidth())
             throw new IllegalStateException("Export label exceeds button");
@@ -155,6 +157,6 @@ public final class WorkshopScreenChecks {
         capture.accept("workshop-repeat.png");
         press("Library"); frame.run(); control("Access"); control("Go");
         capture.accept("workshop-library.png");
-        press("Tools"); expect("repeat=3"); enter("");
+        press("Transform"); expect("repeat=3"); enter("");
     }
 }

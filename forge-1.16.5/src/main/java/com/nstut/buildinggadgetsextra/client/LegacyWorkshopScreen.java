@@ -10,12 +10,17 @@ public final class LegacyWorkshopScreen extends UiScreen {
             ClientStructureFiles::chooseLoad, ClientStructureFiles::chooseSave);
 
     LegacyWorkshopScreen() {
-        super(new net.minecraft.util.text.StringTextComponent("Multitool inspector"));
+        super(new net.minecraft.util.text.StringTextComponent("Multitool"));
         net.minecraft.client.entity.player.ClientPlayerEntity player = net.minecraft.client.Minecraft.getInstance().player;
         if (player == null) return;
         net.minecraft.item.ItemStack stack = player.getMainHandItem();
         view.profile(com.nstut.buildinggadgetsextra.item.MultitoolState.getActiveMode(stack));
         if (stack.hasTag()) view.restore(stack.getTag().getString(com.nstut.buildinggadgetsextra.LegacyWorkshop.key(stack)));
+    }
+
+    LegacyWorkshopScreen start(com.nstut.buildinggadgetsextra.client.ui.ProfileControls.Action action) {
+        view.start(action);
+        return this;
     }
 
     private void send(String action) {
