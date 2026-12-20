@@ -156,6 +156,14 @@ final class SettingsEditor {
     }
     private String name(String id) { return id.replace("minecraft:","").replace('_',' '); }
 
+    UIComponent addBlock() {
+        String[] entries=entries("palette");
+        ButtonWidget add=action("palette","Add block","Search registered blocks",()->block("Add material",
+                id->items("palette",entries,-1,id+"*1",","))).enabled(entries.length<16);
+        add.setColors(0xFF126257,0xFF168674);
+        return Ui.row(heading("Palette "+entries.length+"/16").flex(),add.width(94)).align(com.nstut.openui.layout.Alignment.CENTER);
+    }
+
     void palette(VStack body) {
         String[] entries=entries("palette");
         body.child(heading(entries.length==0?"Using selected block":"Higher weight means more blocks"));
@@ -163,13 +171,11 @@ final class SettingsEditor {
             int index=i;
             String[] pair=entries[i].split("[*]");
             String weight=pair.length==2?pair[1]:"1";
-            body.child(Ui.row(button(name(pair[0]),pair[0],22,()->block("Replace material",
+            body.child(Ui.row(view.blockButton(pair[0],()->block("Replace material",
                     id->items("palette",entries,index,id+"*"+weight,","))).flex(),
                     button("Remove","Remove material",22,()->items("palette",entries,index,null,",")).width(52)).gap(3));
             body.child(number("Weight",weight,1,10000,v->items("palette",entries,index,pair[0]+"*"+v,",")));
         }
-        body.child(action("palette","Add block","Search all blocks",()->block("Add material",
-                id->items("palette",entries,-1,id+"*1",","))).enabled(entries.length<16));
         body.child(number("Seed",get("seed","0"),Integer.MIN_VALUE,Integer.MAX_VALUE,v->set("seed",v)));
     }
     void output(VStack body) {
@@ -181,9 +187,9 @@ final class SettingsEditor {
             for (int i=0;i<pairs.length;i++) {
                 int index=i;
                 String[] pair=pairs[i].split(">");
-                body.child(Ui.row(button(name(pair[0]),pair[0],22,()->block("Original block",
+                body.child(Ui.row(view.blockButton(pair[0],()->block("Original block",
                         id->items("remap",pairs,index,id+">"+pair[1],","))).flex(),
-                        button(name(pair[1]),pair[1],22,()->block("Replacement",
+                        view.blockButton(pair[1],()->block("Replacement",
                                 id->items("remap",pairs,index,pair[0]+">"+id,","))).flex(),
                         button("X","Remove pair",22,()->items("remap",pairs,index,null,",")).width(22)).gap(3));
             }

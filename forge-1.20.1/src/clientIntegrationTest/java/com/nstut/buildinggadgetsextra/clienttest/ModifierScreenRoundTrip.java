@@ -57,9 +57,33 @@ public final class ModifierScreenRoundTrip {
                 Minecraft.getInstance().options.guiScale().set(4); Minecraft.getInstance().resizeDisplay();
                 workshop.resize(Minecraft.getInstance(),320,240);
                 capture("workshop-compact.png");
-                Minecraft.getInstance().getConnection().sendCommand("bge anchor 5");
+                var mc=Minecraft.getInstance();
+                var integrated=mc.getSingleplayerServer();
+                if (integrated!=null) {
+                    var id=mc.player.getUUID();
+                    integrated.execute(()->{
+                        var player=integrated.getPlayerList().getPlayer(id);
+                        var level=integrated.overworld();
+                        level.setDayTime(6000L);
+                        level.setWeatherParameters(6000,0,false,false);
+                        if (player!=null) {
+                            player.getAbilities().flying=true;
+                            player.onUpdateAbilities();
+                            player.connection.teleport(0.5,125,-10.5,0,22);
+                        }
+                    });
+                }
                 workshop.resize(Minecraft.getInstance(),Minecraft.getInstance().getWindow().getGuiScaledWidth(),
                         Minecraft.getInstance().getWindow().getGuiScaledHeight());
+                new WorkshopScreenChecks(workshop,this::capture,this::renderFrame).pyramid();
+                captureTicks=0;phase=43;return false;
+            }
+            if (phase==43) {
+                if (++captureTicks==15) Minecraft.getInstance().getConnection().sendCommand("bge anchor 10");
+                if (captureTicks<45) return false;
+                var workshop=(com.nstut.buildinggadgetsextra.client.WorkshopScreen)Minecraft.getInstance().screen;
+                com.nstut.buildinggadgetsextra.client.PreviewChecks.draft();
+                capture("native-pyramid.png");
                 new WorkshopScreenChecks(workshop,this::capture,this::renderFrame).preview();
                 captureTicks=0;phase=40;return false;
             }
@@ -70,7 +94,10 @@ public final class ModifierScreenRoundTrip {
                     if(++captureTicks>120) throw new IllegalStateException("Tool did not receive an approved preview");
                     return false;
                 }
-                if(++captureTicks<12) return false;
+                if (++captureTicks<12) return false;
+                // An approved server response can arrive before the first world render after login.
+                if (captureTicks<120 && !com.nstut.buildinggadgetsextra.client.PreviewChecks.rendered()) return false;
+                com.nstut.buildinggadgetsextra.client.PreviewChecks.reviewed();
                 capture("inspector-review.png");
                 Minecraft.getInstance().getConnection().sendCommand("bge reset");
                 screen=new MultitoolRadialScreen(stack); Minecraft.getInstance().setScreen(screen); screen.openActiveProfile(); ToolSettingsPanelChecks.run(screen.uiRuntime()); screen.openActiveProfile(); panel=screen.inlineModifiers();

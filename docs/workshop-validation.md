@@ -33,7 +33,7 @@ The [roadmap](https://github.com/UpperMoon0/Building-Gadgets-Extra/issues/18) st
 | 4–6 | Palettes, shapes and masks act through workshop plans. Check modded inventories, mask composition and native right-click differences. |
 | 7 | In-memory workshop history records BG2 render transitions. Partial jobs and later neighbor changes need survival and multiplayer testing. No atomic inventory or FE rollback. |
 | 8–9 | Remaps, crop, trim, pivot and repeat derive from Copy. Expansion uses upstream controls. Air is skipped and Cut stays locked. Check waterlogged and modded states. |
-| 10–12 | Slots, sampled previews and explicit families are available. Verify restart, controller access, orientation and shortages against linked storage. No full ghost renderer or automatic variant cycle. |
+| 10–12 | Slots, native BG2 model previews and explicit families are available. Verify restart, controller access, orientation and shortages against linked storage. Automatic variant cycling remains open. |
 | 13 | Local name search, favorites and stamping. Rich metadata, dimension sorting and in-game rename, duplicate and delete controls remain open. |
 | 14–15 | Half ellipses, paths, Bézier curves, grid and locks use explicit preview. Arbitrary arc angles and continuous nudge previews remain open. |
 | 16–17 | Vanilla offhand use and reach-checked anchors. Confirm claims, modded tool opt-ins, durability exhaustion and dimension transitions on a real multiplayer server. Finishing has no reversal. |
@@ -55,3 +55,11 @@ The integrated fixture checks the Library hint bounds, focus, disappearance on i
 WorkshopTest covers grouped expressions, exclusions, removal at a group boundary, state conflicts, invalid syntax, legacy options and explicit resets. WorkshopScreenChecks uses the OpenUI runtime to exercise block search, weight and point changes, raw validation and cancellation, rule edits, template source and destination, remapping, variant properties, cropping and spacing. The Crop shortcut must leave the draft empty until a value changes. The fixture checks pending options directly and submits a separate preview to the server.
 
 Manual follow-up includes clipboard interoperability, atypical tag names and very large modded registries, multiplayer defaults and the legacy client layout.
+
+## Native rendering and navigation
+
+Use the same mod build on the server and client. The owner-only plan payload changes the modern Forge channel version to 10 and both NeoForge payload versions to 9. The wire format contains a gadget UUID, a request identifier and at most 65,632 position and state pairs, including up to 96 diagnostic markers. Confirm still recomputes the plan server-side.
+
+The editor uses BG2 VBORenderer.buildRender and drawRender with a dedicated local Copy/Paste gadget. BG2DataClient receives relative state positions under that render-only identity. Real gadget IDs, templates and cut buffers remain separate. Colored boxes use BG2 MyRenderMethods and MissingBlockOverlay. The ordinary gadget renderer remains active outside the plan and the original BG1 render path is unchanged.
+
+PreviewChecks verifies the BG2 cache revision, material, count and separate identity using the approved two-stone review. The Forge fixture also checks a gold pyramid before review. WorkshopChecks compares draft and server positions for repeated connected stairs, round-trips the preview packet and rejects an oversized count. The client fixture goes from Shapes through Modes and back with a pending shell edit, including F6 entry on NeoForge.

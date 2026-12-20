@@ -311,13 +311,21 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
         return super.keyReleased(key,scan,modifiers);
     }
 
+    private final java.util.Map<MultitoolMode,LegacyWorkshopScreen> editors=new java.util.EnumMap<>(MultitoolMode.class);
+    private LegacyWorkshopScreen editor() {
+        // F6 can jump straight from the top wheel. Modes must always return to this tool.
+        navigation.openTool(selectedTool());
+        rememberedPage=MultitoolMenuState.Page.SUBMENU;
+        return editors.computeIfAbsent(selectedTool(),ignored->new LegacyWorkshopScreen(this));
+    }
+
     private void openPanel(com.nstut.buildinggadgetsextra.client.ui.ProfileControls.Action action) {
         if (selectedTool()==MultitoolMode.CUT_PASTE || selectedTool()==MultitoolMode.DESTRUCTION) {
             openActiveProfile();
             return;
         }
         if (MultitoolState.getActiveMode(authoritativeStack())==selectedTool())
-            Minecraft.getInstance().setScreen(new LegacyWorkshopScreen().start(action));
+            Minecraft.getInstance().setScreen(editor().start(action));
     }
 
     private Status wheelDetail() {
@@ -393,6 +401,14 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
     }
     private static final class LegacyAction { final String translation, icon, namespace; LegacyAction(String translation, String icon, String namespace){this.translation=translation;this.icon=icon;this.namespace=namespace;} LegacyAction(String translation, String icon){this(translation, icon, "buildinggadgets");} }
     @Override public boolean keyPressed(int key,int scan,int modifiers) {
+        if (key==256 && navigation.page()==MultitoolMenuState.Page.SUBMENU) {
+            navigate(()->{
+                navigation.back();
+                rememberedPage=MultitoolMenuState.Page.GENERAL;
+                rebuildSettings();
+            });
+            return true;
+        }
         if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_F6) {
             navigate(() -> openPanel(com.nstut.buildinggadgetsextra.client.ui.ProfileControls.Action.PRIMARY));
             return true;

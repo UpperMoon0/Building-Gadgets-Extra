@@ -8,7 +8,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class ExtraNetwork {
-    private static final String VERSION = "9";
+    private static final String VERSION = "10";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             ResourceLocation.fromNamespaceAndPath(ExtraConstants.MOD_ID, "main"),
             () -> VERSION, VERSION::equals, VERSION::equals);
@@ -16,6 +16,14 @@ public final class ExtraNetwork {
     private ExtraNetwork() {}
 
     public static void register() {
+        CHANNEL.registerMessage(10, com.nstut.buildinggadgetsextra.workshop.PlanPreview.class,
+                com.nstut.buildinggadgetsextra.workshop.PlanPreview::write,
+                com.nstut.buildinggadgetsextra.workshop.PlanPreview::read, (packet,supplier)->{
+                    var context=supplier.get();
+                    context.enqueueWork(()->net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(
+                            net.minecraftforge.api.distmarker.Dist.CLIENT,()->()->com.nstut.buildinggadgetsextra.client.WorkshopPreview.receive(packet)));
+                    context.setPacketHandled(true);
+                }, java.util.Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(9, MultitoolCutSelectionPacket.class,
                 MultitoolCutSelectionPacket::encode, MultitoolCutSelectionPacket::decode,
                 MultitoolCutSelectionPacket::handle, java.util.Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER));
@@ -47,6 +55,9 @@ public final class ExtraNetwork {
     public static void sendToServer(MultitoolSelectionPacket packet) { CHANNEL.sendToServer(packet); }
     public static void sendToServer(MultitoolCutPacket packet) { CHANNEL.sendToServer(packet); }
     public static void sendToServer(MultitoolRangePacket packet) { CHANNEL.sendToServer(packet); }
+    public static void sendToPlayer(ServerPlayer player, com.nstut.buildinggadgetsextra.workshop.PlanPreview packet) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),packet);
+    }
     public static void sendToPlayer(ServerPlayer player, CopyDataPacket packet) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
     }

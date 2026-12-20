@@ -4,7 +4,7 @@ import com.direwolf20.buildinggadgets2.util.GadgetNBT;
 import com.nstut.buildinggadgetsextra.common.planner.WorkshopOptions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -22,7 +22,7 @@ final class Materials {
     private final BlockState selected;
     private final Block offhand;
 
-    Materials(WorkshopOptions options, ServerPlayer player, ItemStack stack) {
+    Materials(WorkshopOptions options, Player player, ItemStack stack) {
         selected = GadgetNBT.getGadgetBlockState(stack);
         offhand = Block.byItem(player.getOffhandItem().getItem());
         seed = options.number("seed",0,Integer.MIN_VALUE,Integer.MAX_VALUE);

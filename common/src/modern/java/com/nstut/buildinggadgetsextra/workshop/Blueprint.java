@@ -52,6 +52,10 @@ final class Blueprint {
         var raw=data.getCopyPasteList(GadgetNBT.getUUID(tool),false);
         if (raw==null || raw.isEmpty() || raw.size()>Math.min(limit,ExtraConfig.maxCopyVolume()))
             throw new IllegalArgumentException("Empty or oversized workshop template");
+        return crop(raw,options);
+    }
+
+    private static List<StatePos> crop(List<StatePos> raw,WorkshopOptions options) {
         BlockPos min=BlockPos.ZERO,max=BlockPos.ZERO;
         boolean first=true,trim=options.number("trim",0,0,1)==1;
         for(StatePos entry:raw) {
@@ -126,17 +130,38 @@ final class Blueprint {
                 MultitoolState.getLiveModifiers(tool),limit);
     }
 
-    static List<BlockPos> sketch(net.minecraft.world.entity.player.Player player,ItemStack tool,
-                                 WorkshopOptions options,BlockPos anchor) {
-        final int budget=4096;
-        var cells=options.geometry(budget);
-        if ((long)cells.size()*options.number("repeat",1,1,32)>budget) return List.of();
-        var raw=cells.stream().map(p->new StatePos(Blocks.AIR.defaultBlockState(),block(p))).toList();
-        var expanded=expand(player,tool,repeat(raw,options),budget);
-        List<BlockPos> sample=new ArrayList<>();
-        for (int i=0;i<expanded.size();i+=Math.max(1,(expanded.size()+63)/64))
-            sample.add(anchor.offset(block(expanded.get(i).position())));
-        return sample;
+    static List<PlanPreview.Cell> sketch(net.minecraft.world.entity.player.Player player,ItemStack tool,
+                                        WorkshopOptions options,BlockPos anchor,List<StatePos> template) {
+        int budget=Math.min(65536,ExtraConfig.PLAN_LIMIT.get());
+        if (budget==0) return List.of();
+        var mode=MultitoolState.getActiveMode(tool);
+        var selected=GadgetNBT.getGadgetBlockState(tool);
+        List<StatePos> raw;
+        if (mode==MultitoolMode.COPY_PASTE) {
+            if (template==null || template.size()>budget) return List.of();
+            raw=crop(template,options);
+        } else raw=options.geometry(budget).stream().map(p->new StatePos(selected,block(p))).toList();
+        var cells=repeat(raw,options);
+        var expanded=expand(player,tool,cells,budget);
+        var materials=new Materials(options,player,tool);
+        Map<BlockPos,PlanPreview.Cell> visible=new LinkedHashMap<>();
+        for (var entry:expanded) {
+            var p=anchor.offset(block(entry.position()));
+            if (!player.level().hasChunkAt(p)) continue;
+            var input=cells.get(entry.sourceIndex()).state;
+            var before=player.level().getBlockState(p);
+            if (!materials.accepts(input,before)) continue;
+            if (mode==MultitoolMode.DESTRUCTION) {
+                if (!before.isAir()) visible.put(p,new PlanPreview.Cell(p,PlanPreview.REMOVE));
+            } else if (input.isAir() && options.get("palette","").isEmpty()) {
+                visible.put(p,new PlanPreview.Cell(p,PlanPreview.UNASSIGNED));
+            } else {
+                var after=transform(materials.resolve(input,p),entry);
+                if (!after.isAir()) visible.put(p,new PlanPreview.Cell(p,after));
+            }
+        }
+        if (options.number("connected",0,0,1)==1) retainConnected(anchor,visible,null);
+        return List.copyOf(visible.values());
     }
 
     List<Change> plan(BlockPos anchor, boolean finish) {
@@ -164,20 +189,22 @@ final class Blueprint {
             }
             chosen.put(p,new Change(p,before,after));
         }
-        if (options.number("connected",0,0,1)==1) {
-            Set<BlockPos> seen=new HashSet<>();
-            Queue<BlockPos> queue=new ArrayDeque<>();
-            if (chosen.containsKey(anchor)) { seen.add(anchor); queue.add(anchor); }
-            while(!queue.isEmpty()) {
-                BlockPos p=queue.remove();
-                for(Direction d:Direction.values()) {
-                    BlockPos adjacent=p.relative(d);
-                    if (chosen.containsKey(adjacent) && seen.add(adjacent)) queue.add(adjacent);
-                }
-            }
-            for (BlockPos p:chosen.keySet()) if (!seen.contains(p)) filtered.add(p);
-            chosen.keySet().retainAll(seen);
-        }
+        if (options.number("connected",0,0,1)==1) retainConnected(anchor,chosen,filtered);
         return List.copyOf(chosen.values());
+    }
+
+    private static void retainConnected(BlockPos anchor,Map<BlockPos,?> chosen,List<BlockPos> filtered) {
+        Set<BlockPos> seen=new HashSet<>();
+        Queue<BlockPos> queue=new ArrayDeque<>();
+        if (chosen.containsKey(anchor)) { seen.add(anchor); queue.add(anchor); }
+        while(!queue.isEmpty()) {
+            BlockPos p=queue.remove();
+            for(Direction d:Direction.values()) {
+                BlockPos adjacent=p.relative(d);
+                if (chosen.containsKey(adjacent) && seen.add(adjacent)) queue.add(adjacent);
+            }
+        }
+        if (filtered!=null) for (BlockPos p:chosen.keySet()) if (!seen.contains(p)) filtered.add(p);
+        chosen.keySet().retainAll(seen);
     }
 }

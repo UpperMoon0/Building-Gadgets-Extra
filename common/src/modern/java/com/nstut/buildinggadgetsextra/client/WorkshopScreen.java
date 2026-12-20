@@ -5,11 +5,14 @@ import com.nstut.openui.api.UIComponent;
 import com.nstut.openui.minecraft.UiScreen;
 
 public final class WorkshopScreen extends UiScreen {
-    private final WorkshopView view = new WorkshopView(false, this::refresh, this::onClose, this::send,
+    private final WorkshopView view = new WorkshopView(false, this::refresh, this::closeEditor, this::send,
             ClientStructureFiles.root(), ClientStructureFiles::loadLibrary,
             ClientStructureFiles::chooseLoad, ClientStructureFiles::chooseSave);
 
-    WorkshopScreen() {
+    private void closeEditor() { super.onClose(); }
+    @Override public void onClose() { view.back(); }
+
+    WorkshopScreen(MultitoolRadialScreen parent) {
         super(net.minecraft.network.chat.Component.literal("Multitool"));
         view.catalog(()->{
             var registry=net.minecraft.core.registries.BuiltInRegistries.BLOCK;
@@ -19,6 +22,7 @@ public final class WorkshopScreen extends UiScreen {
                 block.builtInRegistryHolder().tags().forEach(tag->view.tag(tag.location().toString()));
             }
         });
+        view.modes(()->net.minecraft.client.Minecraft.getInstance().setScreen(parent));
         var player = net.minecraft.client.Minecraft.getInstance().player;
         if (player!=null) {
             var inventory=player.getInventory();
@@ -40,11 +44,6 @@ public final class WorkshopScreen extends UiScreen {
 
     public String pendingOptions() { return view.draft(); }
 
-    WorkshopScreen library() {
-        view.libraryTab();
-        return this;
-    }
-
     private void addMaterial(net.minecraft.world.item.BlockItem block) {
         String id=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block.getBlock()).toString();
         view.material(id,com.nstut.openui.controls.IconWidget.of(new net.minecraft.world.item.ItemStack(block)));
@@ -59,27 +58,16 @@ public final class WorkshopScreen extends UiScreen {
         return view.response(message.getStyle().getInsertion(),message.getString());
     }
 
-    private int frames;
-    private String previous;
-    private java.util.List<net.minecraft.core.BlockPos> sample=java.util.List.of();
+    final WorkshopPreview preview=new WorkshopPreview();
+    String request() { return view.request(); }
 
     @Override public void tick() {
         super.tick();
         view.tick();
         if (minecraft.player==null || minecraft.level==null || view.reviewing()) return;
         var tool=minecraft.player.getMainHandItem();
-        if (!(tool.getItem() instanceof com.nstut.buildinggadgetsextra.item.BuildersMultitool)) { onClose(); return; }
-        if (++frames%4!=0) return;
-        var draft=view.draft();
-        String key=com.nstut.buildinggadgetsextra.workshop.Workshop.storedSettings(tool)+" "+draft;
-        if (!key.equals(previous) || frames%20==0) {
-            previous=key;
-            try {
-                sample=com.nstut.buildinggadgetsextra.workshop.Workshop.sketch(minecraft.player,tool,draft);
-            } catch (IllegalArgumentException | ArithmeticException incomplete) { sample=java.util.List.of(); }
-        }
-        for (var pos:sample) minecraft.level.addParticle(net.minecraft.core.particles.ParticleTypes.END_ROD,
-                pos.getX()+0.5,pos.getY()+0.5,pos.getZ()+0.5,0,0,0);
+        if (!(tool.getItem() instanceof com.nstut.buildinggadgetsextra.item.BuildersMultitool)) { closeEditor(); return; }
+        preview.edit(tool,view.draft());
     }
 
     WorkshopScreen start(com.nstut.buildinggadgetsextra.client.ui.ProfileControls.Action action) {

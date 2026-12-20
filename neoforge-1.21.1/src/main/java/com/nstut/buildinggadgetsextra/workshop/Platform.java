@@ -4,7 +4,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import com.nstut.buildinggadgetsextra.network.CopyDataPayload;
 import java.util.UUID;
-import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -59,7 +58,7 @@ final class Platform {
         return TagKey.create(Registries.BLOCK, key);
     }
 
-    static void mark(ServerLevel level, ServerPlayer player, BlockPos pos, ParticleOptions particle) {
-        level.sendParticles(player, particle, true, pos.getX()+0.5, pos.getY()+0.5, pos.getZ()+0.5, 1, 0, 0, 0, 0);
+    static void preview(ServerPlayer player,PlanPreview preview) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,new com.nstut.buildinggadgetsextra.network.PreviewPayload(preview));
     }
 }

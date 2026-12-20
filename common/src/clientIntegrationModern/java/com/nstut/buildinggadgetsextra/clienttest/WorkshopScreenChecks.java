@@ -86,7 +86,7 @@ public final class WorkshopScreenChecks {
         double x=b.getX()+b.getWidth()/2.0, y=b.getY()+b.getHeight()/2.0;
         if (!screen.uiRuntime().mouseClicked(x,y,0))
             throw new IllegalStateException("Workshop button unreachable: "+label);
-        screen.uiRuntime().mouseReleased(x,y,0);
+        if (screen.uiRuntime()!=null) screen.uiRuntime().mouseReleased(x,y,0);
     }
 
     private void expect(String part) {
@@ -103,7 +103,7 @@ public final class WorkshopScreenChecks {
     }
 
     private void raw(String value) {
-        press("Find"); enter("raw"); press("Raw configuration"); enter(value); press("Done"); press("Back");
+        press("Find"); enter("raw"); press("Raw configuration"); enter(value); press("Done"); press("Shapes");
     }
 
     public void run() {
@@ -118,7 +118,17 @@ public final class WorkshopScreenChecks {
             throw new IllegalStateException("Preview needs a wider button");
         press("Find"); enter("cone"); press("Choose cone"); frame.run();
         capture.accept("inspector-shapes.png");
-        press("Cone"); press("Hollow"); expect("shape=cone"); expect("shell=1");
+        press("Cone"); press("Hollow");
+        press("Modes");
+        var mc=net.minecraft.client.Minecraft.getInstance();
+        if (!(mc.screen instanceof com.nstut.buildinggadgetsextra.client.MultitoolRadialScreen radial))
+            throw new IllegalStateException("Modes did not restore the native controls");
+        radial.uiRuntime().root().layoutTree(mc.font,0,0,radial.width,radial.height);
+        var shapes=find(radial.uiRuntime().root(),"Shapes");
+        if (shapes==null || !radial.uiRuntime().mouseClicked(shapes.getX()+6,shapes.getY()+6,0))
+            throw new IllegalStateException("Cannot return to Shapes from Modes");
+        if (mc.screen!=screen) throw new IllegalStateException("Lost draft screen");
+        expect("shape=cone"); expect("shell=1");
         // A resumed integration world can retain a previous inspector size.
         raw("shape=cone size=5,3,5 shell=1");
         press("+"); expect("size=6,3,5");
@@ -137,19 +147,21 @@ public final class WorkshopScreenChecks {
         checkCards("stone");
         capture.accept("workshop-palette.png");
         press("Custom palette"); expect("palette=stone*3,andesite*1");
+        frame.run(); checkCards("stone","andesite","Add block");
+        if (control("stone").childCount()==0) throw new IllegalStateException("Missing palette icon");
         press("+"); expect("stone*4"); capture.accept("palette-weights.png");
         press("Add block"); enter("oak_planks"); press("oak planks"); expect("minecraft:oak_planks*1");
-        press("Back"); press("Shapes"); press("Discard"); press("Bezier"); expect("points=");
+        press("Shapes"); press("Discard"); press("Bezier"); expect("points=");
         press("Add point"); expect(";6,0,0;0,0,0"); press("Remove point 4");
         capture.accept("workshop-bezier.png");
-        press("Back"); press("Cone"); press("Settings"); expect("shape=cone");
+        press("Shapes"); press("Cone"); press("Settings"); expect("shape=cone");
         frame.run(); capture.accept("settings-index.png");
         press("Raw configuration"); enter("grid=0"); press("Done"); expect("shape=cone");
         enter("grid=3 offset=0,1,0"); capture.accept("raw-options.png"); press("Cancel"); expect("shape=cone");
         press("Align"); press("Discard"); press("+"); press("Lock Y"); expect("grid="); expect("lock=");
         checkCards("Reset XYZ","Air +5","Pin hit","Unpin","Relative");
         capture.accept("workshop-align.png");
-        press("Discard"); press("< Settings"); press("Filters"); press("Clear all");
+        press("Discard"); press("Settings"); press("Filters"); press("Clear all");
         press("Add condition"); frame.run(); capture.accept("condition-picker.png");
         press("Logs"); press("Include"); press("Add condition"); enter("non-air"); press("Non-air");
         expect("mask=!#logs&solid"); checkCards("Add condition","Clear all","Exclude","Include");
@@ -172,9 +184,15 @@ public final class WorkshopScreenChecks {
         if (net.minecraft.client.Minecraft.getInstance().font.width("Remap")+8>control("Remap").getWidth())
             throw new IllegalStateException("Remap caption truncated");
         capture.accept("workshop-wood.png");
-        press("Discard"); press("< Settings"); press("Presets"); press("2"); frame.run(); checkCards("Save","Load");
+        press("Discard"); press("Settings"); press("Presets"); press("2"); frame.run(); checkCards("Save","Load");
         capture.accept("workshop-tools.png");
-        press("Back"); press("Shapes"); press("Discard"); press("Cone"); expect("shape=cone");
+        press("Shapes"); press("Discard"); press("Cone"); expect("shape=cone");
+        press("Settings"); press("Geometry"); screen.onClose(); frame.run(); control("Filters");
+        screen.onClose(); frame.run(); control("Cone"); expect("shape=cone");
+    }
+
+    public void pyramid() {
+        raw("shape=pyramid size=5,3,5 palette=gold_block offset=1,-1,-2");
     }
 
     public void preview() {
@@ -205,7 +223,7 @@ public final class WorkshopScreenChecks {
         capture.accept("workshop-repeat.png");
         press("Library"); frame.run(); control("Discard"); press("Transform"); expect("repeat=");
         press("Discard"); press("Settings"); press("Filters"); press("Source"); press("Exclude logs"); expect("source=!#logs");
-        press("Destination"); press("Only empty spaces"); expect("mask=air"); expect("source=!#logs"); press("Back");
+        press("Destination"); press("Only empty spaces"); expect("mask=air"); expect("source=!#logs"); press("Transform");
         press("Discard"); press("Library"); frame.run(); control("Access"); control("Go");
         TextField lookup=(TextField)control(null);
         UIComponent hint=lookup.parent().child(1);
@@ -220,7 +238,7 @@ public final class WorkshopScreenChecks {
         }
         double x=lookup.getX()+6,y=lookup.getY()+lookup.getHeight()/2.0;
         if (!screen.uiRuntime().mouseClicked(x,y,0)) throw new IllegalStateException("Hint intercepted click");
-        screen.uiRuntime().mouseReleased(x,y,0);
+        if (screen.uiRuntime()!=null) screen.uiRuntime().mouseReleased(x,y,0);
         if (!lookup.isFocused()) throw new IllegalStateException("Library input did not gain focus");
         enter("*arch");
         if (hint.isVisible()) throw new IllegalStateException("Hint covers typed query");

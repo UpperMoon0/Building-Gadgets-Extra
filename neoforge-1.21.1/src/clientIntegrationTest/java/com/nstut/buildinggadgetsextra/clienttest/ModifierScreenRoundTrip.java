@@ -53,7 +53,10 @@ public final class ModifierScreenRoundTrip {
                     if(++captureTicks>120) throw new IllegalStateException("Tool did not receive an approved preview");
                     return false;
                 }
-                if(++captureTicks<12) return false;
+                if (++captureTicks<12) return false;
+                // An approved server response can arrive before the first world render after login.
+                if (captureTicks<120 && !com.nstut.buildinggadgetsextra.client.PreviewChecks.rendered()) return false;
+                com.nstut.buildinggadgetsextra.client.PreviewChecks.reviewed();
                 workshop.uiRuntime().mouseScrolled(-1,-1,0);
                 Minecraft.getInstance().getConnection().sendCommand("bge reset");
                 screen=new MultitoolRadialScreen(stack); Minecraft.getInstance().setScreen(screen); screen.openActiveProfile(); ToolSettingsPanelChecks.run(screen.uiRuntime()); screen.openActiveProfile(); panel=screen.inlineModifiers();

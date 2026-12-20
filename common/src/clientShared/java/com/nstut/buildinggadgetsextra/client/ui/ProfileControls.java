@@ -170,6 +170,14 @@ public final class ProfileControls {
                 && !(legacy && (tool==MultitoolMode.DESTRUCTION || tool==MultitoolMode.COPY_PASTE)))
             heading=Ui.row(heading.flex(),shortcut("limits","Settings",Action.SETTINGS).width(78))
                     .align(Alignment.CENTER).gap(3);
+        if (open!=null && tool!=MultitoolMode.CUT_PASTE && !(legacy && tool==MultitoolMode.DESTRUCTION)) {
+            ButtonWidget active=WorkshopView.choice("Modes","Range and modifiers",true,()->scroll.scrollTo(0));
+            if (compactActions(panelWidth)) {
+                active.content(WorkshopView.icon("tools",12)).tooltip("Modes");
+                heading=Ui.row(active.width(22),heading.flex()).gap(2);
+            }
+            else heading=Ui.row(active.width(42),heading.flex()).gap(5).align(Alignment.CENTER);
+        }
         VStack right=Ui.column(heading,scroll.flex(),modifiers!=null?modifiers.status():extra!=null?extra.status():new TextWidget("")).gap(4);
         Panel panel=new Panel().radius(6).padding(6).colors(0xFA101923,0xFF456474).child(right); panel.width(panelWidth);
         VStack left=Ui.column(new TextWidget(title).centered(),wheel,new TextWidget(modeLabel).centered()).gap(12).align(Alignment.CENTER).justify(Justification.CENTER);

@@ -4,7 +4,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import com.nstut.buildinggadgetsextra.network.CopyDataPacket;
 import java.util.UUID;
-import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -57,7 +56,7 @@ final class Platform {
         return TagKey.create(Registries.BLOCK, key);
     }
 
-    static void mark(ServerLevel level, ServerPlayer player, BlockPos pos, ParticleOptions particle) {
-        level.sendParticles(player, particle, true, pos.getX()+0.5, pos.getY()+0.5, pos.getZ()+0.5, 1, 0, 0, 0, 0);
+    static void preview(ServerPlayer player,PlanPreview preview) {
+        com.nstut.buildinggadgetsextra.network.ExtraNetwork.sendToPlayer(player,preview);
     }
 }

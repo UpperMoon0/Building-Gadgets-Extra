@@ -17,7 +17,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.ParticleTypes;
+import static com.nstut.buildinggadgetsextra.workshop.PlanPreview.*;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -33,6 +33,16 @@ public final class Workshop {
     private record Key(UUID tool,MultitoolMode mode,String dimension) {}
     private record Preview(String action,List<Change> changes,long expiry,Item offhand,String settings,String receipt) {}
     private String receipt="";
+    private final List<Cell> markers=new ArrayList<>();
+    private void show(List<Change> changes,boolean finish) {
+        List<Cell> cells=new ArrayList<>(changes.size()+markers.size());
+        for (Change change:changes) {
+            if (finish || change.after().isAir()) cells.add(new Cell(change.pos(),finish?FINISH:REMOVE));
+            else cells.add(new Cell(change.pos(),change.after()));
+        }
+        cells.addAll(markers);
+        Platform.preview(player,new PlanPreview(GadgetNBT.getUUID(tool),receipt,cells));
+    }
     private long previewEnergy;
     private static final class Session {
         final Deque<List<Change>> undo=new ArrayDeque<>(),redo=new ArrayDeque<>();
@@ -213,6 +223,7 @@ public final class Workshop {
             case "clear" -> { write("anchor",""); say("Anchor cleared"); }
             case "confirm" -> {
                 Preview pending=session.pending;
+                if (pending!=null && pending.receipt().isEmpty()) show(List.of(),false);
                 session.pending=null;
                 if (pending==null || world.getGameTime()>pending.expiry() || !pending.settings().equals(options.encode())
                         || pending.offhand()!=player.getOffhandItem().getItem()) throw new IllegalArgumentException("Preview again");
@@ -277,25 +288,25 @@ public final class Workshop {
                 locks.contains("z")?anchor.getZ():Geometry.snap(shifted.getZ(),base.getZ(),grid));
     }
 
-    /** Local geometry only. Material, reach, mask and conflict checks stay on the server. */
-    public static List<BlockPos> sketch(net.minecraft.world.entity.player.Player player,ItemStack tool,String draft) {
+    /** Provisional geometry. Server review supplies final accepted states and conflict markers. */
+    public static List<Cell> sketch(net.minecraft.world.entity.player.Player player,ItemStack tool,String draft,List<com.direwolf20.buildinggadgets2.util.datatypes.StatePos> template) {
         var mode=MultitoolState.getActiveMode(tool);
-        if (mode==MultitoolMode.CUT_PASTE || mode==MultitoolMode.COPY_PASTE) return List.of();
-        var settings=new WorkshopOptions(storedSettings(tool)+" "+draft);
-        if (settings.get("shape","").isEmpty()) return List.of();
+        if (mode==MultitoolMode.CUT_PASTE) return List.of();
+        String savedOptions=storedSettings(tool);
+        var settings=new WorkshopOptions((savedOptions.isEmpty()?ExtraConfig.WORKSHOP_DEFAULTS.get():savedOptions)+" "+draft);
         String saved=Platform.read(tool,"BGEWorkshop1_"+mode.serializedName()+"_anchor");
         BlockPos anchor;
         if (saved.isEmpty()) {
             var hit=VectorHelper.getLookingAt(player,tool);
             if (hit.getType()!=HitResult.Type.BLOCK) return List.of();
-            anchor=mode==MultitoolMode.BUILD?hit.getBlockPos().relative(hit.getDirection()):hit.getBlockPos();
+            anchor=mode==MultitoolMode.BUILD || mode==MultitoolMode.COPY_PASTE?hit.getBlockPos().relative(hit.getDirection()):hit.getBlockPos();
         } else {
             String prefix=player.level().dimension()+";";
             if (!saved.startsWith(prefix)) return List.of();
             anchor=Blueprint.block(WorkshopOptions.vector(saved.substring(prefix.length()),-30000000,30000000));
         }
         BlockPos origin=align(anchor,settings);
-        return Blueprint.sketch(player,tool,settings,origin);
+        return Blueprint.sketch(player,tool,settings,origin,template);
     }
 
     private void review(String action,Preview pending) {
@@ -320,15 +331,15 @@ public final class Workshop {
             throw new IllegalArgumentException("Reduce selection to fit server limit");
         if (pending!=null && !changes.equals(pending.changes())) throw new IllegalArgumentException("Plan changed. Preview again.");
         if (pending==null) {
-            blueprint.filtered.stream().limit(32).forEach(p->Platform.mark(world,player,p,ParticleTypes.SMOKE));
-            blueprint.conflicts.stream().limit(32).filter(blueprint::available).forEach(p->Platform.mark(world,player,p,ParticleTypes.FLAME));
+            blueprint.filtered.stream().limit(32).forEach(p->markers.add(new Cell(p,FILTERED)));
+            blueprint.conflicts.stream().limit(32).filter(blueprint::available).forEach(p->markers.add(new Cell(p,CONFLICT)));
             if (receipt.isEmpty()) say(action+" • "+changes.size()+" affected • "+blueprint.filtered.size()+" filtered • "+blueprint.conflicts.size()+" conflicts");
         }
-        if(changes.isEmpty()) throw new IllegalArgumentException("No targets. Check material, profile and mask.");
-        if (!finish && !resources(changes,pending==null)) throw new IllegalArgumentException("Missing materials or FE");
+        boolean stocked=changes.isEmpty() || finish || resources(changes,pending==null);
+        if (pending==null) show(changes,finish);
+        if (changes.isEmpty()) throw new IllegalArgumentException("No targets. Check material, profile and mask.");
+        if (!stocked) throw new IllegalArgumentException("Missing materials or FE");
         if (pending==null) {
-            int stride=Math.max(1,(changes.size()+191)/192);
-            for(int i=0;i<changes.size();i+=stride) Platform.mark(world,player,changes.get(i).pos(),ParticleTypes.HAPPY_VILLAGER);
             session.pending=new Preview(action,changes,world.getGameTime()+400,player.getOffhandItem().getItem(),options.encode(),receipt);
             if (receipt.isEmpty()) say("Confirm within 20 seconds with /bge confirm");
             else respond("ready",changes.size()+" blocks  /  "+(finish?"Offhand tool":previewEnergy+" FE")
@@ -402,8 +413,8 @@ public final class Workshop {
         boolean stocked=needed.isEmpty() ||
                 BuildingUtils.removeStacksFromInventory(player,needed,true,bound,side<0?null:Direction.values()[side]);
         if (show && !stocked) {
-            shortfall.forEach(pos->Platform.mark(world,player,pos,ParticleTypes.END_ROD));
-            say("White sparks mark inventory shortfalls before linked storage");
+            shortfall.forEach(pos->markers.add(new Cell(pos,SHORT)));
+            say("Red boxes mark inventory shortfalls before linked storage");
         }
         if (energy>BuildingUtils.getEnergyStored(tool)) {
             say("Insufficient charge for "+energy+" FE");

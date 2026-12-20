@@ -83,15 +83,21 @@ public final class WorkshopView {
         appendPage(list,hits,0,accept);
     }
 
+    ButtonWidget blockButton(String id,Runnable select) {
+        if (catalog!=null) { catalog.run(); catalog=null; }
+        String name=id.replace("minecraft:","").replace('_',' ');
+        String key=id.contains(":")?id:"minecraft:"+id;
+        IconWidget art=id.startsWith("#")?icon("tag",14):key.equals("minecraft:air")?icon("air",14):
+                registry.containsKey(key)?registry.get(key).get():icon("cube",14);
+        return button(name,id,24,select).content(Ui.row(art,label(name).flex()).gap(4).align(Alignment.CENTER));
+    }
+
     private void appendPage(VStack list,List<String> hits,int from,Consumer<String> accept) {
         VStack page=new VStack().gap(2);
         list.child(page);
         for (int i=from;i<Math.min(from+12,hits.size());i++) {
             String id=hits.get(i);
-            String name=id.replace("minecraft:","").replace('_',' ');
-            ButtonWidget b=button(name,id,24,()->accept.accept(id));
-            IconWidget art=id.startsWith("#")?icon("tag",14):registry.get(id).get();
-            b.content(Ui.row(art,label(name).flex()).gap(4).align(Alignment.CENTER));
+            ButtonWidget b=blockButton(id,()->accept.accept(id));
             page.child(b);
         }
         if (hits.size()>from+12) {
@@ -136,6 +142,8 @@ public final class WorkshopView {
     }
     private final Map<String,ButtonWidget> shapes=new HashMap<>();
     private String filter="", notice="", lastShape="";
+    private Runnable modes;
+    private int beforeSearch;
     private int tab,previousAction,page,widthForCards,heightForCards,slot=1;
     private boolean compact,narrow;
     private MultitoolMode profile=MultitoolMode.BUILD;
@@ -191,11 +199,25 @@ public final class WorkshopView {
         tab=previousAction=value==MultitoolMode.COPY_PASTE?(legacy?4:7):0;
     }
 
+    public void modes(Runnable action) { modes=action; }
+    public void back() {
+        if (picker!=null) dismissPicker();
+        else if (reviewing()) request="";
+        else if (tab==6) tab=beforeSearch;
+        else if (tab==1 || tab==2 || tab==3 || tab==9 || tab==10) tab=8;
+        else if (tab==8) tab=previousAction;
+        else { modes.run(); return; }
+        redraw();
+    }
+
     public void start(ProfileControls.Action action) {
+        dismissPicker();
+        request="";
+        if (action==ProfileControls.Action.PRIMARY) tab=previousAction;
         switch (action) {
             case SETTINGS: tab=8; break;
             case MATERIAL: tab=5; break;
-            case TARGET: tab=2; break;
+            case TARGET: group=FilterGroup.MATCH; tab=2; break;
             case LIBRARY: libraryTab(); break;
             case CROP: case STAMP: case ROTATE:
                 tab=7;
@@ -209,6 +231,7 @@ public final class WorkshopView {
         return screen>=470 ? Math.min(374,screen/2-6) : Math.min(screen-8,312);
     }
 
+    public String request() { return request; }
     public boolean reviewing() { return !request.isEmpty(); }
     public String draft() { return draft.get(); }
     public void libraryTab() { if (profile==MultitoolMode.COPY_PASTE) tab=4; }
@@ -535,33 +558,21 @@ public final class WorkshopView {
         boolean settings=tab>=1 && tab<=3 || tab>=8;
         if (!settings && tab!=6) previousAction=tab;
         HStack header=Ui.row(new TextWidget(ProfileControls.name(profile)).color(MINT),
-                feedback.flex(),action("search","Find","Search this tool",20,()->{tab=6;query.set("");refresh.run();}).width(54),
+                feedback.flex(),action("search","Find","Search this tool",20,()->{if(tab!=6) beforeSearch=tab;tab=6;query.set("");refresh.run();}).width(54),
                 button("Close","Close tool",18,close).content(icon("remove",10)).width(22)).gap(4).align(Alignment.CENTER);
         HStack tabs=new HStack().gap(3);
-        int[] pages=settings?new int[]{}:new int[]{0,5,7,4};
+        tabs.child(button("Modes","Return to range, actions and modifiers",22,modes).width(40));
+        int[] pages=new int[]{0,5,7,4};
         for (int index:pages) {
             if (!visibleTab(index)) continue;
             Runnable select=()->{tab=index;status("");refresh.run();};
             String title=TABS[index];
-            ButtonWidget b=narrow?button(title,"",22,select):action(ICONS[index],title,"",select);
+            ButtonWidget b=width<530?button(title,"",22,select):action(ICONS[index],title,"",select);
             b.setColors(0xFF182636,ACTIVE);
             b.setActive(index==tab);
             tabs.child(b.flex());
         }
-        if (visibleTab(1)) {
-            if (settings) {
-                if (tab==8) tabs.child(heading("Settings").flex());
-                else tabs.child(button("< Settings","All settings",22,()->{tab=8;redraw();}).width(72))
-                        .child(heading(tab==9?"Geometry":tab==10?"Weights":TABS[tab]).flex());
-            }
-            String caption=settings?"Back":"Settings";
-            ButtonWidget toggle=button(caption,settings?"Return to tool actions":"Alignment, filters and presets",22,()->{
-                tab=settings?previousAction:8;
-                status("");
-                refresh.run();
-            });
-            tabs.child(toggle.width(settings?34:54));
-        }
+        if (visibleTab(1)) tabs.child(choice("Settings","Show all settings",settings,()->{tab=8;redraw();}).width(54));
         VStack body=new VStack().gap(4);
         switch(tab) {
             case 0: buildShapes(body); break;
@@ -582,9 +593,11 @@ public final class WorkshopView {
             default: throw new IllegalStateException();
         }
         VStack root=Ui.column(header,tabs).gap(compact?3:6);
-        if (tab==6) root.child(input(query,48,"Search this tool"));
+        if (tab==6) root.child(Ui.row(input(query,48,"Search this tool").flex(),button("Back","Close search",22,this::back).width(38)).gap(3));
         if (tab==5) root.child(Ui.row(input(blockSearch,128,"Search blocks or mod ID").flex(),
                 button("Clear","Clear block search",22,()->blockSearch.set("")).width(40)).gap(4));
+        if (tab==10) root.child(settingsEditor.addBlock());
+        else if (settings && tab!=8 && tab!=2) root.child(heading(tab==9?"Geometry":TABS[tab]));
         if (tab==2) root.child(filterTabs());
         viewport=new ScrollView(body).scrollTo(scroll);
         scroll=0;

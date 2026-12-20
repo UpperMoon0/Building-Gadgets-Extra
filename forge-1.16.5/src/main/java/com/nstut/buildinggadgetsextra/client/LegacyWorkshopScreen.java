@@ -5,12 +5,16 @@ import com.nstut.openui.api.UIComponent;
 import com.nstut.openui.minecraft.UiScreen;
 
 public final class LegacyWorkshopScreen extends UiScreen {
-    private final WorkshopView view = new WorkshopView(true, this::rebuildUI, this::onClose, this::send,
+    private final WorkshopView view = new WorkshopView(true, this::rebuildUI, this::closeEditor, this::send,
             ClientStructureFiles.root(), ClientStructureFiles::loadLibrary,
             ClientStructureFiles::chooseLoad, ClientStructureFiles::chooseSave);
 
-    LegacyWorkshopScreen() {
+    private void closeEditor() { super.onClose(); }
+    @Override public void onClose() { view.back(); }
+
+    LegacyWorkshopScreen(LegacyMultitoolScreen parent) {
         super(new net.minecraft.util.text.StringTextComponent("Multitool"));
+        view.modes(()->net.minecraft.client.Minecraft.getInstance().setScreen(parent));
         net.minecraft.client.entity.player.ClientPlayerEntity player = net.minecraft.client.Minecraft.getInstance().player;
         if (player == null) return;
         net.minecraft.item.ItemStack stack = player.getMainHandItem();

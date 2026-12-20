@@ -56,6 +56,23 @@ public final class WorkshopChecks {
         helper.assertTrue(changes.size()==4,"Overlap must be deduplicated before assignment, got "+changes.size());
         helper.assertTrue(changes.equals(new Blueprint(player,stack,opts).plan(start,false)),"Preview must match repeated server plan");
         helper.assertTrue(!planner.available(start.offset(10000,0,0)),"Reject distant anchors");
+        var sketch=Blueprint.sketch(player,stack,opts,start,null);
+        helper.assertTrue(sketch.equals(changes.stream().map(c->new PlanPreview.Cell(c.pos(),c.after())).toList()),
+                "Draft and server must agree on connected, repeated stairs with state overrides");
+        var packet=new PlanPreview(GadgetNBT.getUUID(stack),"0123456789abcdef0123456789abcdef",sketch);
+        var wire=Platform.wire(helper);
+        try {
+            packet.write(wire);
+            helper.assertTrue(packet.equals(PlanPreview.read(wire)) && !wire.isReadable(),"Preview packet round trip");
+            wire.clear();
+            wire.writeUUID(packet.gadget()); wire.writeUtf(""); wire.writeVarInt(65536+97);
+            try {
+                PlanPreview.read(wire);
+                throw new IllegalStateException("Unbounded preview accepted");
+            } catch (IllegalArgumentException expected) {
+                helper.assertTrue(expected.getMessage().contains("size"),"Expected bounded preview error");
+            }
+        } finally { wire.release(); }
         var stairs=changes.get(0).after();
         helper.assertTrue(stairs.is(Blocks.OAK_STAIRS),"Family lookup");
         var rules=new Materials(new com.nstut.buildinggadgetsextra.common.planner.WorkshopOptions(

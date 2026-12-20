@@ -8,7 +8,9 @@ public final class ExtraPayloads {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("8");
+        PayloadRegistrar registrar = event.registrar("9");
+        registrar.playToClient(PreviewPayload.TYPE,PreviewPayload.STREAM_CODEC,
+                (payload,context)->context.enqueueWork(()->com.nstut.buildinggadgetsextra.client.WorkshopPreview.receive(payload.plan())));
         registrar.playToClient(CopyDataPayload.TYPE, CopyDataPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() ->
                         com.nstut.buildinggadgetsextra.client.ClientCopyData.receive(payload)));
