@@ -52,8 +52,26 @@ public final class WorkshopView {
     private final Set<String> tags=new TreeSet<>();
 
     public void catalog(Runnable loader) { catalog=loader; }
-    public void register(String id,Supplier<IconWidget> icon) { registry.put(id,icon); }
-    public void tag(String id) { tags.add("#"+id); }
+    private final Map<String,String> names=new HashMap<>();
+    public void register(String id,String name,Supplier<IconWidget> icon) {
+        registry.put(id,icon);
+        names.put(id,name);
+    }
+    private static String canonical(String id) {
+        if (id.contains(":")) return id;
+        return id.startsWith("#")?"#minecraft:"+id.substring(1):"minecraft:"+id;
+    }
+    String displayName(String id) {
+        if (catalog!=null) { catalog.run(); catalog=null; }
+        return names.getOrDefault(canonical(id),id.replace("minecraft:","").replace('_',' '));
+    }
+    private boolean matches(String id,String term) {
+        return id.contains(term.replace(' ','_')) || displayName(id).toLowerCase(Locale.ROOT).contains(term);
+    }
+    public void tag(String id,String name) {
+        tags.add("#"+id);
+        names.put("#"+id,name);
+    }
 
     private void populate(String text) {
         if (picker==null || matches==null) return;
@@ -64,7 +82,7 @@ public final class WorkshopView {
 
     void registryChoices(VStack list,String term,boolean includeTags,Consumer<String> accept) {
         if (catalog!=null) { catalog.run(); catalog=null; }
-        String searchText=term.replace(' ','_');
+        String searchText=term;
         if (includeTags) choices(list,tags,"Tags",searchText,accept);
         choices(list,registry.keySet(),"Blocks",searchText,accept);
         if (list.childCount()==0) list.child(label("No matching blocks"));
@@ -73,8 +91,8 @@ public final class WorkshopView {
     private void choices(VStack list,Set<String> ids,String title,String term,Consumer<String> accept) {
         List<String> hits=new ArrayList<>();
         for (String id:ids) {
-            if (!id.contains(term)) continue;
-            if (id.equals(term) || id.equals("minecraft:"+term) || id.equals("#minecraft:"+term.replace("#","")))
+            if (!matches(id,term)) continue;
+            if (displayName(id).equalsIgnoreCase(term) || id.equals(canonical(term.replace(' ','_'))) || id.equals("#minecraft:"+term.replace("#","")))
                 hits.add(0,id);
             else hits.add(id);
         }
@@ -85,11 +103,11 @@ public final class WorkshopView {
 
     ButtonWidget blockButton(String id,Runnable select) {
         if (catalog!=null) { catalog.run(); catalog=null; }
-        String name=id.replace("minecraft:","").replace('_',' ');
-        String key=id.contains(":")?id:"minecraft:"+id;
+        String name=displayName(id);
+        String key=canonical(id);
         IconWidget art=id.startsWith("#")?icon("tag",14):key.equals("minecraft:air")?icon("air",14):
                 registry.containsKey(key)?registry.get(key).get():icon("cube",14);
-        return button(name,id,24,select).content(Ui.row(art,label(name).flex()).gap(4).align(Alignment.CENTER));
+        return button(name,key,24,select).content(Ui.row(art,label(name).flex()).gap(4).align(Alignment.CENTER));
     }
 
     private void appendPage(VStack list,List<String> hits,int from,Consumer<String> accept) {
@@ -169,9 +187,15 @@ public final class WorkshopView {
                 choice("Mix 3:1","Stone and andesite",palette.equals(mix),()->change("palette="+mix))));
         if (!palette.isEmpty()) {
             int count=palette.split(",").length;
-            body.child(label(count>2?count+" weighted blocks":palette.replace("minecraft:","").replace("*"," x ").replace(",",", ")));
+            StringJoiner summary=new StringJoiner(", ");
+            for (String entry:palette.split(",")) {
+                String[] pair=entry.split("[*]");
+                summary.add(displayName(pair[0])+(pair.length>1?" x "+pair[1]:""));
+            }
+            body.child(label(count>2?count+" weighted blocks":summary.toString()));
         }
         section(body,10,"palette","Custom palette","Add blocks and change weights");
+        body.child(heading("Use one block"));
         materialList=new VStack().gap(4);
         body.child(materialList);
         filterMaterials(blockSearch.get());
@@ -179,14 +203,14 @@ public final class WorkshopView {
 
     private void filterMaterials(String input) {
         materialList.clearChildren();
-        String term=input.trim().toLowerCase(Locale.ROOT).replace(' ','_');
+        String term=input.trim().toLowerCase(Locale.ROOT);
         List<ButtonWidget> choices=new ArrayList<>();
         for (Map.Entry<String,IconWidget> entry:blocks.entrySet()) {
             String id=entry.getKey();
-            if (!id.contains(term)) continue;
-            String name=id.substring(id.indexOf(':')+1).replace('_',' ');
-            ButtonWidget b=button(name,id,tileHeight(16),()->change("palette="+id));
-            highlight(b,id.equals(option("palette","")));
+            if (!matches(id,term)) continue;
+            String name=displayName(id);
+            ButtonWidget b=button(name,"Use only "+name+" • "+id,tileHeight(16),()->change("palette="+id));
+            highlight(b,id.equals(canonical(option("palette",""))));
             b.content(Ui.column(entry.getValue(),label(name)).gap(2).align(Alignment.CENTER).justify(Justification.CENTER));
             choices.add(b);
         }
@@ -199,7 +223,7 @@ public final class WorkshopView {
         tab=previousAction=value==MultitoolMode.COPY_PASTE?(legacy?4:7):0;
     }
 
-    public void modes(Runnable action) { modes=action; }
+    public void modes(Runnable action) { modes=()->{ if(pending.isEmpty()) action.run(); }; }
     public void back() {
         if (picker!=null) dismissPicker();
         else if (reviewing()) request="";
@@ -237,6 +261,7 @@ public final class WorkshopView {
     public void libraryTab() { if (profile==MultitoolMode.COPY_PASTE) tab=4; }
 
     private void review(String action) {
+        if (!pending.isEmpty()) return;
         String value=draft.get().trim();
         if (!action.equals("preview") && !ready()) return;
         if (value.length()>200) { status("Apply first"); return; }
@@ -253,6 +278,19 @@ public final class WorkshopView {
     }
 
     public boolean response(String marker,String message) {
+        if (!pending.isEmpty() && marker!=null && marker.startsWith("bge.apply."+pending+".")) {
+            pending="";
+            if (marker.endsWith(".saved")) {
+                restore(submitted);
+                if (draft.get().trim().equals(submitted)) {
+                    draft.set("");
+                    savedUntil=System.nanoTime()+2000000000L;
+                }
+                status("");
+            } else status(message);
+            redraw();
+            return true;
+        }
         if (!reviewing() || marker==null || !marker.startsWith("bge.review."+request+".")) return false;
         if (marker.endsWith(".detail")) { detail=message; return true; }
         approved=marker.endsWith(".ready") && System.nanoTime()<deadline;
@@ -267,6 +305,9 @@ public final class WorkshopView {
     }
 
     public void tick() {
+        long now=System.nanoTime();
+        if (savedUntil!=0 && now>=savedUntil) { savedUntil=0; status(notice); }
+        if (!pending.isEmpty() && now>=saveDeadline) { pending=""; status("Save not confirmed"); }
         if (!reviewing() || summary==null) return;
         long seconds=(deadline-System.nanoTime()+999999999L)/1000000000L;
         if (seconds<=0 && deadline!=0) {
@@ -344,7 +385,7 @@ public final class WorkshopView {
             String selected=WorkshopDraft.option(value,"shape",lastShape);
             updateDimensions();
             shapes.forEach((key,button)->highlight(button,key.equals(selected)));
-            status(value.trim().isEmpty() ? "" : "Edited");
+            savedUntil=0; status("");
         });
     }
 
@@ -424,10 +465,27 @@ public final class WorkshopView {
         return b;
     }
 
+    private String pending="", submitted="";
+    private long saveDeadline,savedUntil;
+    private Panel badge;
+    private ButtonWidget applyButton,discardButton;
+
     void status(String info) {
-        if (info.isEmpty() && !draft.get().trim().isEmpty()) info="Edited";
         notice=info;
-        if (feedback!=null) feedback.setText(info);
+        boolean dirty=!draft.get().trim().isEmpty(), saving=!pending.isEmpty();
+        boolean enabled=dirty && !saving;
+        if (applyButton!=null) {
+            applyButton.enabled(enabled);
+            applyButton.setColors(enabled?ACTIVE:0xFF192533,enabled?0xFF168674:0xFF192533);
+        }
+        if (discardButton!=null) discardButton.enabled(enabled);
+        if (feedback==null) return;
+        if (badge==null) { feedback.setText(info); return; }
+        String label=!info.isEmpty()?info:saving?"Saving...":dirty?"Unsaved":savedUntil!=0?"Saved":"";
+        feedback.setText(label);
+        feedback.color(!info.isEmpty()?0xFFFF9999:saving?0xFF90CCFF:dirty?0xFFFFBA63:MINT);
+        int bg=label.isEmpty()?0:!info.isEmpty()?0xFF52292D:saving?0xFF203950:dirty?0xFF493119:0xFF12493C;
+        badge.colors(bg,bg);
     }
 
     private void exit(String command) {
@@ -456,11 +514,12 @@ public final class WorkshopView {
         if (value.isEmpty()) { status("Choose a setting"); return; }
         try {
             WorkshopDraft.checked(saved,value,legacy);
-            restore(value);
-            send.accept("set "+value);
-            draft.set("");
-            status("Sent to server");
-            redraw();
+            if (!pending.isEmpty()) return;
+            submitted=value;
+            pending=UUID.randomUUID().toString().replace("-","").substring(0,12);
+            saveDeadline=System.nanoTime()+10000000000L;
+            status("");
+            send.accept("apply "+pending+" "+value);
         } catch (IllegalArgumentException error) {
             status("Check options");
         }
@@ -544,6 +603,7 @@ public final class WorkshopView {
         materialList=null;
         matches=null;
         Arrays.fill(dimensions,null);
+        applyButton=discardButton=null; badge=null;
         feedback=label(notice).color(MINT);
         if (picker!=null) {
             VStack root=Ui.column(Ui.row(heading(pickerTitle).flex(),
@@ -557,8 +617,9 @@ public final class WorkshopView {
         }
         boolean settings=tab>=1 && tab<=3 || tab>=8;
         if (!settings && tab!=6) previousAction=tab;
-        HStack header=Ui.row(new TextWidget(ProfileControls.name(profile)).color(MINT),
-                feedback.flex(),action("search","Find","Search this tool",20,()->{if(tab!=6) beforeSearch=tab;tab=6;query.set("");refresh.run();}).width(54),
+        badge=new Panel().radius(5).padding(3).colors(0,0).child(feedback);
+        HStack header=Ui.row(ProfileControls.iconFor(profile),new TextWidget(ProfileControls.name(profile)).color(WHITE),
+                badge.height(18).flex(),action("search","Find","Search this tool",20,()->{if(tab!=6) beforeSearch=tab;tab=6;query.set("");refresh.run();}).width(54),
                 button("Close","Close tool",18,close).content(icon("remove",10)).width(22)).gap(4).align(Alignment.CENTER);
         HStack tabs=new HStack().gap(3);
         tabs.child(button("Modes","Return to range, actions and modifiers",22,modes).width(40));
@@ -603,24 +664,26 @@ public final class WorkshopView {
         scroll=0;
         root.child(viewport.flex());
         if (tab==4 && !draft.get().trim().isEmpty()) {
-            root.child(equal(button("Discard","Discard pending edits",24,()->{draft.set("");redraw();}),
-                    action("check","Apply","Apply before using the library",this::apply)));
+            root.child(equal(discardButton=button("Discard","Discard pending edits",24,()->{draft.set("");redraw();}),
+                    applyButton=action("check","Apply","Apply before using the library",this::apply)));
         } else if (tab==4) {
             root.child(equal(action("files","Open","Choose an external NBT file",()->{if(ready()) open.run();}),
                     action("save","Export","Save the current template",()->{if(ready()) save.run();}),
                     action("lock","Access","Check server upload permission",()->run("uploads"))));
         } else if (tab!=6) {
-            ButtonWidget apply=action("check","Apply","Send edits to server",this::apply);
+            ButtonWidget apply=applyButton=action("check","Apply","Send edits to server",this::apply);
             apply.setColors(ACTIVE,0xFF168674);
             HStack bar=new HStack().gap(2);
             if (!legacy) for (String verb:new String[]{"Undo","Redo"})
                 bar.child(button(verb,"Review "+verb,24,()->review(verb.toLowerCase(Locale.ROOT)))
                         .content(icon(verb.toLowerCase(Locale.ROOT),12)).width(20));
-            bar.child(button("Discard","Discard pending edits",24,()->{draft.set("");redraw();}).width(46));
+            discardButton=button("Discard","Discard pending edits",24,()->{draft.set("");redraw();});
+            bar.child(discardButton.width(46));
             bar.child(legacy?apply.flex():apply.width(56));
             if (!legacy) bar.child(action("eye","Preview","Apply edits and check cost in the world",()->review("preview")).flex());
             root.child(bar);
         }
+        status(notice);
         return new Panel().radius(7).padding(compact?7:10).colors(INK,0xFF456474).child(root);
     }
 

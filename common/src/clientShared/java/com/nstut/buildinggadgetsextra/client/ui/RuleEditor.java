@@ -27,10 +27,10 @@ final class RuleEditor {
             view.redraw();
         }
     }
-    private static String title(String token) {
+    private String title(String token) {
         for (String[] c:CHOICES) if (c[1].equals(token)) return c[2];
         if (token.startsWith("state:")) return token.substring(6).replace("="," is ");
-        return token.replace("minecraft:","").replace('_',' ');
+        return view.displayName(token);
     }
     private void choose(ConditionRules rules,int index) {
         name.set(""); value.set("");

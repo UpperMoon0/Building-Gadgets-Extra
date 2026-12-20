@@ -14,6 +14,12 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid=ExtraConstants.MOD_ID,value=Dist.CLIENT)
 public final class LegacyMultitoolClientEvents {
+    @SubscribeEvent
+    public static void onSave(net.minecraftforge.client.event.ClientChatReceivedEvent event) {
+        net.minecraft.client.gui.screen.Screen screen=net.minecraft.client.Minecraft.getInstance().screen;
+        if(screen instanceof LegacyWorkshopScreen && ((LegacyWorkshopScreen)screen).response(event.getMessage())) event.setCanceled(true);
+    }
+
     private LegacyMultitoolClientEvents() {}
     @SubscribeEvent
     public static void hud(net.minecraftforge.client.event.RenderGameOverlayEvent.Post event) {

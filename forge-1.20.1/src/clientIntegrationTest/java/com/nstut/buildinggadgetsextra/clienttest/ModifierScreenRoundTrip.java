@@ -84,6 +84,17 @@ public final class ModifierScreenRoundTrip {
                 var workshop=(com.nstut.buildinggadgetsextra.client.WorkshopScreen)Minecraft.getInstance().screen;
                 com.nstut.buildinggadgetsextra.client.PreviewChecks.draft();
                 capture("native-pyramid.png");
+                new WorkshopScreenChecks(workshop,this::capture,this::renderFrame).apply();
+                captureTicks=0;phase=44;return false;
+            }
+            if(phase==44) {
+                var workshop=(com.nstut.buildinggadgetsextra.client.WorkshopScreen)Minecraft.getInstance().screen;
+                if(!workshop.pendingOptions().isEmpty()) {
+                    if(++captureTicks>240) throw new IllegalStateException("Apply not acknowledged");
+                    return false;
+                }
+                renderFrame();
+                capture("saved-header.png");
                 new WorkshopScreenChecks(workshop,this::capture,this::renderFrame).preview();
                 captureTicks=0;phase=40;return false;
             }

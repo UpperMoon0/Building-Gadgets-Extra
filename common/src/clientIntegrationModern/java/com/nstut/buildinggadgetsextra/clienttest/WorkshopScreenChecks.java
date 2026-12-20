@@ -106,7 +106,19 @@ public final class WorkshopScreenChecks {
         press("Find"); enter("raw"); press("Raw configuration"); enter(value); press("Done"); press("Shapes");
     }
 
+    private void editsEnabled(boolean expected) {
+        frame.run();
+        for(String label:new String[]{"Apply","Discard"})
+            if(((ButtonWidget)control(label)).isEnabled()!=expected)
+                throw new IllegalStateException(label+" enabled state should be "+expected);
+    }
+    public void apply() {
+        editsEnabled(true);
+        press("Apply");
+        editsEnabled(false);
+    }
     public void run() {
+        editsEnabled(false);
         frame.run();
         for(String label:new String[]{"Material","Apply","Preview","Settings","Undo","Redo"}) control(label);
         if(find(screen.uiRuntime().root(),"Library")!=null || find(screen.uiRuntime().root(),"Confirm")!=null)
@@ -118,7 +130,7 @@ public final class WorkshopScreenChecks {
             throw new IllegalStateException("Preview needs a wider button");
         press("Find"); enter("cone"); press("Choose cone"); frame.run();
         capture.accept("inspector-shapes.png");
-        press("Cone"); press("Hollow");
+        press("Cone"); press("Hollow"); editsEnabled(true);
         press("Modes");
         var mc=net.minecraft.client.Minecraft.getInstance();
         if (!(mc.screen instanceof com.nstut.buildinggadgetsextra.client.MultitoolRadialScreen radial))
@@ -137,20 +149,20 @@ public final class WorkshopScreenChecks {
         capture.accept("workshop-build.png");
         press("Discard"); press("Material");
         enter("no_such_block");
-        if (find(screen.uiRuntime().root(),"stone")!=null) throw new IllegalStateException("Block search did not filter");
-        enter("OAK PLANKS"); control("oak planks");
-        enter("minecraft:stone"); checkCards("stone");
+        if (find(screen.uiRuntime().root(),"Stone")!=null) throw new IllegalStateException("Block search did not filter");
+        enter("OAK PLANKS"); control("Oak Planks");
+        enter("minecraft:stone"); checkCards("Stone");
         capture.accept("material-search.png");
-        press("stone"); press("Shapes"); expect("palette=minecraft:stone");
-        press("Material"); press("Clear"); frame.run(); control("oak planks");
+        press("Stone"); press("Shapes"); expect("palette=minecraft:stone");
+        press("Material"); press("Clear"); frame.run(); control("Oak Planks");
         press("Mix 3:1"); frame.run();
-        checkCards("stone");
+        checkCards("Stone");
         capture.accept("workshop-palette.png");
         press("Custom palette"); expect("palette=stone*3,andesite*1");
-        frame.run(); checkCards("stone","andesite","Add block");
-        if (control("stone").childCount()==0) throw new IllegalStateException("Missing palette icon");
+        frame.run(); checkCards("Stone","Andesite","Add block");
+        if (control("Stone").childCount()==0) throw new IllegalStateException("Missing palette icon");
         press("+"); expect("stone*4"); capture.accept("palette-weights.png");
-        press("Add block"); enter("oak_planks"); press("oak planks"); expect("minecraft:oak_planks*1");
+        press("Add block"); enter("block of gold"); control("Block of Gold"); enter("minecraft:gold_block"); control("Block of Gold"); enter("oak planks"); control("Oak Planks"); enter("minecraft:oak_planks"); press("Oak Planks"); expect("minecraft:oak_planks*1");
         press("Shapes"); press("Discard"); press("Bezier"); expect("points=");
         press("Add point"); expect(";6,0,0;0,0,0"); press("Remove point 4");
         capture.accept("workshop-bezier.png");
@@ -179,14 +191,14 @@ public final class WorkshopScreenChecks {
         press("facing   Default"); press("south"); press("half   Default"); press("bottom"); expect("properties=facing:south,half:bottom");
         capture.accept("workshop-stairs.png");
         press("Discard"); press("Find"); enter("remap"); press("Output blocks"); press("Remap");
-        press("Add pair"); enter("oak_planks"); press("oak planks"); enter("spruce_planks"); press("spruce planks");
+        press("Add pair"); enter("oak_planks"); press("Oak Planks"); enter("spruce_planks"); press("Spruce Planks");
         expect("remap=minecraft:oak_planks>minecraft:spruce_planks");
         if (net.minecraft.client.Minecraft.getInstance().font.width("Remap")+8>control("Remap").getWidth())
             throw new IllegalStateException("Remap caption truncated");
         capture.accept("workshop-wood.png");
         press("Discard"); press("Settings"); press("Presets"); press("2"); frame.run(); checkCards("Save","Load");
         capture.accept("workshop-tools.png");
-        press("Shapes"); press("Discard"); press("Cone"); expect("shape=cone");
+        press("Shapes"); press("Cone"); expect("shape=cone");
         press("Settings"); press("Geometry"); screen.onClose(); frame.run(); control("Filters");
         screen.onClose(); frame.run(); control("Cone"); expect("shape=cone");
     }
@@ -196,7 +208,7 @@ public final class WorkshopScreenChecks {
     }
 
     public void preview() {
-        raw("shape=line size=2,1,1 palette=stone mask=air");
+        raw("shape=line size=2,1,1 palette=stone mask=air offset=0,0,0");
         press("Preview");
         frame.run();
         if (find(screen.uiRuntime().root(),"Edit")==null) throw new IllegalStateException("Missing review bar");

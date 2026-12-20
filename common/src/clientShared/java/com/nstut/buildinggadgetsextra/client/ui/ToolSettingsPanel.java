@@ -19,7 +19,8 @@ public final class ToolSettingsPanel {
     private boolean relative,relativeOnly,invalid,noSelection;
     private int[] clearValues;
     private final VStack content=new VStack().gap(4);
-    private final TextWidget status=new TextWidget("Saved").color(0xFFB8BEC8);
+    private SaveFeedback feedback=new SaveFeedback();
+    private final TextWidget status=new TextWidget("").color(0xFFB8BEC8);
     private final ButtonWidget coordinates=ModifierPanel.button("Coordinates: World",this::switchCoordinates);
 
     public ToolSettingsPanel(String kind,int[] initial,int minimum,int maximum,Predicate<int[]> valid,Consumer<int[]> save) {
@@ -37,6 +38,18 @@ public final class ToolSettingsPanel {
     }
     public ToolSettingsPanel clearTo(int[] values) { clearValues=values.clone();return this; }
     public ToolSettingsPanel relativeOnly() { relativeOnly=true;relative=true;updateText();rebuild();return this; }
+    private java.util.function.Supplier<int[]> actual;
+    public ToolSettingsPanel watch(java.util.function.Supplier<int[]> read) { actual=read; return this; }
+    private void submit(int[] next) {
+        if(actual!=null) feedback.watch(()->Arrays.equals(next,actual.get()));
+        save.accept(next);
+    }
+    void tick() {
+        if(invalid) return;
+        boolean dirty=false;
+        for(int i=0;i<text.length;i++) dirty |= !text[i].get().equals(formatted(i));
+        SaveFeedback.show(status,dirty?"Unsaved":"",feedback.message(),noSelection?"No selection":summary());
+    }
     public TextWidget status() { return status; }
     public UIComponent content() { return content; }
     public TextField field(int index) { return fields[index]; }
@@ -47,7 +60,7 @@ public final class ToolSettingsPanel {
         System.arraycopy(previous.values,0,values,0,values.length);
         relative=relativeOnly || previous.relative;noSelection=previous.noSelection;
         for(int i=0;i<text.length;i++) text[i].set(previous.text[i].get());
-        invalid=previous.invalid;status.setText(previous.status.getText().getString());status.color(invalid?0xFFFF8888:0xFFB8BEC8);rebuild();
+        feedback=previous.feedback; invalid=previous.invalid;status.setText(previous.status.getText().getString());status.color(invalid?0xFFFF8888:0xFFB8BEC8);rebuild();
     }
     private String label(int index) {
         if(kind.equals("destruction")) return new String[]{"Left","Right","Up","Down","Depth"}[index];
@@ -73,7 +86,7 @@ public final class ToolSettingsPanel {
             content.child(Ui.row(axis(0,"X"),axis(1,"Y"),axis(2,"Z")).gap(4));
         }
         content.child(ModifierPanel.button(kind.equals("destruction")?"Revert dimensions":kind.equals("copy")?"Clear selection":"Reset offset",this::reset));
-        if(kind.equals("destruction")) updateSummary();
+        tick();
     }
     private UIComponent axis(int index,String label) {
         return Ui.column(new TextWidget(label).centered(),fields[index]).gap(3).flex();
@@ -99,22 +112,25 @@ public final class ToolSettingsPanel {
         if(!valid.test(parsed)) return error("Dimensions exceed the allowed size");
         if(!Arrays.equals(values,parsed)) {
             boolean wasEmpty=noSelection;noSelection=false;
-            System.arraycopy(parsed,0,values,0,values.length);save.accept(parsed.clone());
+            System.arraycopy(parsed,0,values,0,values.length);submit(parsed.clone());
             if(relative) updateText();
             if(wasEmpty) rebuild();
         }
-        invalid=false;status.setText("Saved");status.color(0xFFB8BEC8);updateSummary();return true;
+        invalid=false;updateText();tick();return true;
     }
     private boolean error(String message) { invalid=true;status.setText(message);status.color(0xFFFF8888);return false; }
     private void switchCoordinates() { if(flush()) { relative=!relative;updateText();rebuild(); } }
-    private void updateText() {
-        for(int i=0;i<text.length;i++) text[i].set(noSelection?"":Integer.toString(relative?values[i]-values[i%3]:values[i]));
+    private String formatted(int i) {
+        return noSelection?"":Integer.toString(relative?values[i]-values[i%3]:values[i]);
     }
-    private void updateSummary() {
-        if(kind.equals("destruction") && !invalid) status.setText("Size: "+(1+values[0]+values[1])+" x "+(1+values[2]+values[3])+" x "+values[4]);
+    private void updateText() {
+        for(int i=0;i<text.length;i++) text[i].set(formatted(i));
+    }
+    private String summary() {
+        return kind.equals("destruction")?"Size: "+(1+values[0]+values[1])+" x "+(1+values[2]+values[3])+" x "+values[4]:"";
     }
     private void reset() {
         int[] reset=kind.equals("destruction")?original.clone():clearValues!=null?clearValues.clone():new int[values.length];
-        System.arraycopy(reset,0,values,0,values.length);relative=relativeOnly;noSelection=kind.equals("copy");updateText();invalid=false;status.setText(noSelection?"No selection":"Saved");status.color(0xFFB8BEC8);save.accept(reset);rebuild();
+        System.arraycopy(reset,0,values,0,values.length);relative=relativeOnly;noSelection=kind.equals("copy");updateText();invalid=false;submit(reset);rebuild();
     }
 }

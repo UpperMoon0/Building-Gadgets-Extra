@@ -154,7 +154,7 @@ final class SettingsEditor {
     private void block(String title,Consumer<String> accept) {
         view.pick(title,true,(list,term)->view.registryChoices(list,term,false,accept));
     }
-    private String name(String id) { return id.replace("minecraft:","").replace('_',' '); }
+    private String name(String id) { return view.displayName(id); }
 
     UIComponent addBlock() {
         String[] entries=entries("palette");
@@ -200,10 +200,10 @@ final class SettingsEditor {
         }
         body.child(heading("Block family"));
         String current=get("variant","");
-        body.child(button(current.isEmpty()?"Choose variant":name(current),"Change variant",22,()->view.pick("Variant",false,(list,q)->{
+        body.child(button(current.isEmpty()?"Choose variant":current.replace('_',' '),"Change variant",22,()->view.pick("Variant",false,(list,q)->{
             list.child(button("Original","Use base block",22,()->set("variant","")));
             for (String v:WorkshopDraft.VARIANTS)
-                list.child(choice(name(v),v,current.equals(v),()->set("variant",v)));
+                list.child(choice(v.replace('_',' '),v,current.equals(v),()->set("variant",v)));
         })));
         body.child(heading("State overrides"));
         Map<String,String> props=new LinkedHashMap<>();

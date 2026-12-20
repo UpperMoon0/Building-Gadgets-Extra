@@ -119,9 +119,9 @@ public final class Workshop {
                 +" • "+Platform.CONFIG_PATH+" • Workshop "+ExtraConfig.PLAN_LIMIT.get()+" • /bge set shape=cone size=7,5,7 → /bge preview → /bge confirm"));
             return 1;
         });
-        for (String name:List.of("review","accept","show","reset","set","save","load","anchor","clear","preview","confirm","undo","redo","finish")) {
+        for (String name:List.of("apply","review","accept","show","reset","set","save","load","anchor","clear","preview","confirm","undo","redo","finish")) {
             var node=Commands.literal(name).executes(c->run(c.getSource().getPlayerOrException(),name,""));
-            if (Set.of("review","accept","set","save","load","anchor").contains(name))
+            if (Set.of("apply","review","accept","set","save","load","anchor").contains(name))
                 node.then(Commands.argument("options",StringArgumentType.greedyString()).executes(c ->
                         run(c.getSource().getPlayerOrException(),name,StringArgumentType.getString(c,"options"))));
             root.then(node);
@@ -147,7 +147,11 @@ public final class Workshop {
             new Workshop(p).execute(name,args);
             return 1;
         } catch (IllegalArgumentException | ArithmeticException error) {
-            if (name.equals("review") && args.matches("[0-9a-f]{32} .*")) {
+            if (name.equals("apply") && args.matches("[0-9a-f]{12} .+")) {
+                String id=args.substring(0,12);
+                p.sendSystemMessage(Component.literal("Save failed: "+error.getMessage())
+                        .withStyle(s -> s.withInsertion("bge.apply."+id+".error")));
+            } else if (name.equals("review") && args.matches("[0-9a-f]{32} .*")) {
                 String id=args.substring(0,32);
                 p.sendSystemMessage(Component.literal("Multitool: "+error.getMessage())
                         .withStyle(s -> s.withInsertion("bge.review."+id+".error")));
@@ -167,6 +171,13 @@ public final class Workshop {
     // A review never commits. Bind the on-screen confirmation to this exact request
     // so a delayed click cannot accept a newer plan, even after changing screens.
     private void execute(String action,String args) {
+        if (action.equals("apply")) {
+            if (!args.matches("[0-9a-f]{12} .+")) throw new IllegalArgumentException("Invalid save request");
+            receipt=args.substring(0,12);
+            execute("set",args.substring(13));
+            player.sendSystemMessage(Component.literal("Saved").withStyle(s -> s.withInsertion("bge.apply."+receipt+".saved")));
+            return;
+        }
         if (action.equals("review")) {
             String[] parts=args.split(" ",3);
             if (parts.length<2 || !parts[0].matches("[0-9a-f]{32}") ||
@@ -394,15 +405,23 @@ public final class Workshop {
             if (receipt.isEmpty()) say(energy+" FE • "+counts.size()+" material types");
             counts.forEach((item,count)->{
                 int carried=player.getInventory().countItem(item);
-                if (receipt.isEmpty() || !player.isCreative() && carried<count) say(count+" × "+BuiltInRegistries.ITEM.getKey(item)
-                        +(player.isCreative() || carried>=count?"":" (short "+(count-carried)+" in inventory)"));
+                if (receipt.isEmpty() || !player.isCreative() && carried<count)
+                    player.sendSystemMessage(Component.literal(count+" × ").append(new ItemStack(item).getHoverName())
+                            .append(" ("+BuiltInRegistries.ITEM.getKey(item)+")")
+                            .append(player.isCreative() || carried>=count?"":" (short "+(count-carried)+" in inventory)"));
             });
         }
         if (show && !receipt.isEmpty()) {
-            var cost=counts.entrySet().stream().limit(3).map(e->e.getValue()+" x "+
-                    BuiltInRegistries.ITEM.getKey(e.getKey()).getPath().replace('_',' ')).toList();
-            respond("detail",String.join("  /  ",cost)+(counts.size()>3?" +"+(counts.size()-3)+" more":"")
-                    +(blueprint.filtered.isEmpty()?"":"  /  "+blueprint.filtered.size()+" skipped"));
+            var cost=Component.empty();
+            int index=0;
+            for (var entry:counts.entrySet()) {
+                if (index==3) break;
+                if (index++>0) cost.append("  /  ");
+                cost.append(entry.getValue()+" x ").append(new ItemStack(entry.getKey()).getHoverName());
+            }
+            if (counts.size()>3) cost.append(" +"+(counts.size()-3)+" more");
+            if (!blueprint.filtered.isEmpty()) cost.append("  /  "+blueprint.filtered.size()+" skipped");
+            player.sendSystemMessage(cost.withStyle(s->s.withInsertion("bge.review."+receipt+".detail")));
         }
         if (player.isCreative()) return true;
         var bound=GadgetNBT.getBoundPos(tool);

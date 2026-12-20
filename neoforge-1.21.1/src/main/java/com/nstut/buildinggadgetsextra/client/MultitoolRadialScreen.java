@@ -180,7 +180,7 @@ public final class MultitoolRadialScreen extends com.nstut.openui.minecraft.UiSc
         }
 
         if (selectedTool() == MultitoolMode.BUILD || selectedTool() == MultitoolMode.EXCHANGING) {
-            profileRange=com.nstut.buildinggadgetsextra.client.ui.ProfileControls.range(GadgetNBT.getToolRange(authoritativeStack()),
+            profileRange=profileControls.range(()->GadgetNBT.getToolRange(authoritativeStack()),
                     ExtraConfig.multitoolMaxRange(),next->PacketDistributor.sendToServer(new RangeChangePayload(next)));
         }
 
@@ -271,18 +271,25 @@ public final class MultitoolRadialScreen extends com.nstut.openui.minecraft.UiSc
                 && MultitoolState.getActiveMode(authoritativeStack())==profile;
     }
 
-    private com.nstut.buildinggadgetsextra.client.ui.ToolSettingsPanel createToolSettings(String kind) {
-        ItemStack held=authoritativeStack(); final Object connection=minecraft.getConnection(); final MultitoolMode profile=selectedTool();
+    private int[] readSettings(String kind) {
+        ItemStack held=authoritativeStack();
         if(kind.equals("destruction")) {
             int[] initial=new int[5];String[] names={"left","right","up","down","depth"};
             for(int i=0;i<5;i++) initial[i]=GadgetNBT.getToolValue(held,names[i]);
-            return new com.nstut.buildinggadgetsextra.client.ui.ToolSettingsPanel(kind,initial,0,ExtraConfig.multitoolDestructionSide(),
-                v->com.nstut.buildinggadgetsextra.common.MultitoolRangePolicy.validDestruction(v[0],v[1],v[2],v[3],v[4],ExtraConfig.multitoolDestructionSide(),ExtraConfig.multitoolDestructionSpan()),
-                v->{if(currentProfile(connection,profile)) PacketDistributor.sendToServer(new DestructionRangesPayload(v[0],v[1],v[2],v[3],v[4]));});
+            return initial;
         }
         net.minecraft.core.BlockPos start=kind.equals("paste")?GadgetNBT.getRelativePaste(held):GadgetNBT.getCopyStartPos(held);
         net.minecraft.core.BlockPos end=GadgetNBT.getCopyEndPos(held);
-        int[] initial=kind.equals("paste")?new int[]{start.getX(),start.getY(),start.getZ()}:new int[]{start.getX(),start.getY(),start.getZ(),end.getX(),end.getY(),end.getZ()};
+        return kind.equals("paste")?new int[]{start.getX(),start.getY(),start.getZ()}:new int[]{start.getX(),start.getY(),start.getZ(),end.getX(),end.getY(),end.getZ()};
+    }
+    private com.nstut.buildinggadgetsextra.client.ui.ToolSettingsPanel createToolSettings(String kind) {
+        ItemStack held=authoritativeStack(); final Object connection=minecraft.getConnection(); final MultitoolMode profile=selectedTool();
+        int[] initial=readSettings(kind);
+        if(kind.equals("destruction")) {
+            return new com.nstut.buildinggadgetsextra.client.ui.ToolSettingsPanel(kind,initial,0,ExtraConfig.multitoolDestructionSide(),
+                v->com.nstut.buildinggadgetsextra.common.MultitoolRangePolicy.validDestruction(v[0],v[1],v[2],v[3],v[4],ExtraConfig.multitoolDestructionSide(),ExtraConfig.multitoolDestructionSpan()),
+                v->{if(currentProfile(connection,profile)) PacketDistributor.sendToServer(new DestructionRangesPayload(v[0],v[1],v[2],v[3],v[4]));}).watch(()->readSettings(kind));
+        }
         com.nstut.buildinggadgetsextra.client.ui.ToolSettingsPanel result=new com.nstut.buildinggadgetsextra.client.ui.ToolSettingsPanel(kind,initial,kind.equals("paste")?-16:-30000000,kind.equals("paste")?16:30000000,v->true,v->{
             if(!currentProfile(connection,profile)) return;
             if(kind.equals("paste")) PacketDistributor.sendToServer(new RelativePastePayload(new net.minecraft.core.BlockPos(v[0],v[1],v[2])));
@@ -290,8 +297,8 @@ public final class MultitoolRadialScreen extends com.nstut.openui.minecraft.UiSc
             else PacketDistributor.sendToServer(new CopyCoordsPayload(new net.minecraft.core.BlockPos(v[0],v[1],v[2]),new net.minecraft.core.BlockPos(v[3],v[4],v[5])));
         });
         if(kind.equals("copy")) result.clearTo(new int[]{GadgetNBT.nullPos.getX(),GadgetNBT.nullPos.getY(),GadgetNBT.nullPos.getZ(),GadgetNBT.nullPos.getX(),GadgetNBT.nullPos.getY(),GadgetNBT.nullPos.getZ()});
-        if(kind.equals("copy") && (start.equals(GadgetNBT.nullPos) || end.equals(GadgetNBT.nullPos))) result.emptySelection();
-        return result;
+        if(kind.equals("copy") && (GadgetNBT.getCopyStartPos(held).equals(GadgetNBT.nullPos) || GadgetNBT.getCopyEndPos(held).equals(GadgetNBT.nullPos))) result.emptySelection();
+        return result.watch(()->readSettings(kind));
     }
 
     private void addUpstream(boolean left, int[] y, String icon, Component tooltip, boolean selectable,

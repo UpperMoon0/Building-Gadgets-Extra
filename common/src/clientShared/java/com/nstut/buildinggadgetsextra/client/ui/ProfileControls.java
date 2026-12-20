@@ -11,6 +11,8 @@ import java.util.function.*;
 public final class ProfileControls {
     /** Keep the five profile positions consistent with the existing radial muscle memory. */
     private static final String[] NAMES={"Build","Replace","Select","Move","Remove"};
+    private static final String[] ART={"tools","swap","crop","move","remove"};
+    public static IconWidget iconFor(MultitoolMode mode) { return WorkshopView.icon(ART[mode.ordinal()],14); }
     public static String name(MultitoolMode mode) { return NAMES[mode.ordinal()]; }
 
     public static final class Status {
@@ -35,7 +37,7 @@ public final class ProfileControls {
         int radius=Math.max(86,Math.min(95,height/2-32));
         Radial wheel = new Radial(radius,56);
         String[] names = NAMES;
-        String[] art = {"tools","swap","crop","move","remove"};
+        String[] art=ART;
         for (MultitoolMode mode : MultitoolMode.values()) {
             int index = mode.ordinal();
             ButtonWidget tile = new ButtonWidget(names[index]).radius(7)
@@ -127,11 +129,13 @@ public final class ProfileControls {
         button.width(24); button.tooltip(label);
         if(path.endsWith("/undo.png")) undo=button; else context.add(button); refresh.add(()->button.setActive(selected.getAsBoolean()));
     }
-    public void tick() { for(Runnable update:refresh) update.run(); }
+    private Runnable updateFooter=()->{};
+    private SaveFeedback rangeFeedback=new SaveFeedback();
+    public void tick() { for(Runnable update:refresh) update.run(); updateFooter.run(); }
     public UIComponent root(String title,Radial wheel,String modeLabel,int panelWidth,UIComponent range,ModifierPanel modifiers) { return root(title,wheel,modeLabel,panelWidth,range,modifiers,null); }
     public UIComponent root(String title,Radial wheel,String modeLabel,int panelWidth,UIComponent range,ModifierPanel modifiers,ToolSettingsPanel extra) {
         int profile=modifiers==null?title.hashCode():modifiers.profile();
-        if(lastProfile!=profile) savedScroll=0;
+        if(lastProfile!=profile) { savedScroll=0; rangeFeedback=new SaveFeedback(); }
         lastProfile=profile;
         VStack settings=new VStack().gap(4);
         if(workflow!=null) settings.child(workflow);
@@ -178,17 +182,25 @@ public final class ProfileControls {
             }
             else heading=Ui.row(active.width(42),heading.flex()).gap(5).align(Alignment.CENTER);
         }
-        VStack right=Ui.column(heading,scroll.flex(),modifiers!=null?modifiers.status():extra!=null?extra.status():new TextWidget("")).gap(4);
+        TextWidget footer=new TextWidget("");
+        updateFooter=()->{
+            if(extra!=null) extra.tick();
+            SaveFeedback.show(footer,modifiers==null?"":modifiers.status().getText().getString(),
+                    extra==null?"":extra.status().getText().getString(),rangeFeedback.message());
+        };
+        updateFooter.run();
+        VStack right=Ui.column(heading,scroll.flex(),footer).gap(4);
         Panel panel=new Panel().radius(6).padding(6).colors(0xFA101923,0xFF456474).child(right); panel.width(panelWidth);
         VStack left=Ui.column(new TextWidget(title).centered(),wheel,new TextWidget(modeLabel).centered()).gap(12).align(Alignment.CENTER).justify(Justification.CENTER);
         left.flex();
         return new Panel(0).radius(0).padding(8).child(Ui.row(left,panel).gap(12));
     }
-    public static UIComponent range(int initial,int maximum,IntConsumer save) {
+    public UIComponent range(IntSupplier read,int maximum,IntConsumer save) {
+        int initial=read.getAsInt();
         Signal<Double> value=Signals.of((double)initial);
         TextWidget label=new TextWidget("Range: "+initial);
         final int[] last={initial};
-        value.subscribe(next->{ int rounded=Math.max(1,Math.min(maximum,(int)Math.round(next))); label.setText("Range: "+rounded); if(rounded!=last[0]) { last[0]=rounded; save.accept(rounded); } });
+        value.subscribe(next->{ int rounded=Math.max(1,Math.min(maximum,(int)Math.round(next))); label.setText("Range: "+rounded); if(rounded!=last[0]) { last[0]=rounded; rangeFeedback.watch(()->read.getAsInt()==rounded); save.accept(rounded); } });
         ButtonWidget minus=ModifierPanel.button("-",()->value.set((double)Math.max(1,last[0]-1)));
         ButtonWidget plus=ModifierPanel.button("+",()->value.set((double)Math.min(maximum,last[0]+1)));
         return Ui.column(label, Ui.row(minus.width(24),new Slider(value,1,maximum).flex(),plus.width(24)).gap(6)).gap(4);

@@ -32,6 +32,8 @@ public final class LegacyWorkshop {
                 MultitoolMode mode=MultitoolState.getActiveMode(stack);
                 if (mode!=MultitoolMode.BUILD && mode!=MultitoolMode.EXCHANGING) return 0;
                 String args=StringArgumentType.getString(context,"settings");
+                String receipt=args.matches("apply [0-9a-f]{12} .+")?args.substring(6,18):"";
+                if(!receipt.isEmpty()) args="set "+args.substring(19);
                 String key=key(stack);
                 String previous=stack.getOrCreateTag().getString(key);
                 try {
@@ -53,9 +55,12 @@ public final class LegacyWorkshop {
                         options.geometry(ExtraConfig.PLAN_LIMIT.get());
                         stack.getOrCreateTag().putString(key,options.encode());
                     }
-                    player.displayClientMessage(new StringTextComponent("Workshop "+stack.getOrCreateTag().getString(key)),false);
+                    if(!receipt.isEmpty()) player.displayClientMessage(new StringTextComponent("Saved").withStyle(s->s.withInsertion("bge.apply."+receipt+".saved")),false);
+                    else player.displayClientMessage(new StringTextComponent("Workshop "+stack.getOrCreateTag().getString(key)),false);
                     return 1;
-                } catch (IllegalArgumentException error) {
+                } catch (IllegalArgumentException | ArithmeticException error) {
+                    if(!receipt.isEmpty()) player.displayClientMessage(new StringTextComponent("Save failed: "+error.getMessage()).withStyle(s->s.withInsertion("bge.apply."+receipt+".error")),false);
+                    else
                     player.displayClientMessage(new StringTextComponent(error.getMessage()),false);
                     return 0;
                 }

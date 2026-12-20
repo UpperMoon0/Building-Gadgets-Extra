@@ -16,10 +16,25 @@ public final class WorkshopScreen extends UiScreen {
         super(net.minecraft.network.chat.Component.literal("Multitool"));
         view.catalog(()->{
             var registry=net.minecraft.core.registries.BuiltInRegistries.BLOCK;
+            var seenTags=new java.util.HashSet<String>();
             for (var block:registry) {
-                view.register(registry.getKey(block).toString(),()->com.nstut.openui.controls.IconWidget.of(
-                        new net.minecraft.world.item.ItemStack(block.asItem())));
-                block.builtInRegistryHolder().tags().forEach(tag->view.tag(tag.location().toString()));
+                String id=registry.getKey(block).toString();
+                String name=block.getName().getString();
+                if (name.equals(block.getDescriptionId())) {
+                    var item=new net.minecraft.world.item.ItemStack(block.asItem());
+                    name=item.isEmpty()?fallback(id):item.getHoverName().getString();
+                    if(name.equals(item.getItem().getDescriptionId())) name=fallback(id);
+                }
+                view.register(id,name,()->block.asItem()==net.minecraft.world.item.Items.AIR?
+                        WorkshopView.icon(block==net.minecraft.world.level.block.Blocks.AIR?"air":"cube",14):
+                        com.nstut.openui.controls.IconWidget.of(new net.minecraft.world.item.ItemStack(block.asItem())));
+                block.builtInRegistryHolder().tags().forEach(tag->{
+                    String tagId=tag.location().toString();
+                    if (!seenTags.add(tagId)) return;
+                    String key="tag.block."+tagId.replace(':','.').replace('/','.');
+                    String label=net.minecraft.network.chat.Component.translatable(key).getString();
+                    view.tag(tagId,"#"+(label.equals(key)?fallback(tagId):label));
+                });
             }
         });
         view.modes(()->net.minecraft.client.Minecraft.getInstance().setScreen(parent));
@@ -43,6 +58,11 @@ public final class WorkshopScreen extends UiScreen {
     }
 
     public String pendingOptions() { return view.draft(); }
+
+    private static String fallback(String id) {
+        String path=id.substring(id.indexOf(':')+1).replace('_',' ');
+        return Character.toUpperCase(path.charAt(0))+path.substring(1);
+    }
 
     private void addMaterial(net.minecraft.world.item.BlockItem block) {
         String id=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block.getBlock()).toString();

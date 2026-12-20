@@ -41,7 +41,7 @@ public final class WorkshopChecks {
         String original=Platform.read(stack,profile+"settings");
         helper.assertTrue(original.contains("palette=stone") && Workshop.run(player,"save","8")==1,
                 "Preset must save the active settings");
-        helper.assertTrue(Workshop.run(player,"set","grid=0")==0 && Workshop.run(player,"anchor","129")==0
+        helper.assertTrue(Workshop.run(player,"apply","0123456789ab grid=0")==0 && Workshop.run(player,"anchor","129")==0
                 && Workshop.run(player,"set","mask="+String.join("|",java.util.Collections.nCopies(17,"air")))==0
                 && original.equals(Platform.read(stack,profile+"settings")),"Invalid overrides must leave settings intact");
         helper.assertTrue(Workshop.run(player,"reset","")==1 && Platform.read(stack,profile+"settings").isEmpty(),

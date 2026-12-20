@@ -35,6 +35,10 @@ public final class LegacyWorkshopScreen extends UiScreen {
     @Override protected int uiHeight() { return Math.min(height - 8, 300); }
     @Override protected int uiLeft() { return width-uiWidth()-4; }
     @Override protected int uiTop() { return (height - uiHeight()) / 2; }
+    @Override public void tick() { super.tick(); view.tick(); }
+    boolean response(net.minecraft.util.text.ITextComponent msg) {
+        return view.response(msg.getStyle().getInsertion(),msg.getString());
+    }
     @Override protected UIComponent buildUI() { return view.build(uiWidth(), uiHeight()); }
     @Override public boolean isPauseScreen() { return false; }
 }

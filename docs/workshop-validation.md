@@ -56,6 +56,12 @@ WorkshopTest covers grouped expressions, exclusions, removal at a group boundary
 
 Manual follow-up includes clipboard interoperability, atypical tag names and very large modded registries, multiplayer defaults and the legacy client layout.
 
+## Material names and save feedback
+
+The modern client checks exercise the shortcut grid, custom palette, conditions and remap pickers. Searching both `Block of Gold` and `minecraft:gold_block` must return the same localized label. The ID and English word order differ. A second-language resource pack and duplicate names across mods remain manual checks. The picker reads Minecraft block names and falls back to the item name, then the readable registry path. Hover IDs distinguish identical display names.
+
+The shared editor checks cover clean and dirty Apply and Discard states. Forge 1.20.1 captures the draft and the acknowledged header around a real Apply. The server tests reject an invalid grid without changing stored settings. Coordinate checks hold back the synchronized value, then deliver it to distinguish Saving from Saved. Use matching client and server versions for the new Apply receipt. Timeout keeps the draft available for retry.
+
 ## Native rendering and navigation
 
 Use the same mod build on the server and client. The owner-only plan payload changes the modern Forge channel version to 10 and both NeoForge payload versions to 9. The wire format contains a gadget UUID, a request identifier and at most 65,632 position and state pairs, including up to 96 diagnostic markers. Confirm still recomputes the plan server-side.
