@@ -1,0 +1,161 @@
+package com.nstut.buildinggadgetsextra.workshop;
+
+import com.direwolf20.buildinggadgets2.common.worlddata.BG2Data;
+import com.direwolf20.buildinggadgets2.util.GadgetNBT;
+import com.direwolf20.buildinggadgets2.util.GadgetUtils;
+import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
+import com.nstut.buildinggadgetsextra.common.MultitoolMode;
+import com.nstut.buildinggadgetsextra.common.planner.*;
+import com.nstut.buildinggadgetsextra.common.transform.MirrorPlane;
+import com.nstut.buildinggadgetsextra.item.MultitoolState;
+import com.nstut.buildinggadgetsextra.setup.ExtraConfig;
+import com.nstut.buildinggadgetsextra.transform.MirrorTransforms;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.*;
+
+final class Blueprint {
+    record Change(BlockPos pos, BlockState before, BlockState after) {
+        Change reverse() { return new Change(pos,after,before); }
+    }
+    private final ServerPlayer player;
+    private final ServerLevel world;
+    private final ItemStack tool;
+    private final MultitoolMode mode;
+    private final WorkshopOptions options;
+    private final int limit;
+    final List<BlockPos> filtered=new ArrayList<>();
+    final List<BlockPos> conflicts=new ArrayList<>();
+
+    Blueprint(ServerPlayer player, ItemStack tool, WorkshopOptions options) {
+        this.player=player;
+        world=(ServerLevel)player.level();
+        this.tool=tool;
+        mode=MultitoolState.getActiveMode(tool);
+        this.options=options;
+        limit=ExtraConfig.PLAN_LIMIT.get();
+    }
+
+    static BlockPos block(PlanPos p) { return new BlockPos(p.x(),p.y(),p.z()); }
+    static PlanPos point(BlockPos p) { return new PlanPos(p.getX(),p.getY(),p.getZ()); }
+
+    private List<StatePos> template() {
+        if (!GadgetNBT.hasCopyUUID(tool)) throw new IllegalArgumentException("Copy a template first");
+        var data=BG2Data.get(world.getServer().overworld());
+        var raw=data.getCopyPasteList(GadgetNBT.getUUID(tool),false);
+        if (raw==null || raw.isEmpty() || raw.size()>Math.min(limit,ExtraConfig.maxCopyVolume()))
+            throw new IllegalArgumentException("Empty or oversized workshop template");
+        BlockPos min=BlockPos.ZERO,max=BlockPos.ZERO;
+        boolean first=true,trim=options.number("trim",0,0,1)==1;
+        for(StatePos entry:raw) {
+            if (trim && entry.state.isAir()) continue;
+            BlockPos p=entry.pos;
+            min=first?p:new BlockPos(Math.min(min.getX(),p.getX()),Math.min(min.getY(),p.getY()),Math.min(min.getZ(),p.getZ()));
+            max=first?p:new BlockPos(Math.max(max.getX(),p.getX()),Math.max(max.getY(),p.getY()),Math.max(max.getZ(),p.getZ()));
+            first=false;
+        }
+        String[] faces=options.get("crop","0,0,0;0,0,0").split(";",-1);
+        if (faces.length!=2) throw new IllegalArgumentException("Expected crop=lowX,lowY,lowZ;highX,highY,highZ");
+        min=min.offset(block(WorkshopOptions.vector(faces[0],0,1024)));
+        max=max.subtract(block(WorkshopOptions.vector(faces[1],0,1024)));
+        String pivot=options.get("origin",trim?"min":"0,0,0");
+        BlockPos origin=pivot.equals("min")?min:block(WorkshopOptions.vector(pivot,-1024,1024));
+        List<StatePos> result=new ArrayList<>();
+        for(StatePos e:raw) {
+            BlockPos p=e.pos;
+            if (e.state.isAir() || p.getX()<min.getX() || p.getY()<min.getY() || p.getZ()<min.getZ()
+                    || p.getX()>max.getX() || p.getY()>max.getY() || p.getZ()>max.getZ()) continue;
+            result.add(new StatePos(e.state,p.subtract(origin)));
+        }
+        return result;
+    }
+
+    private List<StatePos> source(boolean finish) {
+        List<StatePos> raw=new ArrayList<>();
+        if (mode==MultitoolMode.COPY_PASTE && !finish) raw=template();
+        else {
+            BlockState selected=GadgetNBT.getGadgetBlockState(tool);
+            for(PlanPos p:options.geometry(limit)) raw.add(new StatePos(selected,block(p)));
+        }
+        int repeat=options.number("repeat",1,1,32);
+        if ((long)raw.size()*repeat>65536) throw new IllegalArgumentException("Repeat budget exceeded");
+        BlockPos step=block(WorkshopOptions.vector(options.get("step","1,0,0"),-128,128));
+        Rotation turn=Rotation.values()[options.number("turn",0,0,3)];
+        List<StatePos> result=new ArrayList<>();
+        for(int i=0;i<repeat;i++) for(StatePos e:raw)
+            result.add(new StatePos(e.state.rotate(turn),e.pos.rotate(turn).offset(step.multiply(i))));
+        return result;
+    }
+
+    boolean available(BlockPos p) {
+        double reach=ExtraConfig.multitoolReach(com.direwolf20.buildinggadgets2.setup.Config.RAYTRACE_RANGE.get());
+        return player.getEyePosition().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(p))<=reach*reach
+                && !world.isOutsideBuildHeight(p) && world.getWorldBorder().isWithinBounds(p)
+                && world.hasChunkAt(p) && world.mayInteract(player,p);
+    }
+
+    static BlockState transform(BlockState state,PlannedPosition entry) {
+        for(StateTransform t:entry.stateTransforms()) state=switch(t) {
+            case MIRROR_X -> MirrorTransforms.mirrorState(state,MirrorPlane.X);
+            case MIRROR_Y -> MirrorTransforms.mirrorState(state,MirrorPlane.Y);
+            case MIRROR_Z -> MirrorTransforms.mirrorState(state,MirrorPlane.Z);
+            case ROTATE_90 -> state.rotate(Rotation.CLOCKWISE_90);
+            case ROTATE_180 -> state.rotate(Rotation.CLOCKWISE_180);
+            case ROTATE_270 -> state.rotate(Rotation.COUNTERCLOCKWISE_90);
+        };
+        return state;
+    }
+
+    List<Change> plan(BlockPos anchor, boolean finish) {
+        Materials materials=new Materials(options,player,tool);
+        List<StatePos> cells=source(finish);
+        List<PlanPos> offsets=cells.stream().map(e->point(e.pos)).toList();
+        var expanded=OperationPlanner.compose(offsets,PlanPos.ZERO,
+                player.getDirection().getAxis()==Direction.Axis.X?MirrorAxis.Z:MirrorAxis.X,
+                MultitoolState.isLiveMirrorHorizontal(tool),MultitoolState.isLiveMirrorVertical(tool),
+                MultitoolState.getLiveModifiers(tool),limit);
+        Map<BlockPos,Change> chosen=new LinkedHashMap<>();
+        for(PlannedPosition e:expanded) {
+            BlockPos p=anchor.offset(block(e.position()));
+            if (!available(p)) { conflicts.add(p); continue; }
+            BlockState before=world.getBlockState(p),input=cells.get(e.sourceIndex()).state;
+            if (!materials.accepts(input,before)) { filtered.add(p); continue; }
+            BlockState after=finish?before:mode==MultitoolMode.DESTRUCTION?Blocks.AIR.defaultBlockState()
+                    :transform(materials.resolve(input,p),e);
+            if (!finish && mode!=MultitoolMode.DESTRUCTION && after.isAir()) { filtered.add(p); continue; }
+            if (before.hasBlockEntity() || !before.getFluidState().isEmpty() || !GadgetUtils.isValidBlockState(before,world,p)
+                    || (finish && (!Finishing.allowed(player,before) || !world.getBlockState(p.above()).isAir()))
+                    || (!finish && (after==before || after.hasBlockEntity()
+                    || (!after.isAir() && (!GadgetUtils.isValidBlockState(after,world,p)
+                    || after.getBlock().asItem()==net.minecraft.world.item.Items.AIR
+                    || !after.canSurvive(world,p) || !after.getFluidState().isEmpty()))
+                    || (mode==MultitoolMode.EXCHANGING?before.isAir():mode!=MultitoolMode.DESTRUCTION && !before.isAir())))) {
+                conflicts.add(p);
+                continue;
+            }
+            chosen.put(p,new Change(p,before,after));
+        }
+        if (options.number("connected",0,0,1)==1) {
+            Set<BlockPos> seen=new HashSet<>();
+            Queue<BlockPos> queue=new ArrayDeque<>();
+            if (chosen.containsKey(anchor)) { seen.add(anchor); queue.add(anchor); }
+            while(!queue.isEmpty()) {
+                BlockPos p=queue.remove();
+                for(Direction d:Direction.values()) {
+                    BlockPos adjacent=p.relative(d);
+                    if (chosen.containsKey(adjacent) && seen.add(adjacent)) queue.add(adjacent);
+                }
+            }
+            for (BlockPos p:chosen.keySet()) if (!seen.contains(p)) filtered.add(p);
+            chosen.keySet().retainAll(seen);
+        }
+        return List.copyOf(chosen.values());
+    }
+}

@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "DestructionGUIMultitoolRangeMixin",
+    "NativeRangeKeyMixin",
     "ModeRadialMenuMixin",
     "RenderLevelLastMultitoolMixin",
     "MultitoolRadialScreenProfileSyncMixin",
@@ -13,6 +14,8 @@
   ],
   "mixins": [
     "CopyDataPacketMixin",
+    "WorkshopQueueMixin",
+    "CutVolumeMixin",
     "CopyVolumeMixin",
     "PacketDestructionRangesMultitoolMixin",
     "VectorHelperMultitoolRangeMixin",

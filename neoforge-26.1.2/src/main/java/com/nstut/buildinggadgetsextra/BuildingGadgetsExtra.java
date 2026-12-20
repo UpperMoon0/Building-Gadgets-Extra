@@ -16,6 +16,9 @@ public final class BuildingGadgetsExtra {
 
     public BuildingGadgetsExtra(IEventBus modEventBus, ModContainer modContainer) {
         modContainer.registerConfig(ModConfig.Type.SERVER, ExtraConfig.SPEC);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.event.RegisterCommandsEvent event) ->
+                        com.nstut.buildinggadgetsextra.workshop.Workshop.register(event.getDispatcher()));
         ExtraRegistration.register(modEventBus);
         BgeGameTests.register(modEventBus);
         modEventBus.addListener(ExtraPayloads::register);

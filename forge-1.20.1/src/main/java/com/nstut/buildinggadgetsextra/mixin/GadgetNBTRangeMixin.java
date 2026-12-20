@@ -26,8 +26,10 @@ public abstract class GadgetNBTRangeMixin {
 
     @Inject(method = "getToolRange", at = @At("HEAD"), cancellable = true)
     private static void buildingGadgetsExtra$multitoolRange(ItemStack stack, CallbackInfoReturnable<Integer> cir) {
-        if (!(stack.getItem() instanceof BuildersMultitool)) return;
+        boolean multi = stack.getItem() instanceof BuildersMultitool;
+        if (!multi && !(stack.getItem() instanceof com.direwolf20.buildinggadgets2.common.items.GadgetBuilding)
+                && !(stack.getItem() instanceof com.direwolf20.buildinggadgets2.common.items.GadgetExchanger)) return;
         int raw = stack.getOrCreateTag().getInt("range");
-        cir.setReturnValue(MultitoolRangePolicy.clamp(raw, ExtraConfig.multitoolMaxRange()));
+        cir.setReturnValue(MultitoolRangePolicy.clamp(raw, multi ? ExtraConfig.multitoolMaxRange() : ExtraConfig.NATIVE_RANGE.get()));
     }
 }

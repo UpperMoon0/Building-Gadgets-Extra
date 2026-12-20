@@ -63,6 +63,21 @@ def verify(module: str) -> None:
     with ZipFile(jar) as archive:
         config = json.loads(archive.read(CONFIG))
         names = archive.namelist()
+        prefix = "com/nstut/buildinggadgetsextra/"
+        if module.startswith("forge-"):
+            fields = {"field_204769_a", "field_186272_c"} if module == LEGACY else {"f_74482_", "f_74484_"}
+            rules = archive.read("META-INF/accesstransformer.cfg").decode()
+            bridge = utf8_constants(archive.read(prefix + "structure/NativeStructureBridge.class"))
+            for field in fields:
+                assert field in rules.split(), f"Missing access rule for {field}"
+                assert field in bridge, f"Bridge is not remapped to {field}"
+            for old in ("VanillaTemplateAccessor", "StructureTemplateAccessor"):
+                assert prefix + "mixin/" + old + ".class" not in names, "Unsafe template alias shipped"
+        if module in MODERN:
+            slider = utf8_constants(archive.read(prefix + "mixin/ModeRadialMenuMixin.class"))
+            assert {"bge$sliderLimit", "(D)D", "doubleValue"} <= slider, "BG2 slider cap is a double"
+            assert "NativeRangeKeyMixin" in config["client"]
+            assert {"CutVolumeMixin", "CopyVolumeMixin", "WorkshopQueueMixin"} <= set(config["mixins"])
         if module == LEGACY:
             assert CLASS not in names, "Legacy release unexpectedly includes modern CopyGUI mixin"
             assert "CopyGUIMultitoolMixin" not in config.get("client", [])

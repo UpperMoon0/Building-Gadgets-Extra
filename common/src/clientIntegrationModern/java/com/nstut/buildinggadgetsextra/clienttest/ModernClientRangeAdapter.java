@@ -381,6 +381,12 @@ public final class ModernClientRangeAdapter implements ClientRangeRoundTripScena
         }
         System.out.println("[BGE client integration] " + detail);
         if (error != null) error.printStackTrace();
-        System.exit(code);
+        if (code != 0) {
+            System.exit(code);
+            return;
+        }
+        // Leave the render loop normally so Minecraft releases native resources before JVM shutdown.
+        pendingPassDetail = null;
+        minecraft().stop();
     }
 }

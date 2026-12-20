@@ -64,7 +64,7 @@ The server config option `multitoolRangeMultiplier` defaults to **2.0** (allowed
 
 Destruction sliders/depth increase from **16 to 32** by default. Combined left+right and up+down limits increase from **16 to 32** on 1.16.5/1.20.1, and from **32 to 64** on 1.21.1/26.1.2, matching each upstream version's geometry. These spans exclude the center block. The GUI, server validation, and restored item values use the configured limits.
 
-Native gadgets keep their upstream limits. Copy/Paste and Cut/Paste receive the longer targeting reach; template dimensions, block-count limits, and structure-file transfer limits are separate and are not multiplied. See [the range audit](docs/multitool-range-audit.md) for the mode-by-mode comparison.
+Native BG2 Build and Exchange gadgets default to 15. Set `nativeMaxRange` from 1 to 64 to change their range. Copy/Paste and Cut/Paste receive the longer targeting reach; template dimensions, block-count limits, and structure-file transfer limits are separate and are not multiplied. See [the range audit](docs/multitool-range-audit.md) for the mode-by-mode comparison.
 
 For diagnosing multitool range/state synchronization, set the server config option `debugInstrumentation=true`. It is **disabled by default**. When enabled, the mod logs structured range-request outcomes such as packet source, active profile, current/requested/resolved range, configured cap, rejection reason, and authoritative publication/state. Logging uses a shared per-category token bucket with a burst of **4** and refill of **2 messages/second**; throttled entries are counted and the next emitted entry reports `suppressedSinceLastLog` so repeated slider/key input cannot flood the server log.
 
@@ -152,11 +152,20 @@ No manual tag creation is required for a normal release. If a release job is ret
 
 All Rights Reserved.
 
+### Multitool workshop
+
+Open the Multitool wheel and press **F6**. On BG2, choose a shape, enter `size=7,5,7 shell=1`, press **Apply**, then **Preview plan**. Check the highlighted positions and server cost summary before confirming. **Filters** builds masks, **Tools** manages presets and stamp controls, and **Library** browses local templates. The ordinary right-click workflow remains available. On 1.16.5, the workshop supplies Build/Exchange shapes to BG1's preview and placement and includes the local library.
+
+See [the pack and player guide](docs/workshop.md) for limits, examples, version differences and fallback behavior.
+
 ### Copying more than 100,000 positions
 
-Set `maxCopyVolume = 1000000` in the world's `serverconfig/buildinggadgetsextra-server.toml` to allow up to 1,000,000 positions. The default remains a 100,000-position bounding volume; air still counts because Building Gadgets stores every position in the selection. This setting applies to the native BG2 Copy/Paste gadget, the Builder's Multitool Copy/Paste profile, and Extra's native structure imports. It is a server/world setting, not a client option. Restart the server/world after editing it.
+On BG2, run `/bge` to see the server's active limits. Stop the world or server, set `maxCopyVolume = 1000000` in the **server's** generated `buildinggadgetsextra-server.toml`, restart and check `/bge` again.
 
-The configurable range is 1–1,000,000. Larger copies use more memory and may pause copying or rendering. Existing compressed-transfer and decoded-NBT budgets, upstream axis limits, and Cut/Paste limits still apply. Sparse or air-only selections also consume the volume budget.
+- Forge 1.20.1 uses `<world>/serverconfig/`.
+- NeoForge 1.21.1 and 26.1.2 generated the file in `config/` in our GameTest runs. Check for a world override if the displayed value differs.
+- The default 100,000-position bounding volume includes air. The allowed range is 1 to 1,000,000. This applies to Copy/Paste, native structure imports and Cut/Paste on BG2. Set `maxCutVolume` to a positive value to give cuts their own cap. The default 0 inherits `maxCopyVolume`.
+- Larger selections consume more memory and can stall world ticks. The 8 MiB transfer and 64 MiB decoded-NBT budgets still apply. The separate workshop budget applies to interactive plans.
 
 Forge 1.16.5 already supports larger world copies through Building Gadgets' `Max Copy Dimensions` server setting (and its operator-controlled `OverrideCopySize` command); Extra's `maxCopyVolume` controls native structure imports on that version.
 

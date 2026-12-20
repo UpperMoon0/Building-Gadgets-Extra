@@ -57,12 +57,24 @@ public final class LegacyLivePlan {
         if (!(stack.getItem() instanceof BuildersMultitool) || (tool!=MultitoolMode.BUILD && tool!=MultitoolMode.EXCHANGING)) return source;
         LiveModifiers settings=MultitoolState.getLiveModifiers(stack);
         boolean h=MultitoolState.isLiveMirrorHorizontal(stack), v=MultitoolState.isLiveMirrorVertical(stack);
-        if (!h && !v && !settings.enabled()) { if(context.getWorld().isClientSide) com.nstut.buildinggadgetsextra.common.LivePlanFeedback.clear(tool.ordinal()); return source; }
+        String encoded=stack.getOrCreateTag().getString(com.nstut.buildinggadgetsextra.LegacyWorkshop.key(stack));
+        int limit=com.nstut.buildinggadgetsextra.setup.ExtraConfig.PLAN_LIMIT.get();
+        boolean custom=!encoded.isEmpty() && limit>0;
+        if (!custom && !h && !v && !settings.enabled()) { if(context.getWorld().isClientSide) com.nstut.buildinggadgetsextra.common.LivePlanFeedback.clear(tool.ordinal()); return source; }
         BlockPos anchor=mode.withOffset(context.getStartPos(),context.getHitSide(),context.isPlaceOnTop());
         List<PlanPos> positions=new ArrayList<PlanPos>();
-        for(BlockPos pos:source) positions.add(new PlanPos(pos.getX()-anchor.getX(),pos.getY()-anchor.getY(),pos.getZ()-anchor.getZ()));
+        if (!custom) for(BlockPos pos:source) positions.add(new PlanPos(pos.getX()-anchor.getX(),pos.getY()-anchor.getY(),pos.getZ()-anchor.getZ()));
         final List<PlannedPosition> plan;
-        try { plan=OperationPlanner.compose(positions,PlanPos.ZERO,player.getDirection().getAxis()==Direction.Axis.X?MirrorAxis.Z:MirrorAxis.X,h,v,settings,ExtraConstants.MAX_LIVE_PLAN_POSITIONS); }
+        try {
+            if (custom) {
+                WorkshopOptions options=new WorkshopOptions(encoded);
+                positions=options.geometry(limit);
+                PlanPos offset=WorkshopOptions.vector(options.get("offset","0,0,0"),-128,128);
+                int grid=options.number("grid",1,1,128);
+                anchor=new BlockPos(Geometry.snap(anchor.getX()+offset.x(),0,grid),
+                        Geometry.snap(anchor.getY()+offset.y(),0,grid),Geometry.snap(anchor.getZ()+offset.z(),0,grid));
+            }
+            plan=OperationPlanner.compose(positions,PlanPos.ZERO,player.getDirection().getAxis()==Direction.Axis.X?MirrorAxis.Z:MirrorAxis.X,h,v,settings,custom?limit:ExtraConstants.MAX_LIVE_PLAN_POSITIONS); }
         catch(IllegalArgumentException invalid) {
             if(context.getWorld().isClientSide) {
                 String reason=invalid instanceof OperationPlanner.PlanLimitExceededException?"Too many copies. Reduce range/count.":"Copies exceed coordinate bounds.";
@@ -76,8 +88,13 @@ public final class LegacyLivePlan {
             long x=(long)anchor.getX()+entry.position().x(), y=(long)anchor.getY()+entry.position().y(), z=(long)anchor.getZ()+entry.position().z();
             if(x<Integer.MIN_VALUE || x>Integer.MAX_VALUE || y<Integer.MIN_VALUE || y>Integer.MAX_VALUE || z<Integer.MIN_VALUE || z>Integer.MAX_VALUE) continue;
             Position pos=new Position(new BlockPos((int)x,(int)y,(int)z),entry.stateTransforms());
-            if(entry.generated()) {
+            if(custom || entry.generated()) {
+                double reach=com.nstut.buildinggadgetsextra.setup.ExtraConfig.multitoolReach(
+                        com.direwolf20.buildinggadgets.common.config.Config.GENERAL.rayTraceRange.get());
+                if (custom && (pos.getY()<0 || pos.getY()>=context.getWorld().getMaxBuildHeight()
+                        || player.distanceToSqr(pos.getX()+0.5,pos.getY()+0.5,pos.getZ()+0.5)>reach*reach)) continue;
                 if(!context.getWorld().hasChunkAt(pos) || !context.getWorld().getWorldBorder().isWithinBounds(pos)) continue;
+                if (custom && (!context.getWorld().hasChunkAt(anchor) || !context.getWorld().getWorldBorder().isWithinBounds(anchor))) continue;
                 AbstractMode.UseContext resolved=new AbstractMode.UseContext(context.getWorld(),state(context.getSetState(),pos),context.getStartPos(),stack,context.getHitSide(),context.isPlaceOnTop(),context.isConnected());
                 if(mode.isExchanging()) {
                     if(!((LegacyModeAccessor)mode).bge$exchangingValidator(pos,context.getWorldState(anchor),resolved)) continue;

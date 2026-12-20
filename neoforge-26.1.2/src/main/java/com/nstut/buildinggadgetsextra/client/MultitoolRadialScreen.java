@@ -572,6 +572,12 @@ public final class MultitoolRadialScreen extends com.nstut.openui.minecraft.UiSc
         return false;
     }
     @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        if (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_F6) {
+            if (toolSettings != null && !toolSettings.flush()) return true;
+            Runnable open = () -> net.minecraft.client.Minecraft.getInstance().setScreen(new WorkshopScreen());
+            if (inlineModifiers != null) inlineModifiers.navigate(open, true); else open.run();
+            return true;
+        }
         if(event.key()==257 && inlineModifiers!=null && inlineModifiers.enter()) return true;
         return super.keyPressed(event);
     }

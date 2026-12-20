@@ -137,6 +137,7 @@ public final class BuildersMultitool extends GadgetCopyPaste {
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display,
                                 Consumer<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, context, display, tooltip, flag);
+        tooltip.accept(Component.translatable("buildinggadgetsextra.workshop.hint"));
         tooltip.accept(Component.translatable("buildinggadgetsextra.multitool.active",
                 Component.translatable(MultitoolState.getActiveMode(stack).translationKey()))
                 .withStyle(ChatFormatting.AQUA));

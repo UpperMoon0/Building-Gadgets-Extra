@@ -1,0 +1,105 @@
+# Multitool workshop
+
+## First build
+
+Hold the Builder's Multitool in the main hand. Select Build and choose a material. Open the tool wheel and press **F6**. Use the Build tab to choose a shape. Type `size=7,5,7 shell=1` and press Apply. Aim at a surface, choose Preview plan, then inspect the cost in chat. Run `/bge confirm` within 20 seconds or reopen F6 and choose Confirm preview.
+
+On BG2, a workshop preview never places blocks by itself. Green particles sample accepted positions, smoke marks filtered cells and flames mark nearby conflicts. The server samples at most 192 accepted positions and 32 of each other type. When BG2 cannot supply all items, white sparks mark up to 32 positions beyond what you carry. Linked storage may cover some of these positions. The chat counts cover the whole request. To preview an elevated build without support, look toward the desired center and run `/bge anchor 5`. Clear it with `/bge clear`. The server derives the anchor from your view, checks loaded chunks and applies BG2's current ray-trace distance multiplied by the Multitool setting. All positions must be within reach. Grid and offset apply to the anchor.
+
+BG2 means Forge 1.20.1, NeoForge 1.21.1 and NeoForge 26.1.2 in this guide. Forge 1.16.5 differences appear below.
+
+## Pack settings
+
+Edit `buildinggadgetsextra-server.toml` on the server while the world is stopped. Forge generates it under `<world>/serverconfig/`. Both tested NeoForge servers generated it under `config/`. Check world overrides when distributing an existing save. After restart, run `/bge` on BG2 to read the active Copy, Cut, native range and workshop limits. A client-only edit cannot raise them.
+
+The example below uses all the built-in defaults on BG2. Omit any key to let the loader supply its default.
+
+```toml
+maxCopyVolume = 100000
+maxCutVolume = 0
+nativeMaxRange = 15
+multitoolMaxRange = 0
+multitoolRangeMultiplier = 2.0
+workshopLimit = 4096
+historyDepth = 10
+bulkLimit = 64
+workshopDefaults = ""
+blockFamilies = ""
+debugInstrumentation = false
+```
+
+| Key | Range and behavior |
+|---|---|
+| maxCopyVolume | 1–1,000,000 inclusive. Counts air inside the bounding box. Structure imports retain their 8 MiB wire and 64 MiB decoded limits. |
+| maxCutVolume | 0 inherits maxCopyVolume. Set 1–1,000,000 to cap destructive selections independently. Raising Copy to one million also raises Cut unless you set this key. |
+| nativeMaxRange | 1–64 for BG2 Build and Exchange. Applies to slider, range key and reading stored values. |
+| multitoolMaxRange | 0 uses the scaled upstream base. A value from 1–64 overrides the Build/Exchange cap. |
+| multitoolRangeMultiplier | 1.0–4.0 for Multitool targeting and scaled limits. |
+| workshopLimit | 0 disables workshop actions. 1–65,536 limits unique positions, and also bounds the input size of stamps. Start small on busy servers. |
+| historyDepth | 0–32 tracked operations per profile and direction, with an additional ceiling of 65,536 change records per direction. |
+| bulkLimit | 0–256 finishing candidates. 0 disables finishing. |
+| workshopDefaults | Up to 1,024 characters of options. New and reset profiles use these until settings are saved. Use a blank string for one cell, selected material, no mask or offset, and unit grid. |
+| blockFamilies | Up to 8,192 characters of comma-separated base/variant pairs. Explicit entries take precedence over built-in families. |
+| debugInstrumentation | Enables existing diagnostic logging. Leave off during normal play. |
+
+See [the example TOML](workshop-example.toml) for a copy limit of one million with a lower Cut limit. To add a custom building material, adapt these settings.
+
+```toml
+maxCopyVolume = 1000000
+maxCutVolume = 100000
+nativeMaxRange = 32
+workshopDefaults = "shape=ellipse size=5,1,5 shell=1"
+blockFamilies = "example:marble/stairs=example:marble_stairs,example:marble/slab=example:marble_slab"
+```
+
+Replace the example IDs with registered blocks. Unknown targets produce an error. The workshop never guesses a similarly named modded block. A malformed or unavailable material in a fresh default palette falls back to the built-in profile with a warning. Reset a broken saved profile using `/bge reset`.
+
+## Recipes for players
+
+Every line below changes settings only. Preview and confirm separately. Options persist independently for each profile. Use `/bge show` to inspect, `/bge set palette=-` to remove one option, and `/bge reset` to clear settings and anchor. Use `/bge save 1` and `/bge load 1` for slots 1–8. The versioned preset stores settings, active gadget action when compatible, range, live modifiers and mirror flags. It does not copy charge, inventory bindings, history, anchors or template ownership.
+
+```text
+/bge set shape=cone size=9,7,9 shell=1 axis=y
+/bge set palette=stone*5,andesite*3,air*1 seed=42
+/bge set mask=air&!water connected=1
+/bge set shape=bezier size=1,2,1 points=0,0,0;4,6,2;8,0,6
+/bge set shape=path points=0,0,0;3,4,0;5,4,6
+/bge set grid=4 relative=1 offset=4,0,-4 lock=y
+/bge set palette=oak_planks variant=stairs properties=facing:east,half:top
+```
+
+- Shapes include line, wall, ramp, ellipse, cylinder, ellipsoid, pyramid, cone, arc, path and bezier. Size is X,Y,Z from 1–128. X and Z set the footprint. Use equal dimensions for circles and spheres. A ramp rises along Z. Use axis x, y or z to orient the local Y axis. Shell 0 fills the shape. Positive thickness goes up to 64.
+- A line or wall can use endpoints from points. Path accepts 2–16 controls within ±128 per axis. Bezier accepts 3 or 4. Use semicolons between points. Paths connect face-to-face. Size X and Y extrude a rectangular section. Arc is a half ellipse using X and Z as radii. Geometry scans and path sections have a 1,048,576-work ceiling.
+- Palette supports at most 16 registered block IDs with integer weights 1–10,000. Omitted weights are 1. Seed is a signed 32-bit integer. The same world coordinate and seed select the same entry after overlaps collapse. Air creates gaps. A shortage blocks the plan without rerolling. The server checks player and bound inventories through BG2. Chat shows inventory-only shortfalls before external storage.
+- Destination mask and source filter accept any, air, solid (any non-air), replaceable, selected (block), exact (selected state), offhand, block IDs, tags such as #minecraft:logs, and state:half=top. Use ! for NOT, & for AND and | for OR. AND binds first. The Filters tab can compose these without typing commands. Each filter is limited to 16 terms. Connected 1 keeps only face-connected candidates reachable from the anchor.
+- Grid 1–128 snaps to the nearest step, with ties toward positive coordinates. Relative 1 uses the pinned or hit origin. Offset nudges up to 128 per axis. Lock x, y, z or combinations preserve those anchor coordinates.
+- Variant accepts stairs, slab, wall, fence, fence_gate, button and pressure_plate. Built-in mappings cover common plank and stone families. Missing variants reject the plan. Properties can set axis, facing, half or type. Double slabs cannot be forced through this option.
+
+## Copy, selection and stamping
+
+Select Copy/Paste, capture the source normally, or open Library to search the client folder `building_gadgets_extra/structures` four files at a time. Open and Export still use the OS dialogs. Imports use the original bounded upload and NBT validation path. Library entries are direct regular .nbt files only.
+
+```text
+/bge set trim=1 crop=1,0,0;0,0,1 origin=min turn=1
+/bge set remap=oak_stairs>spruce_stairs,oak_planks>spruce_planks
+/bge set repeat=3 step=7,0,0
+/bge set export=1
+```
+
+Trim removes empty outer bounds before cropping. Crop removes the specified counts from low and high X,Y,Z faces. Origin accepts min or explicit relative coordinates. Turn 0–3 rotates by quarter turns around Y. Repeat 1–32 translates copies by the step vector before existing live modifiers. Overlaps retain the first source. Workshop stamps skip air and occupied destinations. The original template is unchanged. Remap accepts 16 pairs. Compatible orientation, half, shape, side connections and waterlogging carry over. Unsupported properties use target defaults. Export 1 derives states when saving a Multitool Copy/Paste file. It keeps the original dimensions and excludes crop, rotation and repeats. Export 0 restores ordinary saving.
+
+Use upstream controls to expand a capture. Workshop edits never retarget Cut/Paste. World changes involving fluids or block entities are excluded from workshop planning. Existing native import/export and Cut workflows remain available.
+
+The Library tab sorts file names alphabetically. On BG2 use Star or Unstar to toggle a local favorite. Search for `*` to show favorites or `*tower` for favorite names containing tower. The marker is a zero-byte `.nbt.bge-favorite` file alongside the structure. The browser leaves structure contents untouched.
+
+## Costs and recovery
+
+Each preview reports affected positions, FE and item types. BG2 charges using the active profile. In creative, energy and material requirements are waived. Use `/bge undo` or `/bge redo` to preview the next reversal and `/bge confirm` to submit it. History stays with the current player, dimension, tool UUID and profile in memory, retaining eight recent combinations per player. Reconnecting or restarting can clear it.
+
+Survival reversals use BG2's placement, exchange or removal path again. They charge FE and materials and use upstream return rules. Changes after preview require another preview. A second check runs before each queued block. If a position changed, it is skipped. Only observed render transitions enter workshop history. BG2 can reject individual blocks or consume energy before an interruption. This is not an atomic rollback of inventory, FE or neighbor updates.
+
+For finishing, put an axe, hoe or shovel in the offhand. Aim at an exposed log or soil surface, choose Preview finishing or `/bge finish`, then confirm. Vanilla use handles durability. Packs can opt in additional item/block pairs using the item tag `buildinggadgetsextra:finishing_tools` and block tag `buildinggadgetsextra:finishable`. Only opt in safe right-click actions. Finishing has no automatic undo.
+
+## Forge 1.16.5
+
+BG1 owns world copying through Max Copy Dimensions and OverrideCopySize. Maximum allowed Range defaults to 15 and supports 1–32. Extra's maxCopyVolume controls structure imports. The F6 screen supplies shape geometry, grid, offset, settings slots and a five-file library page. Build and Exchange feed the existing BG1 preview, validator and placement path. Use normal gadget input to commit, and reset to resume native geometry. The modern workshop planner, material rules, server confirmation, finishing and separate history are unavailable on this port.

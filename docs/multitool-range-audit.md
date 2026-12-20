@@ -33,7 +33,7 @@ Copy/Paste and Cut/Paste have no Build/Exchange range slider. They gain the long
 
 ## Configuration and compatibility
 
-The addon **server** config is normally `<world>/serverconfig/buildinggadgetsextra-server.toml`. Configure:
+Use `buildinggadgetsextra-server.toml` in the world serverconfig directory on Forge or the server config directory on NeoForge. See [the workshop guide](workshop.md) for current defaults.
 
 ```toml
 multitoolRangeMultiplier = 2.0

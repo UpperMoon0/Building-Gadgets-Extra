@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_17",
   "client": [
     "DestructionGUIMultitoolRangeMixin",
+    "NativeRangeKeyMixin",
     "ModeRadialMenuMixin",
     "RenderLevelLastMultitoolMixin",
     "MultitoolRadialScreenProfileSyncMixin",
@@ -12,6 +13,8 @@
     "CopyGUIMultitoolMixin"
   ],
   "mixins": [
+    "WorkshopQueueMixin",
+    "CutVolumeMixin",
     "CopyVolumeMixin",
     "CopyDataSendMixin",
     "PacketSendCopyDataAccessor",
@@ -19,7 +22,6 @@
     "BuildToMeMultitoolRangeMixin",
     "BaseModeLiveMirrorMixin",
     "StructurePaletteInvoker",
-    "StructureTemplateAccessor",
     "GadgetNBTMultitoolMixin",
     "GadgetNBTRangeMixin",
     "BuildingUtilsMultitoolEnergyMixin",

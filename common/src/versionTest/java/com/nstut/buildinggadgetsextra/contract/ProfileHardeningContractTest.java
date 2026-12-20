@@ -92,6 +92,19 @@ class ProfileHardeningContractTest {
         if (!"1.20.1".equals(minecraftVersion) || !"forge".equals(loader)) return;
 
         String build = read(module.resolve("build.gradle"));
+        contains(build, "parent runs.client", "ForgeGradle client parent inheritance");
+        assertFalse(build.contains("gradle.projectsEvaluated"),
+                "ForgeGradle already merges run parents before creating run tasks; manual late launcher mutation duplicates inherited JVM state");
+        assertFalse(build.contains("childRun.getJvmArgs()"),
+                "Integration runs must not manually copy already inherited Forge JVM arguments");
+        assertFalse(build.contains("childRun.jvmArgs("),
+                "Integration runs must not append or replace ForgeGradle's inherited JVM argument list");
+        assertFalse(build.contains("inheritJvmArgs(false)"),
+                "Native ForgeGradle parent inheritance must remain enabled");
+        assertFalse(build.contains(".unique()"),
+                "Raw token de-duplication corrupts repeated option/value pairs such as --add-opens");
+        assertFalse(build.contains("mergeJvmArgsByUnit"),
+                "Custom JVM argument merging is unnecessary when ForgeGradle owns parent inheritance");
         String serverRun = runBlock(build, "serverClientIntegrationTest");
         contains(serverRun, "parent runs.server", "ForgeGradle server parent relation");
         assertFalse(serverRun.contains("merge runs.server"), label("integration server must not eagerly merge unresolved run metadata"));

@@ -1,0 +1,345 @@
+package com.nstut.buildinggadgetsextra.workshop;
+
+import com.direwolf20.buildinggadgets2.common.events.ServerTickHandler;
+import com.direwolf20.buildinggadgets2.util.*;
+import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.nstut.buildinggadgetsextra.common.MultitoolMode;
+import com.nstut.buildinggadgetsextra.common.planner.*;
+import com.nstut.buildinggadgetsextra.item.BuildersMultitool;
+import com.nstut.buildinggadgetsextra.item.MultitoolState;
+import com.nstut.buildinggadgetsextra.setup.ExtraConfig;
+import com.nstut.buildinggadgetsextra.workshop.Blueprint.Change;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.HitResult;
+import com.direwolf20.buildinggadgets2.api.gadgets.GadgetModes;
+
+import java.util.*;
+
+public final class Workshop {
+    private record Key(UUID tool,MultitoolMode mode,String dimension) {}
+    private record Preview(String action,List<Change> changes,long expiry,Item offhand,String settings) {}
+    private static final class Session {
+        final Deque<List<Change>> undo=new ArrayDeque<>(),redo=new ArrayDeque<>();
+        Preview pending;
+        long lastPreview=-1;
+    }
+    // No world/player references in entries. Keep recent profiles only and enforce a per-profile cell budget.
+    private static final Map<ServerPlayer,Map<Key,Session>> sessions=new WeakHashMap<>();
+    private final ServerPlayer player;
+    private final ServerLevel world;
+    private final ItemStack tool;
+    private final MultitoolMode mode;
+    private final String prefix,dimension;
+    private final Session session;
+    private final WorkshopOptions options;
+    private final Blueprint blueprint;
+
+    private Workshop(ServerPlayer p) {
+        player=p;
+        world=(ServerLevel)p.level();
+        tool=p.getMainHandItem();
+        if (!(tool.getItem() instanceof BuildersMultitool) || player.isSpectator() || !player.mayBuild())
+            throw new IllegalArgumentException("Hold a Builder's Multitool in your main hand in survival or creative");
+        mode=MultitoolState.getActiveMode(tool);
+        if (mode==MultitoolMode.CUT_PASTE) throw new IllegalArgumentException("Cut ownership is locked. Switch profiles.");
+        prefix="BGEWorkshop1_"+mode.serializedName()+"_";
+        dimension=world.dimension().toString();
+        var profiles=sessions.computeIfAbsent(player,k->new LinkedHashMap<>(16,0.75f,true));
+        session=profiles.computeIfAbsent(new Key(GadgetNBT.getUUID(tool),mode,dimension),k->new Session());
+        if(profiles.size()>8) profiles.remove(profiles.keySet().iterator().next());
+        String stored=read("settings");
+        WorkshopOptions loaded;
+        try {
+            loaded=new WorkshopOptions(stored.isEmpty()?ExtraConfig.WORKSHOP_DEFAULTS.get():stored);
+            if (stored.isEmpty()) {
+                new Materials(loaded,p,tool);
+                loaded.geometry(ExtraConfig.PLAN_LIMIT.get());
+            }
+        } catch (IllegalArgumentException invalid) {
+            loaded=new WorkshopOptions("");
+            say("Invalid workshop defaults or saved settings. Using built-in defaults.");
+        }
+        options=loaded;
+        blueprint=new Blueprint(player,tool,options);
+    }
+
+    /** Export only the derived states. Never move tile data to a different block. */
+    public static ArrayList<StatePos> export(ServerPlayer player,ItemStack stack,ArrayList<StatePos> source) {
+        if (!(stack.getItem() instanceof BuildersMultitool) || MultitoolState.getActiveMode(stack)!=MultitoolMode.COPY_PASTE
+                || ExtraConfig.PLAN_LIMIT.get()==0) return source;
+        WorkshopOptions settings=new WorkshopOptions(Platform.read(stack,"BGEWorkshop1_copy_paste_settings"));
+        if (settings.number("export",0,0,1)==0) return source;
+        if (source.size()>ExtraConfig.maxCopyVolume()) throw new IllegalArgumentException("Template exceeds server limit");
+        Materials rules=new Materials(settings,player,stack);
+        ArrayList<StatePos> result=new ArrayList<>(source.size());
+        for (StatePos entry:source) {
+            var state=entry.state.isAir()?entry.state:rules.resolve(entry.state,entry.pos);
+            if (state!=entry.state && (entry.state.hasBlockEntity() || state.hasBlockEntity()))
+                throw new IllegalArgumentException("Cannot remap block entities");
+            result.add(new StatePos(state,entry.pos));
+        }
+        return result;
+    }
+
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        var root=Commands.literal("bge").executes(c -> {
+            c.getSource().getPlayerOrException().sendSystemMessage(Component.literal(
+                "Copy "+ExtraConfig.maxCopyVolume()+" • Cut "+ExtraConfig.maxCutVolume()+" • Native range "+ExtraConfig.NATIVE_RANGE.get()
+                +" • "+Platform.CONFIG_PATH+" • Workshop "+ExtraConfig.PLAN_LIMIT.get()+" • /bge set shape=cone size=7,5,7 → /bge preview → /bge confirm"));
+            return 1;
+        });
+        for (String name:List.of("show","reset","set","save","load","anchor","clear","preview","confirm","undo","redo","finish")) {
+            var node=Commands.literal(name).executes(c->run(c.getSource().getPlayerOrException(),name,""));
+            if (Set.of("set","save","load","anchor").contains(name))
+                node.then(Commands.argument("options",StringArgumentType.greedyString()).executes(c ->
+                        run(c.getSource().getPlayerOrException(),name,StringArgumentType.getString(c,"options"))));
+            root.then(node);
+        }
+        dispatcher.register(root);
+    }
+
+    static int run(ServerPlayer p,String name,String args) {
+        try {
+            if (ExtraConfig.PLAN_LIMIT.get()==0) throw new IllegalArgumentException("Workshop disabled");
+            if (name.equals("reset") && p.getMainHandItem().getItem() instanceof BuildersMultitool) {
+                var stack=p.getMainHandItem();
+                String key="BGEWorkshop1_"+MultitoolState.getActiveMode(stack).serializedName()+"_";
+                Platform.write(stack,key+"settings","");
+                Platform.write(stack,key+"anchor","");
+            }
+            new Workshop(p).execute(name,args);
+            return 1;
+        } catch (IllegalArgumentException | ArithmeticException error) {
+            p.sendSystemMessage(Component.literal("Workshop: "+error.getMessage()));
+            return 0;
+        }
+    }
+
+    private void say(String text) { player.sendSystemMessage(Component.literal(text)); }
+    private String read(String key) { return Platform.read(tool,prefix+key); }
+    private void write(String key,String value) { Platform.write(tool,prefix+key,value); session.pending=null; }
+
+    private void execute(String action,String args) {
+        switch(action) {
+            case "set","load" -> {
+                if (action.equals("set") && args.isBlank()) throw new IllegalArgumentException("Provide one or more key=value options");
+                String value=action.equals("set")?options.encode()+" "+args:read("preset"+WorkshopOptions.bounded(args,1,8));
+                if (value.isEmpty()) throw new IllegalArgumentException("Empty preset");
+                WorkshopOptions next=new WorkshopOptions(value);
+                new Materials(next,player,tool);
+                if(mode!=MultitoolMode.COPY_PASTE) next.geometry(ExtraConfig.PLAN_LIMIT.get());
+                if(action.equals("load")) restoreTools("preset"+Integer.parseInt(args));
+                write("settings",next.encode());
+                say(next.encode());
+            }
+            case "reset","show" -> say(options.encode()+" • anchor "+read("anchor")+" • undo "+session.undo.size()+" • redo "+session.redo.size());
+            case "save" -> {
+                String slot="preset"+WorkshopOptions.bounded(args,1,8);
+                var modifiers=MultitoolState.getLiveModifiers(tool);
+                StringJoiner values=new StringJoiner(",");
+                for(int i=0;i<LiveModifiers.FIELDS;i++) values.add(Integer.toString(modifiers.value(i)));
+                write(slot+"mods",values.toString());
+                write(slot+"mode",GadgetNBT.getMode(tool).getId().toString());
+                write(slot+"range",Integer.toString(GadgetNBT.getToolRange(tool)));
+                write(slot+"mirrors",(MultitoolState.isLiveMirrorHorizontal(tool)?"1":"0")+(MultitoolState.isLiveMirrorVertical(tool)?"1":"0"));
+                write(slot,options.encode());
+                say("Saved "+mode+" preset "+args);
+            }
+            case "anchor" -> {
+                BlockPos pos=args.isEmpty()?target():BlockPos.containing(player.getEyePosition().add(
+                        player.getLookAngle().scale(WorkshopOptions.bounded(args,1,128))));
+                if(!blueprint.available(pos)) throw new IllegalArgumentException("Anchor unavailable");
+                write("anchor",dimension+";"+pos.getX()+","+pos.getY()+","+pos.getZ());
+                say("Anchor "+pos);
+            }
+            case "clear" -> { write("anchor",""); say("Anchor cleared"); }
+            case "confirm" -> {
+                Preview pending=session.pending;
+                session.pending=null;
+                if (pending==null || world.getGameTime()>pending.expiry() || !pending.settings().equals(options.encode())
+                        || pending.offhand()!=player.getOffhandItem().getItem()) throw new IllegalArgumentException("Preview again");
+                review(pending.action(),pending);
+            }
+            default -> review(action,null);
+        }
+    }
+
+    private void restoreTools(String slot) {
+        if (read(slot+"mods").isEmpty()) return;
+        String encoded=read(slot+"mods");
+        if (encoded.length()>100) throw new IllegalArgumentException("Invalid modifier preset");
+        LiveModifiers modifiers=LiveModifiers.from(Arrays.stream(encoded.split(",")).mapToInt(Integer::parseInt).toArray());
+        int range=WorkshopOptions.bounded(read(slot+"range"),1,64);
+        String mirrors=read(slot+"mirrors");
+        if (!mirrors.matches("[01]{2}")) throw new IllegalArgumentException("Invalid mirror preset");
+        BuildersMultitool item=(BuildersMultitool)tool.getItem();
+        GadgetModes.INSTANCE.getModesForGadget(item.target(tool)).stream()
+                .filter(m->m.getId().toString().equals(read(slot+"mode"))).findFirst()
+                .ifPresent(m->item.selectGadgetMode(tool,m.getId()));
+        GadgetNBT.setToolRange(tool,Math.min(range,ExtraConfig.multitoolMaxRange()));
+        MultitoolState.setLiveModifiers(tool,modifiers);
+        if (MultitoolState.isLiveMirrorHorizontal(tool)!=(mirrors.charAt(0)=='1')) MultitoolState.toggleLiveMirror(tool,false);
+        if (MultitoolState.isLiveMirrorVertical(tool)!=(mirrors.charAt(1)=='1')) MultitoolState.toggleLiveMirror(tool,true);
+    }
+
+    private BlockPos target() {
+        var hit=VectorHelper.getLookingAt(player,tool);
+        if (hit.getType()!=HitResult.Type.BLOCK) throw new IllegalArgumentException("Aim at a block or use /bge anchor 5");
+        return mode==MultitoolMode.BUILD || mode==MultitoolMode.COPY_PASTE
+                ? hit.getBlockPos().relative(hit.getDirection()):hit.getBlockPos();
+    }
+
+    private BlockPos origin(boolean finish) {
+        String saved=read("anchor");
+        BlockPos anchor;
+        if (saved.isEmpty()) {
+            if (finish) {
+                var hit=VectorHelper.getLookingAt(player,tool);
+                if (hit.getType()!=HitResult.Type.BLOCK) throw new IllegalArgumentException("Aim at the surface to finish");
+                anchor=hit.getBlockPos();
+            } else anchor=target();
+        }
+        else {
+            if (!saved.startsWith(dimension+";")) throw new IllegalArgumentException("Different dimension. Clear anchor.");
+            anchor=Blueprint.block(WorkshopOptions.vector(saved.substring(dimension.length()+1),-30000000,30000000));
+        }
+        int grid=options.number("grid",1,1,128);
+        BlockPos base=options.number("relative",0,0,1)==1?anchor:BlockPos.ZERO;
+        BlockPos shifted=anchor.offset(Blueprint.block(WorkshopOptions.vector(options.get("offset","0,0,0"),-128,128)));
+        String locks=options.get("lock","");
+        if (!locks.matches("[xyz]{0,3}")) throw new IllegalArgumentException("Lock x, y and/or z");
+        BlockPos result=new BlockPos(locks.contains("x")?anchor.getX():Geometry.snap(shifted.getX(),base.getX(),grid),
+                locks.contains("y")?anchor.getY():Geometry.snap(shifted.getY(),base.getY(),grid),
+                locks.contains("z")?anchor.getZ():Geometry.snap(shifted.getZ(),base.getZ(),grid));
+        if(!blueprint.available(result)) throw new IllegalArgumentException("Origin unavailable or outside reach");
+        return result;
+    }
+
+    private void review(String action,Preview pending) {
+        if (ServerTickHandler.gadgetWorking(GadgetNBT.getUUID(tool))) throw new IllegalArgumentException("Wait for the previous job");
+        boolean finish=action.equals("finish"),undo=action.equals("undo"),redo=action.equals("redo");
+        if (pending==null) {
+            if(session.lastPreview>=0 && world.getGameTime()-session.lastPreview<5) throw new IllegalArgumentException("Wait a moment");
+            session.lastPreview=world.getGameTime();
+            session.pending=null;
+        }
+        List<Change> changes;
+        if (undo || redo) {
+            var history=undo?session.undo:session.redo;
+            if (history.isEmpty()) throw new IllegalArgumentException("Empty "+action+" history");
+            changes=undo?history.peek().stream().map(Change::reverse).toList():history.peek();
+            for(Change c:changes) if(!blueprint.available(c.pos()) || world.getBlockState(c.pos())!=c.before()
+                    || !GadgetUtils.isValidBlockState(c.before(),world,c.pos())
+                    || (!c.after().isAir() && !GadgetUtils.isValidBlockState(c.after(),world,c.pos())))
+                throw new IllegalArgumentException("History conflict at "+c.pos());
+        } else changes=blueprint.plan(origin(finish),finish);
+        if (changes.size()>ExtraConfig.PLAN_LIMIT.get() || (finish && changes.size()>ExtraConfig.BULK_LIMIT.get()))
+            throw new IllegalArgumentException("Reduce selection to fit server limit");
+        if (pending!=null && !changes.equals(pending.changes())) throw new IllegalArgumentException("Plan changed. Preview again.");
+        if (pending==null) {
+            blueprint.filtered.stream().limit(32).forEach(p->Platform.mark(world,player,p,ParticleTypes.SMOKE));
+            blueprint.conflicts.stream().limit(32).filter(blueprint::available).forEach(p->Platform.mark(world,player,p,ParticleTypes.FLAME));
+            say(action+" • "+changes.size()+" affected • "+blueprint.filtered.size()+" filtered • "+blueprint.conflicts.size()+" conflicts");
+        }
+        if(changes.isEmpty()) throw new IllegalArgumentException("No targets. Check material, profile and mask.");
+        if (!finish && !resources(changes,pending==null)) throw new IllegalArgumentException("Missing materials or FE");
+        if (pending==null) {
+            int stride=Math.max(1,(changes.size()+191)/192);
+            for(int i=0;i<changes.size();i+=stride) Platform.mark(world,player,changes.get(i).pos(),ParticleTypes.HAPPY_VILLAGER);
+            session.pending=new Preview(action,changes,world.getGameTime()+400,player.getOffhandItem().getItem(),options.encode());
+            say("Confirm within 20 seconds with /bge confirm");
+            return;
+        }
+        if (finish) {
+            say("Used offhand tool at "+Finishing.run(player,changes)+" positions");
+            return;
+        }
+        Session owner=session;
+        UUID id=submit(changes);
+        WorkshopQueue.track(id,changes,completed->record(owner,undo,redo,completed));
+        say("Queued "+action+" - "+changes.size()+" positions");
+    }
+
+    private static void record(Session owner,boolean undo,boolean redo,List<Change> completed) {
+        Deque<List<Change>> from=undo?owner.undo:owner.redo;
+        Deque<List<Change>> to=undo?owner.redo:owner.undo;
+        if (undo || redo) {
+            Set<BlockPos> done=new HashSet<>();
+            for (Change c:completed) done.add(c.pos());
+            List<Change> skipped=from.pop().stream().filter(c->!done.contains(c.pos())).toList();
+            if (!skipped.isEmpty()) from.push(skipped);
+        } else owner.redo.clear();
+        to.push(undo?completed.stream().map(Change::reverse).toList():completed);
+        int cells=0;
+        for(var batch:to) cells+=batch.size();
+        while(to.size()>ExtraConfig.HISTORY_DEPTH.get() || cells>65536) cells-=to.removeLast().size();
+    }
+
+    private boolean resources(List<Change> changes,boolean show) {
+        long energy=player.isCreative()?0:(long)BuildingUtils.getEnergyCost(tool)*changes.size();
+        Map<Item,Integer> counts=new LinkedHashMap<>();
+        Map<Item,Integer> availableCounts=new HashMap<>();
+        Set<BlockPos> shortfall=new LinkedHashSet<>();
+        for(Change c:changes) if(!c.after().isAir()) {
+            List<ItemStack> cost=GadgetUtils.getDropsForBlockState(world,c.pos(),c.after(),player);
+            if(!player.isCreative() && (cost.isEmpty() || cost.stream().anyMatch(ItemStack::isEmpty)))
+                throw new IllegalArgumentException("Unsupported survival material at "+c.pos());
+            for(ItemStack item:cost) {
+                Item type=item.getItem();
+                int required=counts.merge(type,item.getCount(),Math::addExact);
+                if (show && !player.isCreative() && shortfall.size()<32
+                        && required>availableCounts.computeIfAbsent(type,player.getInventory()::countItem))
+                    shortfall.add(c.pos());
+            }
+        }
+        if (counts.size()>128) throw new IllegalArgumentException("At most 128 material types");
+        if (show) {
+            say(energy+" FE • "+counts.size()+" material types");
+            counts.forEach((item,count)->{
+                int carried=player.getInventory().countItem(item);
+                say(count+" × "+BuiltInRegistries.ITEM.getKey(item)
+                        +(player.isCreative() || carried>=count?"":" (short "+(count-carried)+" in inventory)"));
+            });
+        }
+        if (player.isCreative()) return true;
+        var bound=GadgetNBT.getBoundPos(tool);
+        int side=bound==null?-1:Platform.boundSide(tool);
+        if(side < -1 || side>=Direction.values().length) throw new IllegalArgumentException("Invalid inventory binding");
+        var needed=new ArrayList<ItemStack>();
+        counts.forEach((k,v)->needed.add(new ItemStack(k,v)));
+        boolean stocked=needed.isEmpty() ||
+                BuildingUtils.removeStacksFromInventory(player,needed,true,bound,side<0?null:Direction.values()[side]);
+        if (show && !stocked) {
+            shortfall.forEach(pos->Platform.mark(world,player,pos,ParticleTypes.END_ROD));
+            say("White sparks mark inventory shortfalls before linked storage");
+        }
+        if (energy>BuildingUtils.getEnergyStored(tool)) {
+            say("Insufficient charge for "+energy+" FE");
+            return false;
+        }
+        return stocked;
+    }
+
+    private UUID submit(List<Change> changes) {
+        // Absolute positions and zero origin keep both protection queries and the tick queue on the same cell.
+        ArrayList<StatePos> states=new ArrayList<>();
+        for(Change c:changes) states.add(new StatePos(c.after(),c.pos()));
+        Change first=changes.get(0);
+        if(first.after().isAir()) return BuildingUtils.removeTickHandler(world,player,
+                changes.stream().map(Change::pos).toList(),!player.isCreative(),false,tool);
+        if(first.before().isAir()) return BuildingUtils.build(world,player,states,BlockPos.ZERO,tool,true);
+        return BuildingUtils.exchange(world,player,states,BlockPos.ZERO,tool,true,true);
+    }
+}

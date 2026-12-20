@@ -43,6 +43,7 @@
   "buildinggadgetsextra.multitool.action.cut": "Cut",
   "buildinggadgetsextra.multitool.mode.destruction": "Destruction",
   "buildinggadgetsextra.multitool.active": "Active tool: %s",
+  "buildinggadgetsextra.workshop.hint": "Press F6 in the tool wheel for shapes and templates",
   "buildinggadgetsextra.multitool.menu": "Select Tool",
   "buildinggadgetsextra.multitool.back": "Back",
   "buildinggadgetsextra.multitool.configure_destruction": "Configure Destruction"

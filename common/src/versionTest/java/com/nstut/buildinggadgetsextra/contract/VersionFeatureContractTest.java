@@ -87,8 +87,15 @@ class VersionFeatureContractTest {
     void mixinsMetadataAndAssetsArePackagedForThisPort() throws Exception {
         String mixins = read(module.resolve("src/main/resources/buildinggadgetsextra.mixins.json"));
         contains(mixins, "ModeRadialMenuMixin", "client radial mixin registration");
-        contains(mixins, legacyCut ? "VanillaTemplateAccessor" : "StructureTemplateAccessor",
-                "vanilla structure accessor registration");
+        if ("forge".equals(System.getProperty("bge.loader"))) {
+            String at = read(module.resolve("src/main/resources/META-INF/accesstransformer.cfg"));
+            contains(at, legacyCut ? "Template field_204769_a" : "StructureTemplate f_74482_", "palette access");
+            contains(at, legacyCut ? "Template field_186272_c" : "StructureTemplate f_74484_", "size access");
+            org.junit.jupiter.api.Assertions.assertFalse(mixins.contains(legacyCut ? "VanillaTemplateAccessor" : "StructureTemplateAccessor"));
+        } else {
+            contains(mixins, "StructureTemplateAccessor",
+                    "vanilla structure accessor registration");
+        }
 
         Path commonResources = module.getParent().resolve("common/src/main/resources").normalize();
         assertTrue(Files.isRegularFile(commonResources.resolve("logo.png")), label("shared mod logo"));

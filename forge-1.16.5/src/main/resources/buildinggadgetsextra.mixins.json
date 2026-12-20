@@ -17,8 +17,7 @@
     "GadgetExchangerMixin",
     "GadgetUtilsMultitoolRangeMixin",
     "TemplateAccessor",
-    "VanillaPaletteAccessor",
-    "VanillaTemplateAccessor"
+    "VanillaPaletteAccessor"
   ],
   "client": [
     "LegacyBuildRenderMixin",

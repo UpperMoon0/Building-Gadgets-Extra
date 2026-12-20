@@ -1,0 +1,161 @@
+package com.nstut.buildinggadgetsextra.workshop;
+
+import com.direwolf20.buildinggadgets2.setup.Registration;
+import com.direwolf20.buildinggadgets2.common.events.ServerTickHandler;
+import com.direwolf20.buildinggadgets2.common.events.ServerBuildList;
+import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
+import com.direwolf20.buildinggadgets2.util.GadgetNBT;
+import com.nstut.buildinggadgetsextra.common.MultitoolMode;
+import com.nstut.buildinggadgetsextra.item.BuildersMultitool;
+import com.nstut.buildinggadgetsextra.setup.ExtraConfig;
+import com.nstut.buildinggadgetsextra.setup.ExtraRegistration;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import java.util.function.BiFunction;
+
+public final class WorkshopChecks {
+    public static void plan(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player) {
+        ItemStack stack=new ItemStack(ExtraRegistration.BUILDERS_MULTITOOL.get());
+        BuildersMultitool tool=(BuildersMultitool)stack.getItem();
+        tool.selectTool(stack,MultitoolMode.BUILD);
+        player.setItemInHand(InteractionHand.MAIN_HAND,stack);
+        BlockPos start=helper.absolutePos(new BlockPos(1,3,1));
+        player.setPos(start.getX()+0.5,start.getY()+1,start.getZ()+0.5);
+        for(int i=0;i<4;i++) helper.getLevel().setBlockAndUpdate(start.offset(i,0,0),Blocks.AIR.defaultBlockState());
+        String profile="BGEWorkshop1_"+MultitoolMode.BUILD.serializedName()+"_";
+        helper.assertTrue(Workshop.run(player,"set","size=2,1,1 palette=stone mask=air")==1,
+                "Server must accept a valid profile");
+        String original=Platform.read(stack,profile+"settings");
+        helper.assertTrue(original.contains("palette=stone") && Workshop.run(player,"save","8")==1,
+                "Preset must save the active settings");
+        helper.assertTrue(Workshop.run(player,"set","grid=0")==0 && Workshop.run(player,"anchor","129")==0
+                && Workshop.run(player,"set","mask="+String.join("|",java.util.Collections.nCopies(17,"air")))==0
+                && original.equals(Platform.read(stack,profile+"settings")),"Invalid overrides must leave settings intact");
+        helper.assertTrue(Workshop.run(player,"reset","")==1 && Platform.read(stack,profile+"settings").isEmpty(),
+                "Reset returns to pack defaults");
+        helper.assertTrue(Workshop.run(player,"load","8")==1 && original.equals(Platform.read(stack,profile+"settings")),
+                "Preset must survive resetting the profile");
+        Workshop.run(player,"reset","");
+        var opts=new com.nstut.buildinggadgetsextra.common.planner.WorkshopOptions(
+                "shape=line size=3,1,1 repeat=2 step=1,0,0 palette=oak_planks variant=stairs properties=facing:east,half:top mask=air&!stone connected=1");
+        var planner=new Blueprint(player,stack,opts);
+        var changes=planner.plan(start,false);
+        helper.assertTrue(changes.size()==4,"Overlap must be deduplicated before assignment, got "+changes.size());
+        helper.assertTrue(changes.equals(new Blueprint(player,stack,opts).plan(start,false)),"Preview must match repeated server plan");
+        helper.assertTrue(!planner.available(start.offset(10000,0,0)),"Reject distant anchors");
+        var stairs=changes.get(0).after();
+        helper.assertTrue(stairs.is(Blocks.OAK_STAIRS),"Family lookup");
+        var rules=new Materials(new com.nstut.buildinggadgetsextra.common.planner.WorkshopOptions(
+                "remap=oak_stairs>spruce_stairs mask=stone|state:half=top"),player,stack);
+        var remapped=rules.resolve(stairs,start);
+        helper.assertTrue(remapped.is(Blocks.SPRUCE_STAIRS) && rules.accepts(stairs,remapped)
+                && remapped.getValue(net.minecraft.world.level.block.StairBlock.FACING)==net.minecraft.core.Direction.EAST,
+                "Remapping must retain orientation and half");
+        helper.getLevel().setBlockAndUpdate(start.offset(1,0,0),Blocks.STONE.defaultBlockState());
+        helper.assertTrue(new Blueprint(player,stack,opts).plan(start,false).size()==1,"Connected mask cannot cross a filtered cell");
+        helper.assertTrue(changes.get(0).reverse().reverse().equals(changes.get(0)),"History is reversible");
+        java.util.UUID id=java.util.UUID.randomUUID();
+        java.util.List<Blueprint.Change> written=new java.util.ArrayList<>();
+        try {
+            for (var c:changes) ServerTickHandler.addToMap(id,new StatePos(c.after(),c.pos()),helper.getLevel(),
+                    GadgetNBT.getRenderTypeByte(stack),player,false,false,stack,ServerBuildList.BuildType.BUILD,true,BlockPos.ZERO);
+            WorkshopQueue.track(id,changes,written::addAll);
+            var job=ServerTickHandler.buildMap.get(id);
+            // Replace one queued cell with another replaceable state. BG2 alone would overwrite it.
+            helper.getLevel().setBlockAndUpdate(start.offset(1,0,0),Blocks.WATER.defaultBlockState());
+            for(int i=0;i<4;i++) ServerTickHandler.build(job,player);
+            helper.assertTrue(helper.getLevel().getBlockState(start.offset(1,0,0)).is(Blocks.WATER),"Queued edit overwrote a diverged cell");
+            helper.assertTrue(written.size()==3 && !written.contains(changes.get(1)),"Undo must only include submitted render transitions");
+        } finally {
+            ServerTickHandler.buildMap.remove(id);
+            for (var c:changes) helper.getLevel().setBlockAndUpdate(c.pos(),Blocks.AIR.defaultBlockState());
+        }
+        player.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(net.minecraft.world.item.Items.IRON_AXE));
+        helper.assertTrue(Finishing.allowed(player,Blocks.OAK_LOG.defaultBlockState())
+                && !Finishing.allowed(player,Blocks.CHEST.defaultBlockState()),"Finishing whitelist");
+        var tools=java.util.List.of(Items.IRON_AXE,Items.IRON_HOE,Items.IRON_SHOVEL);
+        var results=java.util.List.of(Blocks.STRIPPED_OAK_LOG,Blocks.FARMLAND,Blocks.DIRT_PATH);
+        for(int i=0;i<tools.size();i++) {
+            var initial=(i==0?Blocks.OAK_LOG:Blocks.DIRT).defaultBlockState();
+            helper.getLevel().setBlockAndUpdate(start,initial);
+            helper.getLevel().setBlockAndUpdate(start.above(),Blocks.AIR.defaultBlockState());
+            ItemStack hand=new ItemStack(tools.get(i));
+            player.setItemInHand(InteractionHand.OFF_HAND,hand);
+            var batch=java.util.List.of(new Blueprint.Change(start,initial,initial));
+            helper.assertTrue(Finishing.run(player,batch)==1 && helper.getLevel().getBlockState(start).is(results.get(i)),
+                    "Expected vanilla finishing with "+tools.get(i));
+            helper.assertTrue(Finishing.run(player,batch)==0,"Do not reuse stale finishing plan");
+            helper.assertTrue(player.isCreative() || hand.getDamageValue()==1,"Survival finishing charges durability once");
+        }
+        helper.getLevel().setBlockAndUpdate(start,Blocks.AIR.defaultBlockState());
+        player.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+        player.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
+    }
+
+    public static void copyAndRange(GameTestHelper helper, Player player, BiFunction<BlockPos,BlockPos,AABB> areaFactory) {
+        int previous = ExtraConfig.MAX_COPY_VOLUME.get();
+        String expectedLimit = System.getenv("BGE_TEST_COPY_LIMIT");
+        if (expectedLimit != null) helper.assertTrue(ExtraConfig.maxCopyVolume()==Integer.parseInt(expectedLimit),
+                "Initial loaded server copy limit must match the on-disk fixture");
+        int previousCut = ExtraConfig.MAX_CUT_VOLUME.get();
+        int previousRange = ExtraConfig.NATIVE_RANGE.get();
+        try {
+            for (var item : new net.minecraft.world.item.Item[]{Registration.Building_Gadget.get(), Registration.Exchanging_Gadget.get()}) {
+                ItemStack nativeTool = new ItemStack(item);
+                ExtraConfig.NATIVE_RANGE.set(45);
+                GadgetNBT.setToolRange(nativeTool, 42);
+                helper.assertTrue(GadgetNBT.getToolRange(nativeTool) == 42, "native range override");
+                ExtraConfig.NATIVE_RANGE.set(15);
+                helper.assertTrue(GadgetNBT.getToolRange(nativeTool) == 15, "restored native cap");
+            }
+            ExtraConfig.MAX_CUT_VOLUME.set(0);
+            ItemStack nativeCopy = new ItemStack(com.direwolf20.buildinggadgets2.setup.Registration.CopyPaste_Gadget.get());
+            ItemStack multitool = new ItemStack(ExtraRegistration.BUILDERS_MULTITOOL.get());
+            ((BuildersMultitool) multitool.getItem()).selectTool(multitool, MultitoolMode.COPY_PASTE);
+            for (ItemStack stack : new ItemStack[]{nativeCopy, multitool}) {
+                player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+                // Above world height: a large all-air selection without loading extra chunks.
+                BlockPos start = new BlockPos(0, 1000, 0);
+                GadgetNBT.setCopyStartPos(stack, start);
+                GadgetNBT.setCopyEndPos(stack, start.offset(120, 120, 10));
+                // Use this version's native box semantics to measure the regression fixture.
+                var area = areaFactory.apply(start, GadgetNBT.getCopyEndPos(stack));
+                int expected = (int) BlockPos.betweenClosedStream(area).count();
+                BlockPos last = BlockPos.betweenClosedStream(area).reduce((a, b) -> b.immutable()).orElseThrow().subtract(start);
+                helper.assertTrue(expected > 100_000 && expected < 1_000_000, "fixture must cross the old cap");
+                com.direwolf20.buildinggadgets2.util.modes.Copy copy = new com.direwolf20.buildinggadgets2.util.modes.Copy();
+                ExtraConfig.MAX_COPY_VOLUME.set(100_000);
+                helper.assertTrue(copy.collectWorld(net.minecraft.core.Direction.UP, player, start,
+                        Blocks.AIR.defaultBlockState()).isEmpty(), "default cap must reject this large air selection");
+                ExtraConfig.MAX_COPY_VOLUME.set(1_000_000);
+                helper.assertTrue(copy.collectWorld(net.minecraft.core.Direction.UP, player, start,
+                        Blocks.AIR.defaultBlockState()).size()==expected, "one-million configuration must accept this selection");
+                ExtraConfig.MAX_COPY_VOLUME.set(expected);
+                helper.assertTrue(ExtraConfig.maxCutVolume() == expected, "unset Cut follows Copy");
+                ExtraConfig.MAX_CUT_VOLUME.set(12345);
+                helper.assertTrue(ExtraConfig.maxCutVolume() == 12345, "explicit Cut cap");
+                ExtraConfig.MAX_CUT_VOLUME.set(0);
+                var copied = copy.collectWorld(net.minecraft.core.Direction.UP, player, start, Blocks.AIR.defaultBlockState());
+                helper.assertTrue(copied.size() == expected, "configured cap must accept every position including air, got " + copied.size());
+                helper.assertTrue(copied.stream().allMatch(entry -> entry.state.isAir()), "air entries must be preserved");
+                helper.assertTrue(copied.stream().anyMatch(entry -> entry.pos.equals(BlockPos.ZERO))
+                        && copied.stream().anyMatch(entry -> entry.pos.equals(last)),
+                        "relative selection bounds must be preserved");
+                ExtraConfig.MAX_COPY_VOLUME.set(expected - 1);
+                helper.assertTrue(copy.collectWorld(net.minecraft.core.Direction.UP, player, start,
+                        Blocks.AIR.defaultBlockState()).isEmpty(), "lowering the server cap must reject existing selections");
+            }
+        } finally {
+            ExtraConfig.MAX_CUT_VOLUME.set(previousCut);
+            ExtraConfig.NATIVE_RANGE.set(previousRange);
+            ExtraConfig.MAX_COPY_VOLUME.set(previous);
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        }
+    }
+}

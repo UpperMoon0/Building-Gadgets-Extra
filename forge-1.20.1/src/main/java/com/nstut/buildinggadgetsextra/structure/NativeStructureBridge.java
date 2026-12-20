@@ -17,7 +17,6 @@ import com.nstut.buildinggadgetsextra.setup.ExtraConfig;
 import com.nstut.buildinggadgetsextra.item.BuildersMultitool;
 import com.nstut.buildinggadgetsextra.item.MultitoolState;
 import com.nstut.buildinggadgetsextra.mixin.StructurePaletteInvoker;
-import com.nstut.buildinggadgetsextra.mixin.StructureTemplateAccessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
@@ -52,6 +51,12 @@ public final class NativeStructureBridge {
             message(player, ExtraConstants.NO_TEMPLATE);
             return null;
         }
+        try {
+            source = com.nstut.buildinggadgetsextra.workshop.Workshop.export(player, gadget, source);
+        } catch (IllegalArgumentException invalid) {
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("Workshop export: " + invalid.getMessage()));
+            return null;
+        }
         int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
         int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
         for (StatePos entry : source) {
@@ -68,9 +73,8 @@ public final class NativeStructureBridge {
             blocks.add(new StructureTemplate.StructureBlockInfo(entry.pos.offset(-minX, -minY, -minZ), entry.state, tag));
         }
         StructureTemplate template = new StructureTemplate();
-        StructureTemplateAccessor accessor = (StructureTemplateAccessor) (Object) template;
-        accessor.buildingGadgetsExtra$getPalettes().add(StructurePaletteInvoker.buildingGadgetsExtra$create(blocks));
-        accessor.buildingGadgetsExtra$setSize(new BlockPos(maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1));
+        template.palettes.add(StructurePaletteInvoker.buildingGadgetsExtra$create(blocks));
+        template.size = new BlockPos(maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1);
         template.setAuthor(player.getGameProfile().getName());
         try {
             ByteArrayOutputStream output = new ByteArrayOutputStream();
@@ -99,8 +103,7 @@ public final class NativeStructureBridge {
             message(player, ExtraConstants.STRUCTURE_LOAD_FAILED, name);
             return;
         }
-        StructureTemplateAccessor accessor = (StructureTemplateAccessor) (Object) template;
-        if (accessor.buildingGadgetsExtra$getPalettes().isEmpty()
+        if (template.palettes.isEmpty()
                 || template.getSize().getX() <= 0 || template.getSize().getY() <= 0 || template.getSize().getZ() <= 0) {
             message(player, ExtraConstants.STRUCTURE_LOAD_FAILED, name);
             return;
@@ -114,7 +117,7 @@ public final class NativeStructureBridge {
             return;
         }
 
-        List<StructureTemplate.StructureBlockInfo> paletteBlocks = accessor.buildingGadgetsExtra$getPalettes().get(0).blocks();
+        List<StructureTemplate.StructureBlockInfo> paletteBlocks = template.palettes.get(0).blocks();
         if (!StructureLimits.validPaletteEntryCount(paletteBlocks.size(), volume, ExtraConfig.maxCopyVolume())) {
             message(player, ExtraConstants.STRUCTURE_TOO_LARGE, name);
             return;

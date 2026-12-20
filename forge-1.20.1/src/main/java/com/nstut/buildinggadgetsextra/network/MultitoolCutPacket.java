@@ -32,7 +32,6 @@ import java.util.function.Supplier;
 
 public final class MultitoolCutPacket {
     private static final int MAX_AXIS = 500;
-    private static final int MAX_BLOCKS = 100_000;
 
     public static void encode(MultitoolCutPacket packet, FriendlyByteBuf buffer) {}
     public static MultitoolCutPacket decode(FriendlyByteBuf buffer) { return new MultitoolCutPacket(); }
@@ -61,8 +60,9 @@ public final class MultitoolCutPacket {
         AABB area = new AABB(start, end);
         if (!validSize(player, area)) return;
         long selected = BlockPos.betweenClosedStream(area).count();
-        if (selected > MAX_BLOCKS) {
-            player.displayClientMessage(Component.translatable("buildinggadgets2.messages.areatoolarge", MAX_BLOCKS, selected), false);
+        int cutLimit = com.nstut.buildinggadgetsextra.setup.ExtraConfig.maxCutVolume();
+        if (selected > cutLimit) {
+            player.displayClientMessage(Component.translatable("buildinggadgets2.messages.areatoolarge", cutLimit, selected), false);
             return;
         }
 

@@ -428,6 +428,10 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
     }
     private static final class LegacyAction { final String translation, icon, namespace; LegacyAction(String translation, String icon, String namespace){this.translation=translation;this.icon=icon;this.namespace=namespace;} LegacyAction(String translation, String icon){this(translation, icon, "buildinggadgets");} }
     @Override public boolean keyPressed(int key,int scan,int modifiers) {
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_F6) {
+            navigate(() -> Minecraft.getInstance().setScreen(new LegacyWorkshopScreen()));
+            return true;
+        }
         if(key==257 && inlineModifiers!=null && inlineModifiers.enter()) return true;
         return super.keyPressed(key,scan,modifiers);
     }

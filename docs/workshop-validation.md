@@ -1,0 +1,33 @@
+# Workshop reference and regression notes
+
+## Reported behavior
+
+- [GitHub #25](https://github.com/UpperMoon0/Building-Gadgets-Extra/issues/25) and [attached log](https://mclo.gs/5ARtmsc) identify aliasing of the non-private StructureTemplate field f_74482_ during startup. Forge now widens the fields with an access transformer and reads them directly. The packaged mixin check rejects the previous accessor. This removes that alias path. Confirm Project Infinity with Radium separately.
+- [CurseForge discussion](https://www.curseforge.com/minecraft/mc-mods/build-gadgets-extra/comments) reports a native range ceiling and a 100,000 ceiling after configuring one million. Check the effective server settings with /bge. Test native and Multitool Copy, then Cut independently. A value in the wrong config location and an upstream Cut constant can both matter. The reporter's active config and gadget were unavailable.
+- The dependency floor check guards the earlier [version compatibility fix](https://github.com/UpperMoon0/Building-Gadgets-Extra/issues/23). A floor alone cannot establish behavioral compatibility with future versions.
+
+## Source checkpoints
+
+- [MC-Modding-Src](https://github.com/UpperMoon0/MC-Modding-Src/tree/2474fa0c367e1393f805dc6157dae207626e9387) provided vanilla StructureTemplate layout, ServerPlayerGameMode.useItemOn, ServerLevel, ItemStack and tool behavior. Cross-check Forge's generated mappings for the actual field names. The 1.20.1 palette and size use f_74482_ and f_74484_. The legacy pair is field_204769_a and field_186272_c.
+- [Building Gadgets 1](https://github.com/Direwolf20-MC/BuildingGadgets/tree/7f7921acc38cdf6eddaff0f5f9eccf0618ae0f64) supplies the legacy Config, GadgetBuilding and AbstractMode rules. Check against file 4552317.
+- Building Gadgets 2 sources for [1.20.1](https://github.com/Direwolf20-MC/BuildingGadgets2/tree/c4b347f9ce423f2c35cf291033f78def68033f58), [1.21.1](https://github.com/Direwolf20-MC/BuildingGadgets2/tree/11cd2efb2719e480018a81cfe5a05bd087cb1388) and [26.1.2](https://github.com/Direwolf20-MC/BuildingGadgets2/tree/31f3a1bdde70ad01cbd72ac4d76096c9c4af5b1e) provided Copy.collectWorld, GadgetCutPaste, GadgetNBT, ModeRadialMenu, EventKeyInput, BuildingUtils, ServerTickHandler and RenderBlockBE. The source branches can differ from the shipped versions. The pinned files 6850495, 9310471 and 9364350 supply the runtime fixtures. Their radial slider constants are doubles.
+
+## Coverage and follow-up
+
+Run common tests once. Run the shared version contracts on each port because their classpaths and packaged resources differ. Run the script tests, verify_bg2_dependency_contract.py and verify_copy_gui_mixin.py for each built JAR. Run runGameTestServer on each BG2 port. To prove the effective file setting, set maxCopyVolume to 1000000 at the path in the [guide](workshop.md) and export BGE_TEST_COPY_LIMIT=1000000 before running GameTests. The optional variable is an assertion only. It never configures the mod.
+
+CopyChecks shares native wire round trips and malformed input cases. WorkshopChecks exercises selection bounds, range, deterministic planning, connected masks, family selection, remapping, a changed cell in a live BG2 queue and vanilla finishing. The integrated client fixture opens the workshop and exercises upstream Copy and Cut. A passing screen-open check does not validate every button.
+
+The [roadmap](https://github.com/UpperMoon0/Building-Gadgets-Extra/issues/18) still needs acceptance work. Keep these cases open during pack testing.
+
+| Issues | Current scope and further checks |
+|---|---|
+| 4–6 | Palettes, shapes and masks act through workshop plans. Check modded inventories, mask composition and native right-click differences. |
+| 7 | In-memory workshop history records BG2 render transitions. Partial jobs and later neighbor changes need survival and multiplayer testing. No atomic inventory or FE rollback. |
+| 8–9 | Remaps, crop, trim, pivot and repeat derive from Copy. Expansion uses upstream controls. Air is skipped and Cut stays locked. Check waterlogged and modded states. |
+| 10–12 | Slots, sampled previews and explicit families are available. Verify restart, controller access, orientation and shortages against linked storage. No full ghost renderer or automatic variant cycle. |
+| 13 | Local name search, favorites and stamping. Rich metadata, dimension sorting and in-game rename, duplicate and delete controls remain open. |
+| 14–15 | Half ellipses, paths, Bézier curves, grid and locks use explicit preview. Arbitrary arc angles and continuous nudge previews remain open. |
+| 16–17 | Vanilla offhand use and reach-checked anchors. Confirm claims, modded tool opt-ins, durability exhaustion and dimension transitions on a real multiplayer server. Finishing has no reversal. |
+
+Forge 1.16.5 has a smaller BG1 feature set. See the guide before installing.

@@ -33,7 +33,6 @@ import java.util.UUID;
 
 public final class MultitoolCutHandler {
     private static final int MAX_AXIS = 500;
-    private static final int MAX_BLOCKS = 100_000;
 
     private MultitoolCutHandler() {
     }
@@ -57,8 +56,9 @@ public final class MultitoolCutHandler {
         AABB area = VecHelpers.aabbFromBlockPos(start, end);
         if (!validSize(player, area)) return;
         long selected = BlockPos.betweenClosedStream(area).count();
-        if (selected > MAX_BLOCKS) {
-            player.displayClientMessage(Component.translatable("buildinggadgets2.messages.areatoolarge", MAX_BLOCKS, selected), false);
+        int cutLimit = com.nstut.buildinggadgetsextra.setup.ExtraConfig.maxCutVolume();
+        if (selected > cutLimit) {
+            player.displayClientMessage(Component.translatable("buildinggadgets2.messages.areatoolarge", cutLimit, selected), false);
             return;
         }
 
