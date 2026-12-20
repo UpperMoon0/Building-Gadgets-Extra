@@ -103,7 +103,11 @@ public final class WorkshopScreen extends Screen {
                 button(0,6,2,"Server limits",()->run(""));
                 button(2,6,2,"Show settings",()->run("show"));
             }
-            case "Library" -> library();
+            case "Library" -> {
+                library();
+                button(0,7,4,"Check server upload permission",()->run("uploads"));
+                return;
+            }
         }
         button(0,7,2,"Preview undo",()->run("undo"));
         button(2,7,2,"Preview redo",()->run("redo"));

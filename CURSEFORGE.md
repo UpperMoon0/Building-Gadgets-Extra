@@ -54,6 +54,10 @@ Building Gadgets Extra works in singleplayer and multiplayer. For multiplayer, i
 
 The dependency ranges have no arbitrary upper bound. Use the artifact for the matching Minecraft and loader version; newer upstream versions are accepted by metadata but still require compatibility testing when upstream APIs change.
 
+### Server upload permissions
+
+Set `uploadPolicy=OPERATORS` in `config/buildinggadgetsextra-uploads.properties` on the server and restart to restrict .nbt imports to operators and optional moderator UUIDs. Use `DISABLED` to block all uploads. Without the file, uploads remain open. Check your access with `/bge uploads`. Exports remain available.
+
 ### Multitool workshop
 
 Open the Multitool wheel and press **F6**. On BG2, choose a shape, enter `size=7,5,7 shell=1`, press **Apply**, then **Preview plan**. Check the highlighted positions and server cost summary before confirming. **Filters** builds masks, **Tools** manages presets and stamp controls, and **Library** browses local templates. The ordinary right-click workflow remains available. On 1.16.5, the workshop supplies Build/Exchange shapes to BG1's preview and placement and includes the local library.

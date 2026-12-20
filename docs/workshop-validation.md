@@ -12,6 +12,14 @@
 - [Building Gadgets 1](https://github.com/Direwolf20-MC/BuildingGadgets/tree/7f7921acc38cdf6eddaff0f5f9eccf0618ae0f64) supplies the legacy Config, GadgetBuilding and AbstractMode rules. Check against file 4552317.
 - Building Gadgets 2 sources for [1.20.1](https://github.com/Direwolf20-MC/BuildingGadgets2/tree/c4b347f9ce423f2c35cf291033f78def68033f58), [1.21.1](https://github.com/Direwolf20-MC/BuildingGadgets2/tree/11cd2efb2719e480018a81cfe5a05bd087cb1388) and [26.1.2](https://github.com/Direwolf20-MC/BuildingGadgets2/tree/31f3a1bdde70ad01cbd72ac4d76096c9c4af5b1e) provided Copy.collectWorld, GadgetCutPaste, GadgetNBT, ModeRadialMenu, EventKeyInput, BuildingUtils, ServerTickHandler and RenderBlockBE. The source branches can differ from the shipped versions. The pinned files 6850495, 9310471 and 9364350 supply the runtime fixtures. Their radial slider constants are doubles.
 
+## Structure upload policy
+
+[Simply Speakers PR 39](https://github.com/UpperMoon0/Simply-Speakers/pull/39) at [6f01267](https://github.com/UpperMoon0/Simply-Speakers/tree/6f01267ef8f09f0a00eaec50a1881212d9ee5e92) supplied the MediaPolicy modes, per-chunk and publication checks and operator lookup. The 26.1.2 port follows PlayerList.isOp. Earlier ports use level 2. Extra also accepts explicitly listed staff UUIDs. The policy is server-only. No client role or config field is trusted.
+
+Use the [operators-only sample](buildinggadgetsextra-uploads.properties) in the server config directory. For restricted GameTest runs copy the sample to each BG2 port's run/config directory and set BGE_TEST_UPLOAD_POLICY=OPERATORS. The assertion checks the loaded policy. The environment variable grants no permissions. StructureUploadPolicyTest covers default, malformed and disabled policies, UUID exceptions and mid-transfer revocation using a PacketWeave registry with two senders. TransferRegressionContractTest verifies the guard locations across all ports.
+
+For multiplayer qualification, use two authenticated players and a known template. Confirm the regular user sees denied in /bge uploads and cannot replace their clipboard from either entry point. Confirm an operator can import. Remove operator status during a multi-chunk transfer, then check that the previous template stays intact. Repeat with the explicit staff list, DISABLED and the absent file. Confirm export still works.
+
 ## Coverage and follow-up
 
 Run common tests once. Run the shared version contracts on each port because their classpaths and packaged resources differ. Run the script tests, verify_bg2_dependency_contract.py and verify_copy_gui_mixin.py for each built JAR. Run runGameTestServer on each BG2 port. To prove the effective file setting, set maxCopyVolume to 1000000 at the path in the [guide](workshop.md) and export BGE_TEST_COPY_LIMIT=1000000 before running GameTests. The optional variable is an assertion only. It never configures the mod.

@@ -54,6 +54,7 @@ final class LegacyWorkshopScreen extends Screen {
             }
             button(1,6,1,"Open...",ClientStructureFiles::chooseLoad);
             button(2,6,1,"Save...",ClientStructureFiles::chooseSave);
+            button(0,7,4,"Check server upload permission",()->run("uploads"));
             return;
         }
         input=addButton(new TextFieldWidget(font,width/2-143,height/2-65,212,18,new StringTextComponent("Options")));

@@ -22,6 +22,7 @@ public final class ExtraConstants {
     public static final String INVALID_STRUCTURE_NAME = MOD_ID + ".message.invalid_structure_name";
     public static final String STRUCTURE_SAVE_FAILED = MOD_ID + ".message.structure_save_failed";
     public static final String STRUCTURE_TOO_LARGE = MOD_ID + ".message.structure_too_large";
+    public static final String STRUCTURE_UPLOAD_DENIED = MOD_ID + ".message.structure_upload_denied";
     public static final String STRUCTURE_LOAD_FAILED = MOD_ID + ".message.structure_load_failed";
     public static final String STRUCTURE_IMPORT_REQUIRES_COPY = MOD_ID + ".message.structure_import_requires_copy";
     public static final String STRUCTURE_BLOCK_ENTITY_STRIPPED = MOD_ID + ".message.structure_block_entity_stripped";

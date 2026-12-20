@@ -11,6 +11,7 @@ import com.direwolf20.buildinggadgets2.util.GadgetUtils;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
 import com.direwolf20.buildinggadgets2.util.datatypes.TagPos;
 import com.nstut.buildinggadgetsextra.common.ExtraConstants;
+import com.nstut.buildinggadgetsextra.common.StructureUploadPolicy;
 import com.nstut.buildinggadgetsextra.common.MultitoolMode;
 import com.nstut.buildinggadgetsextra.common.StructureLimits;
 import com.nstut.buildinggadgetsextra.setup.ExtraConfig;
@@ -114,7 +115,22 @@ public final class NativeStructureBridge {
         }
     }
 
+    public static boolean isUploadOperator(ServerPlayer player) {
+        return player.level().getServer() != null && player.level().getServer().getPlayerList().isOp(player.nameAndId());
+    }
+
+    public static void denyUpload(ServerPlayer player) {
+        message(player, ExtraConstants.STRUCTURE_UPLOAD_DENIED);
+    }
+
+    private static boolean allowImport(ServerPlayer player) {
+        if (StructureUploadPolicy.current().allows(player.getUUID(), isUploadOperator(player))) return true;
+        denyUpload(player);
+        return false;
+    }
+
     public static void importStructure(ServerPlayer player, String name, byte[] bytes) {
+        if (!allowImport(player)) return;
         ItemStack gadget = importGadget(player);
         if (gadget == null) return;
 
@@ -183,6 +199,7 @@ public final class NativeStructureBridge {
 
         UUID gadgetId = GadgetNBT.getUUID(gadget);
         BG2Data data = data(player);
+        if (!allowImport(player)) return;
         data.addToCopyPaste(gadgetId, blocks);
         data.addToTEMap(gadgetId, new ArrayList<>());
         GadgetNBT.setCopyUUID(gadget);

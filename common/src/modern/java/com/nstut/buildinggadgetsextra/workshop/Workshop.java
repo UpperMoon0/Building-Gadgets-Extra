@@ -6,6 +6,8 @@ import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.nstut.buildinggadgetsextra.common.MultitoolMode;
+import com.nstut.buildinggadgetsextra.common.StructureUploadPolicy;
+import com.nstut.buildinggadgetsextra.structure.NativeStructureBridge;
 import com.nstut.buildinggadgetsextra.common.planner.*;
 import com.nstut.buildinggadgetsextra.item.BuildersMultitool;
 import com.nstut.buildinggadgetsextra.item.MultitoolState;
@@ -107,6 +109,12 @@ public final class Workshop {
                         run(c.getSource().getPlayerOrException(),name,StringArgumentType.getString(c,"options"))));
             root.then(node);
         }
+        root.then(Commands.literal("uploads").executes(context -> {
+            var player = context.getSource().getPlayerOrException();
+            player.sendSystemMessage(Component.literal(StructureUploadPolicy.current().status(
+                    player.getUUID(), NativeStructureBridge.isUploadOperator(player))));
+            return 1;
+        }));
         dispatcher.register(root);
     }
 

@@ -8,6 +8,27 @@ On BG2, a workshop preview never places blocks by itself. Green particles sample
 
 BG2 means Forge 1.20.1, NeoForge 1.21.1 and NeoForge 26.1.2 in this guide. Forge 1.16.5 differences appear below.
 
+## Server upload permissions
+
+To restrict structure imports to server staff on any supported port, copy [the sample file](buildinggadgetsextra-uploads.properties) to `config/buildinggadgetsextra-uploads.properties` in the **server instance** and restart the server. On an integrated server this is the game instance's config directory. The policy applies to all worlds in that instance. It is separate from the per-world TOML.
+
+```properties
+uploadPolicy=OPERATORS
+staffUuids=
+```
+
+| uploadPolicy | Who can import a local .nbt file |
+|---|---|
+| EVERYONE | Any player who passes the usual gadget and template checks. This is the fallback when the file is absent. |
+| OPERATORS | Operators and explicitly listed moderators. Forge 1.16.5, Forge 1.20.1 and NeoForge 1.21.1 require vanilla level 2 or higher for operators. NeoForge 26.1.2 uses the server player list's isOp check. |
+| DISABLED | Nobody, including operators and listed moderators. |
+
+For moderators without operator privileges, set `staffUuids` to a comma-separated list of full, hyphenated player UUIDs from your authenticated server. Leave it empty for operators only. This does not grant other permissions. External staff role names and creative mode do not grant access by themselves. The server must authenticate identities for a UUID list to be trustworthy.
+
+Use **F6 → Library → Check server upload permission** or `/bge uploads` to check your own access. The server logs the mode at startup. An unreadable file, an existing file with no valid uploadPolicy, or a malformed UUID disables uploads until the file is fixed and the server restarted. Operator changes take effect on the next chunk or import check without restarting. File edits require a restart.
+
+Both the OS picker and library send data through the same server check. A denied client can still send network packets. Extra rejects their contents before buffering the transfer, checks permission again before parsing and before replacing the template, and cancels an unauthorized sender's pending transfers. Existing templates, world copying, pasting, server-to-client exports and other mods' transfer systems are unaffected.
+
 ## Pack settings
 
 Edit `buildinggadgetsextra-server.toml` on the server while the world is stopped. Forge generates it under `<world>/serverconfig/`. Both tested NeoForge servers generated it under `config/`. Check world overrides when distributing an existing save. After restart, run `/bge` on BG2 to read the active Copy, Cut, native range and workshop limits. A client-only edit cannot raise them.

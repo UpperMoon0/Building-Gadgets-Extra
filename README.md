@@ -152,6 +152,10 @@ No manual tag creation is required for a normal release. If a release job is ret
 
 All Rights Reserved.
 
+### Server upload permissions
+
+Set `uploadPolicy=OPERATORS` in `config/buildinggadgetsextra-uploads.properties` on the server and restart to restrict .nbt imports to operators and optional moderator UUIDs. Use `DISABLED` to block all uploads. Without the file, uploads remain open. Check your access with `/bge uploads`. Exports remain available.
+
 ### Multitool workshop
 
 Open the Multitool wheel and press **F6**. On BG2, choose a shape, enter `size=7,5,7 shell=1`, press **Apply**, then **Preview plan**. Check the highlighted positions and server cost summary before confirming. **Filters** builds masks, **Tools** manages presets and stamp controls, and **Library** browses local templates. The ordinary right-click workflow remains available. On 1.16.5, the workshop supplies Build/Exchange shapes to BG1's preview and placement and includes the local library.

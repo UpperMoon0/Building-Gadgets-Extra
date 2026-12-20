@@ -6,6 +6,7 @@ import com.nstut.packetweave.api.ContextualTransferRegistry;
 import com.nstut.packetweave.api.TransferId;
 import com.nstut.buildinggadgetsextra.common.StructureTransfers;
 import com.nstut.buildinggadgetsextra.common.ExtraConstants;
+import com.nstut.buildinggadgetsextra.common.StructureUploadPolicy;
 import com.nstut.buildinggadgetsextra.common.MultitoolMode;
 import com.nstut.buildinggadgetsextra.common.StructureFileName;
 import com.nstut.buildinggadgetsextra.item.BuildersMultitool;
@@ -61,7 +62,13 @@ public final class StructureUploadPacket {
         NetworkEvent.Context context = supplier.get();
         context.enqueueWork(() -> {
             ServerPlayerEntity player = context.getSender();
-            if (player == null || !StructureFileName.isValid(packet.name)) return;
+            if (player == null) return;
+            if (!StructureUploadPolicy.current().acceptSender(player.getUUID(),
+                    NativeStructureBridge.isUploadOperator(player), TRANSFERS)) {
+                if (packet.index == 0) NativeStructureBridge.denyUpload(player);
+                return;
+            }
+            if (!StructureFileName.isValid(packet.name)) return;
 
             TRANSFERS.reapExpired();
             TransferId key = new TransferId(ExtraConstants.MOD_ID,player.getUUID(),packet.id);
@@ -108,7 +115,13 @@ public final class StructureUploadPacket {
     }
 
     @SubscribeEvent
+    public static void onServerStarting(net.minecraftforge.fml.event.server.FMLServerStartingEvent event) {
+        StructureUploadPolicy.start(net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get());
+    }
+
+    @SubscribeEvent
     public static void onServerStopped(FMLServerStoppedEvent event) {
+        StructureUploadPolicy.stop();
         TRANSFERS.clear();
     }
 

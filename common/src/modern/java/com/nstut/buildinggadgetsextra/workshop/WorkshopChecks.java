@@ -28,6 +28,13 @@ public final class WorkshopChecks {
         BlockPos start=helper.absolutePos(new BlockPos(1,3,1));
         player.setPos(start.getX()+0.5,start.getY()+1,start.getZ()+0.5);
         for(int i=0;i<4;i++) helper.getLevel().setBlockAndUpdate(start.offset(i,0,0),Blocks.AIR.defaultBlockState());
+        String expectedPolicy=System.getenv("BGE_TEST_UPLOAD_POLICY");
+        if (expectedPolicy!=null) {
+            var policy=com.nstut.buildinggadgetsextra.common.StructureUploadPolicy.current();
+            helper.assertTrue(policy.status(player.getUUID(),false).equals("Structure uploads = "+expectedPolicy+" (denied)")
+                    && policy.allows(player.getUUID(),true)==expectedPolicy.equals("OPERATORS"),
+                    "Server startup must load the configured restricted upload policy");
+        }
         String profile="BGEWorkshop1_"+MultitoolMode.BUILD.serializedName()+"_";
         helper.assertTrue(Workshop.run(player,"set","size=2,1,1 palette=stone mask=air")==1,
                 "Server must accept a valid profile");

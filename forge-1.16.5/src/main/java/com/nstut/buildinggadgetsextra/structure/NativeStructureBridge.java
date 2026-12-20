@@ -14,6 +14,7 @@ import com.direwolf20.buildinggadgets.common.tainted.template.TemplateHeader;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.nstut.buildinggadgetsextra.common.ExtraConstants;
+import com.nstut.buildinggadgetsextra.common.StructureUploadPolicy;
 import com.nstut.buildinggadgetsextra.common.MultitoolMode;
 import com.nstut.buildinggadgetsextra.common.StructureLimits;
 import com.nstut.buildinggadgetsextra.setup.ExtraConfig;
@@ -107,7 +108,22 @@ public final class NativeStructureBridge {
         }
     }
 
+    public static boolean isUploadOperator(ServerPlayerEntity player) {
+        return player.hasPermissions(2);
+    }
+
+    public static void denyUpload(ServerPlayerEntity player) {
+        message(player, ExtraConstants.STRUCTURE_UPLOAD_DENIED);
+    }
+
+    private static boolean allowImport(ServerPlayerEntity player) {
+        if (StructureUploadPolicy.current().allows(player.getUUID(), isUploadOperator(player))) return true;
+        denyUpload(player);
+        return false;
+    }
+
     public static void importStructure(ServerPlayerEntity player, String name, byte[] bytes) {
+        if (!allowImport(player)) return;
         Context c = context(player, true);
         if (c == null) return;
         final Template template;
@@ -169,6 +185,7 @@ public final class NativeStructureBridge {
         Region bounds = new Region(BlockPos.ZERO, max);
         TemplateHeader header = TemplateHeader.builder(bounds)
                 .name(name).author(player.getGameProfile().getName()).build();
+        if (!allowImport(player)) return;
         c.provider.setTemplate(c.key,
                 new com.direwolf20.buildinggadgets.common.tainted.template.Template(builder.build(), header).normalize());
         c.provider.requestRemoteUpdate(c.key, PacketDistributor.PLAYER.with(() -> player));

@@ -2,6 +2,8 @@ package com.nstut.buildinggadgetsextra;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.nstut.buildinggadgetsextra.common.MultitoolMode;
+import com.nstut.buildinggadgetsextra.common.StructureUploadPolicy;
+import com.nstut.buildinggadgetsextra.structure.NativeStructureBridge;
 import com.nstut.buildinggadgetsextra.common.planner.WorkshopOptions;
 import com.nstut.buildinggadgetsextra.item.BuildersMultitool;
 import com.nstut.buildinggadgetsextra.item.MultitoolState;
@@ -20,6 +22,11 @@ public final class LegacyWorkshop {
         event.getDispatcher().register(Commands.literal("bge").then(
             Commands.argument("settings",StringArgumentType.greedyString()).executes(context->{
                 net.minecraft.entity.player.ServerPlayerEntity player=context.getSource().getPlayerOrException();
+                if ("uploads".equals(StringArgumentType.getString(context,"settings"))) {
+                    player.displayClientMessage(new StringTextComponent(StructureUploadPolicy.current().status(
+                            player.getUUID(), NativeStructureBridge.isUploadOperator(player))), false);
+                    return 1;
+                }
                 ItemStack stack=player.getMainHandItem();
                 if (!(stack.getItem() instanceof BuildersMultitool)) return 0;
                 MultitoolMode mode=MultitoolState.getActiveMode(stack);
