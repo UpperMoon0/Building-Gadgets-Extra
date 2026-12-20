@@ -302,8 +302,8 @@ public final class WorkshopScreenChecks {
         screen.tick();
         if (hasText(root,"No energy required")) throw new IllegalStateException("Hover details stayed open");
         com.nstut.buildinggadgetsextra.client.PreviewChecks.energyBar(screen,undo.getX()+12,y,frame);
-        if (!hasText(root,"FE") || !hasText(root,"3880") || !hasText(root,"880 FE short")
-                || !hasText(root,"3000 FE available") || hasText(root,"Creative"))
+        if (!hasText(root,"3k FE / 3.88k FE") || hasText(root,"880 FE short")
+                || hasText(root,"3000 FE available") || hasText(root,"Creative"))
             throw new IllegalStateException("Survival estimate did not expose energy shortfall");
         capture.accept("preview-energy-fixture.png");
         screen.tick();

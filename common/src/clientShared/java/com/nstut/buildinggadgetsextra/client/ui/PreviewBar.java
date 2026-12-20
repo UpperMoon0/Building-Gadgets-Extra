@@ -1,5 +1,6 @@
 package com.nstut.buildinggadgetsextra.client.ui;
 
+import com.nstut.buildinggadgetsextra.common.PreviewNumbers;
 import com.nstut.openui.api.*;
 import com.nstut.openui.controls.ScrollView;
 import com.nstut.openui.layout.Alignment;
@@ -47,23 +48,29 @@ public final class PreviewBar {
 
     public void show(long count,long cost,long available,boolean creative,Object data,Supplier<VStack> breakdown) {
         if (!changed(count+"/"+cost+"/"+available+"/"+creative,data)) return;
-        HStack blocks=line().child(icon("cube",13)).child(label(Long.toString(count)))
-                .child(label(count==1?"block":"blocks").color(MUTED));
-        HStack energy=line();
-        if (creative) energy.child(icon("star",12)).child(label("Creative").color(0xFF86F5D6));
-        else energy.child(icon("energy",13)).child(label(Long.toString(cost)).color(cost>available?RED:0xFFF1F6FF))
-                .child(label("FE").color(MUTED));
+        boolean shortfall=!creative && cost>available;
+        String amount=PreviewNumbers.compact(count);
+        String readout=creative?"Creative":PreviewNumbers.energy(available,cost);
+        HStack blocks=line().child(icon("cube",13)).child(label(amount));
+        // Keep the cube as the unit when a long pair needs the extra space.
+        if (!shortfall || amount.length()+readout.length()<=20)
+            blocks.child(label(count==1?"block":"blocks").color(MUTED));
+        HStack energy=line().child(icon(creative?"star":"energy",13));
+        TextWidget value=label(readout).color(creative?0xFF86F5D6:shortfall?RED:0xFFF1F6FF);
+        energy.child(shortfall?value.flex():value);
+        if (shortfall && PreviewNumbers.compact(available).equals(PreviewNumbers.compact(cost)))
+            energy.tooltip(available+" FE / "+cost+" FE");
         VStack details=breakdown.get();
-        if (!creative) {
-            String stored=available+" FE available";
-            details.child(label(stored).color(cost>available?RED:MUTED));
-            if (cost>available) details.child(label((cost-available)+" FE short").color(RED));
-        } else details.child(label("No energy required").color(MUTED));
-        Panel popup=surface(new ScrollView(details));
-        popup.height(Math.min(76,details.childCount()*16));
-        popup.setVisible(false);
-        Panel bar=surface(Ui.row(blocks.flex(),label("|").color(0xFF547087),energy.flex()).align(Alignment.CENTER));
-        root.child(popup).child(bar.height(21));
+        if (creative) details.child(label("No energy required").color(MUTED));
+        if (details.childCount()>0) {
+            Panel popup=surface(new ScrollView(details));
+            popup.height(Math.min(76,details.childCount()*16));
+            popup.setVisible(false);
+            root.child(popup);
+        }
+        Panel bar=surface(Ui.row(shortfall?blocks:blocks.flex(),label("|").color(0xFF547087),energy.flex())
+                .gap(4).align(Alignment.CENTER));
+        root.child(bar.height(21));
     }
 
     public void tick() {
