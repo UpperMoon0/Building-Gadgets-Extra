@@ -12,6 +12,25 @@ class WorkshopTest {
         return new WorkshopOptions(options).geometry(65536);
     }
 
+    @Test void workshopTilesComposeValidEditsWithoutLosingRemovalsOrStateFilters() {
+        String draft="grid=3 mask=state:half=top palette=-";
+        for (Geometry.Shape shape:Geometry.Shape.values()) {
+            String clicked=WorkshopDraft.shape(shape,draft);
+            assertEquals("3",WorkshopDraft.option(clicked,"grid",""));
+            assertEquals("state:half=top",WorkshopDraft.option(clicked,"mask",""));
+            assertTrue(clicked.contains("palette=-"));
+            assertFalse(generate(clicked).isEmpty());
+        }
+        assertFalse(WorkshopDraft.shape(Geometry.Shape.CONE,"","7,5,7").contains("size="));
+        String edited=WorkshopDraft.merge("size=1,1,1 shell=0","size=7,3,7 shell=1");
+        assertEquals("size=7,3,7 shell=1",edited);
+        assertThrows(IllegalArgumentException.class,()->WorkshopDraft.merge("size=", "axis=y"));
+        assertThrows(IllegalArgumentException.class,()->WorkshopDraft.merge(
+                "mask="+String.join("",Collections.nCopies(226,"x")), "axis=y"));
+        assertEquals("-",WorkshopDraft.option(WorkshopDraft.shape(Geometry.Shape.LINE,
+                "points=0,0,0;3,0,0;6,1,0"),"points",""));
+    }
+
     @Test void filledAndShellsRespectSymmetryAndAxes() {
         for(String shape:Arrays.asList("ellipse","ellipsoid","cone","pyramid","cylinder")) {
             for(int size=1;size<=10;size++) {

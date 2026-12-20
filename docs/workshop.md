@@ -2,7 +2,15 @@
 
 ## First build
 
-Hold the Builder's Multitool in the main hand. Select Build and choose a material. Open the tool wheel and press **F6**. Use the Build tab to choose a shape. Type `size=7,5,7 shell=1` and press Apply. Aim at a surface, choose Preview plan, then inspect the cost in chat. Run `/bge confirm` within 20 seconds or reopen F6 and choose Confirm preview.
+Hold the Builder's Multitool in the main hand. Select **Build** and choose a material. Click **Workshop** on the wheel or press **F6**. On **Build**, choose **Cone**. Set X, Y and Z to 7, 5 and 7 with the minus and plus buttons. Choose **Hollow** and press **Apply**. Aim at a surface and click **Preview**. Inspect the cost in chat. Reopen the workshop and choose **Confirm** within 20 seconds or use `/bge confirm`.
+
+The bottom field shows pending changes. Edit the values directly or replace the whole field with `shape=cone size=7,5,7 shell=1`. Leave out `/bge set`. Tiles and tabs keep other pending options. **Apply** sends the changes for server validation. Check chat or **Tools → Settings** for the server result. The X beside Apply clears the draft. The top X closes the screen and discards unsent edits. Scroll the middle of the panel on smaller screens.
+
+- **Build** offers shape cards, axis and shell controls. **Material** inserts a weighted palette.
+- **Align** stages grid, offsets and locks. **Pin hit**, **Air anchor** and **Unpin** act immediately on a clean draft.
+- **Filters** combines destination rules. Pick **Air**, **AND**, **NOT**, **Logs** for `mask=air&!#logs`. Press **Apply** after editing.
+- **Tools** cycles eight slots. Select a slot before **Save** or **Load**. **Finish**, **Undo** and **Redo** each prepare a preview for **Confirm**. **Limits** shows current server caps.
+- **Library** lists four files per page. Use **Access** to check upload permission. Finish or discard pending edits before opening files.
 
 On BG2, a workshop preview never places blocks by itself. Green particles sample accepted positions, smoke marks filtered cells and flames mark nearby conflicts. The server samples at most 192 accepted positions and 32 of each other type. When BG2 cannot supply all items, white sparks mark up to 32 positions beyond what you carry. Linked storage may cover some of these positions. The chat counts cover the whole request. To preview an elevated build without support, look toward the desired center and run `/bge anchor 5`. Clear it with `/bge clear`. The server derives the anchor from your view, checks loaded chunks and applies BG2's current ray-trace distance multiplied by the Multitool setting. All positions must be within reach. Grid and offset apply to the anchor.
 
@@ -25,7 +33,7 @@ staffUuids=
 
 For moderators without operator privileges, set `staffUuids` to a comma-separated list of full, hyphenated player UUIDs from your authenticated server. Leave it empty for operators only. This does not grant other permissions. External staff role names and creative mode do not grant access by themselves. The server must authenticate identities for a UUID list to be trustworthy.
 
-Use **F6 → Library → Check server upload permission** or `/bge uploads` to check your own access. The server logs the mode at startup. An unreadable file, an existing file with no valid uploadPolicy, or a malformed UUID disables uploads until the file is fixed and the server restarted. Operator changes take effect on the next chunk or import check without restarting. File edits require a restart.
+Use **F6 → Library → Access** or `/bge uploads` to check your own access. The server logs the mode at startup. An unreadable file, an existing file with no valid uploadPolicy, or a malformed UUID disables uploads until the file is fixed and the server restarted. Operator changes take effect on the next chunk or import check without restarting. File edits require a restart.
 
 Both the OS picker and library send data through the same server check. A denied client can still send network packets. Extra rejects their contents before buffering the transfer, checks permission again before parsing and before replacing the template, and cancels an unauthorized sender's pending transfers. Existing templates, world copying, pasting, server-to-client exports and other mods' transfer systems are unaffected.
 
@@ -111,7 +119,7 @@ Trim removes empty outer bounds before cropping. Crop removes the specified coun
 
 Use upstream controls to expand a capture. Workshop edits never retarget Cut/Paste. World changes involving fluids or block entities are excluded from workshop planning. Existing native import/export and Cut workflows remain available.
 
-The Library tab sorts file names alphabetically. On BG2 use Star or Unstar to toggle a local favorite. Search for `*` to show favorites or `*tower` for favorite names containing tower. The marker is a zero-byte `.nbt.bge-favorite` file alongside the structure. The browser leaves structure contents untouched.
+The Library tab sorts file names alphabetically. Use Star or Unstar to toggle a local favorite. Search for `*` to show favorites or `*tower` for favorite names containing tower. The marker is a zero-byte `.nbt.bge-favorite` file alongside the structure. The browser leaves structure contents untouched.
 
 ## Costs and recovery
 
@@ -123,4 +131,4 @@ For finishing, put an axe, hoe or shovel in the offhand. Aim at an exposed log o
 
 ## Forge 1.16.5
 
-BG1 owns world copying through Max Copy Dimensions and OverrideCopySize. Maximum allowed Range defaults to 15 and supports 1–32. Extra's maxCopyVolume controls structure imports. The F6 screen supplies shape geometry, grid, offset, settings slots and a five-file library page. Build and Exchange feed the existing BG1 preview, validator and placement path. Use normal gadget input to commit, and reset to resume native geometry. The modern workshop planner, material rules, server confirmation, finishing and separate history are unavailable on this port.
+BG1 owns world copying through Max Copy Dimensions and OverrideCopySize. Maximum allowed Range defaults to 15 and supports 1–32. Extra's maxCopyVolume controls structure imports. The F6 screen supplies shape geometry, grid, offset, settings slots and four files per library page. Build and Exchange feed the existing BG1 preview, validator and placement path. Use normal gadget input to commit, and reset to resume native geometry. The modern workshop planner, material rules, server confirmation, finishing and separate history are unavailable on this port.

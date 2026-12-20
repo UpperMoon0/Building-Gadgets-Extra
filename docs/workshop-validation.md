@@ -39,3 +39,9 @@ The [roadmap](https://github.com/UpperMoon0/Building-Gadgets-Extra/issues/18) st
 | 16–17 | Vanilla offhand use and reach-checked anchors. Confirm claims, modded tool opt-ins, durability exhaustion and dimension transitions on a real multiplayer server. Finishing has no reversal. |
 
 Forge 1.16.5 has a smaller BG1 feature set. See the guide before installing.
+
+## OpenUI workshop
+
+All ports share WorkshopView and WorkshopDraft. The two adapters connect OpenUI to the port's command and structure file handlers. The upstream gadget screens and OS file pickers remain external. To regenerate the 48 px artwork, compile common and run `java -cp common/build/classes/java/main scripts/WorkshopArt.java` from the repository root with JDK 21. Shape cards sample the planner geometry.
+
+The BG2 integrated client fixture uses OpenUI hit testing to select cards, adjust dimensions, compose masks, switch tabs, cycle slots and retain a draft across Library. Run the target's `runClientIntegrationTest` with `-PuiScreenshots` for captures. Forge 1.20.1 additionally exercises a 320 × 240 layout. These fixture clicks do not submit world edits or upload a structure.

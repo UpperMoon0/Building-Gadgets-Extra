@@ -48,6 +48,11 @@ public final class Workshop {
     private final WorkshopOptions options;
     private final Blueprint blueprint;
 
+    public static String storedSettings(ItemStack tool) {
+        if (!(tool.getItem() instanceof BuildersMultitool)) return "";
+        return Platform.read(tool,"BGEWorkshop1_"+MultitoolState.getActiveMode(tool).serializedName()+"_settings");
+    }
+
     private Workshop(ServerPlayer p) {
         player=p;
         world=(ServerLevel)p.level();

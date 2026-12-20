@@ -158,7 +158,7 @@ Set `uploadPolicy=OPERATORS` in `config/buildinggadgetsextra-uploads.properties`
 
 ### Multitool workshop
 
-Open the Multitool wheel and press **F6**. On BG2, choose a shape, enter `size=7,5,7 shell=1`, press **Apply**, then **Preview plan**. Check the highlighted positions and server cost summary before confirming. **Filters** builds masks, **Tools** manages presets and stamp controls, and **Library** browses local templates. The ordinary right-click workflow remains available. On 1.16.5, the workshop supplies Build/Exchange shapes to BG1's preview and placement and includes the local library.
+Choose a profile on the Multitool wheel and click **Workshop** or press **F6**. On BG2, select **Cone**, set X, Y and Z to 7, 5 and 7 with the stepper buttons, then choose **Hollow**, **Apply** and **Preview**. Use **Align** for anchors and grid snapping. Check the highlighted positions and server cost summary before confirming. **Filters** builds masks, **Tools** manages presets and stamp controls, and **Library** browses local templates. The ordinary right-click workflow remains available. On 1.16.5, the workshop supplies Build/Exchange shapes to BG1's preview and placement and includes the local library.
 
 See [the pack and player guide](docs/workshop.md) for limits, examples, version differences and fallback behavior.
 

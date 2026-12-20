@@ -153,8 +153,11 @@ class VersionFeatureContractTest {
         String radial = read(radialPath);
         contains(radial, "MultitoolMenuState", "shared two-level navigation state");
         contains(radial, "rememberedPage", "submenu persistence across reopen");
-        contains(radial, "0xFF00E640", "green selected outline");
-        contains(radial, "0xFF3598FF", "blue hovered outline");
+        contains(radial, "profileControls.general", "OpenUI profile selector");
+        String controls = read(module.getParent().resolve(
+                "common/src/clientShared/java/com/nstut/buildinggadgetsextra/client/ui/ProfileControls.java"));
+        contains(controls, "tile.setActive(mode == selected)", "selected profile indication");
+        contains(controls, "tile.setColors", "distinct normal and hover colors");
         String[] settings = "forge".equals(loader)
                 ? new String[]{"PacketUndo", "PacketAnchor", "PacketRangeChange", "PacketRotate",
                 "PacketToggleSetting", "PacketRenderChange"}

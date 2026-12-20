@@ -39,7 +39,9 @@ public final class ModifierScreenRoundTrip {
                     throw new IllegalStateException("F6 did not open the Multitool workshop");
                 com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop =
                         (com.nstut.buildinggadgetsextra.client.WorkshopScreen) Minecraft.getInstance().screen;
-                if (workshop.children().size()<16) throw new IllegalStateException("Workshop controls missing");
+                new WorkshopScreenChecks(workshop, name -> {}, () -> workshop.uiRuntime().root().layoutTree(
+                        Minecraft.getInstance().font, 0, 0, Math.min(472, workshop.width - 8),
+                        Math.min(300, workshop.height - 8))).run();
                 screen=new MultitoolRadialScreen(stack); Minecraft.getInstance().setScreen(screen); screen.openActiveProfile(); ToolSettingsPanelChecks.run(screen.uiRuntime()); screen.openActiveProfile(); panel=screen.inlineModifiers();
                 if(screen.uiRuntime()==null) throw new IllegalStateException("OpenUI screen runtime was not initialized");
                 if(panel==null) throw new IllegalStateException("inline Build settings missing");

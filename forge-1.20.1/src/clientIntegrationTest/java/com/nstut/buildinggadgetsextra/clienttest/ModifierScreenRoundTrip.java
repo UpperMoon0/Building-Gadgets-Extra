@@ -39,7 +39,12 @@ public final class ModifierScreenRoundTrip {
                     throw new IllegalStateException("F6 did not open the Multitool workshop");
                 com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop =
                         (com.nstut.buildinggadgetsextra.client.WorkshopScreen) Minecraft.getInstance().screen;
-                if (workshop.children().size()<16) throw new IllegalStateException("Workshop controls missing");
+                new WorkshopScreenChecks(workshop,this::capture,this::renderFrame).run();
+                Minecraft.getInstance().options.guiScale().set(3); Minecraft.getInstance().resizeDisplay();
+                capture("workshop-large.png");
+                Minecraft.getInstance().options.guiScale().set(4); Minecraft.getInstance().resizeDisplay();
+                workshop.resize(Minecraft.getInstance(),320,240);
+                capture("workshop-compact.png");
                 screen=new MultitoolRadialScreen(stack); Minecraft.getInstance().setScreen(screen); screen.openActiveProfile(); ToolSettingsPanelChecks.run(screen.uiRuntime()); screen.openActiveProfile(); panel=screen.inlineModifiers();
                 if(screen.uiRuntime()==null) throw new IllegalStateException("OpenUI screen runtime was not initialized");
                 if(panel==null) throw new IllegalStateException("inline Build settings missing");
@@ -192,6 +197,7 @@ public final class ModifierScreenRoundTrip {
     private void selectProfile(MultitoolMode mode) {
         if(panel!=null) panel.tick(); // Consume the authoritative acknowledgement before Back navigation.
         press(findButton(screen.uiRuntime().root(),"Back"));
+        capture("workshop-wheel.png");
         double angle=-Math.PI/2+mode.ordinal()*(Math.PI*2/MultitoolMode.values().length);
         double x=screen.menuCenterX()+Math.cos(angle)*68, y=screen.menuCenterY()+Math.sin(angle)*68;
         if(!screen.mouseClicked(x,y,0)) throw new IllegalStateException("general profile wheel unreachable");
