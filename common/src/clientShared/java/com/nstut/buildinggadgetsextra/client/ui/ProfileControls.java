@@ -50,9 +50,9 @@ public final class ProfileControls {
         HStack title=Ui.row(mark,new TextWidget(name(selected)).color(0xFF86F5D6))
                 .align(Alignment.CENTER).justify(Justification.CENTER).gap(4);
         VStack status=Ui.column(title,
-                new TextWidget(detail.action).color(0xFFFFFFFF).centered().ellipsis(),
-                new TextWidget(detail.measure).color(0xFFB7DEFF).centered().ellipsis(),
-                new TextWidget(detail.setting).color(0xFFCFDDE8).centered().ellipsis())
+                new TextWidget(detail.action).color(0xFFFFFFFF).centered().marquee(),
+                new TextWidget(detail.measure).color(0xFFB7DEFF).centered().marquee(),
+                new TextWidget(detail.setting).color(0xFFCFDDE8).centered().marquee())
                 .gap(2).justify(Justification.CENTER);
         // Radial reserves a square. Use a shorter rectangle so the bottom
         // corners stay clear of Move and Select even at the minimum GUI size.

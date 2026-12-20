@@ -186,7 +186,22 @@ public final class ModifierScreenRoundTrip {
                 press(findButton(screen.uiRuntime().root(),"Crop"));
                 com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop =
                         (com.nstut.buildinggadgetsextra.client.WorkshopScreen) Minecraft.getInstance().screen;
-                new WorkshopScreenChecks(workshop,this::capture,this::renderFrame).templates();
+                WorkshopScreenChecks checks=new WorkshopScreenChecks(workshop,this::capture,this::renderFrame);
+                checks.templates();
+                if (checks.openPagedLibrary()) {
+                    captureTicks=0;
+                    phase=41;
+                    return false;
+                }
+                phase=42;
+            }
+            if(phase==41) {
+                // Sample real frames without pausing the render thread.
+                if (++captureTicks%12==0) capture("library-motion-"+captureTicks+".png");
+                if (captureTicks<48) return false;
+                phase=42;
+            }
+            if(phase==42) {
                 screen=new MultitoolRadialScreen(stack);
                 Minecraft.getInstance().setScreen(screen);
                 screen.openActiveProfile();

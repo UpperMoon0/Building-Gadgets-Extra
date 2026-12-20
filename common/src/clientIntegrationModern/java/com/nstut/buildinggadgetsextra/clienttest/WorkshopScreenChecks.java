@@ -160,6 +160,12 @@ public final class WorkshopScreenChecks {
         if (find(screen.uiRuntime().root(),"Edit")==null) throw new IllegalStateException("Missing review bar");
     }
 
+    public boolean openPagedLibrary() {
+        press("Library");
+        frame.run();
+        return find(screen.uiRuntime().root(),">")!=null;
+    }
+
     public void templates() {
         frame.run();
         if(find(screen.uiRuntime().root(),"Shapes")!=null) throw new IllegalStateException("Shapes on template profile");
@@ -171,6 +177,18 @@ public final class WorkshopScreenChecks {
         enter(""); press("Stamp"); expect("step=");
         capture.accept("workshop-repeat.png");
         press("Library"); frame.run(); control("Access"); control("Go");
+        TextField lookup=(TextField)control(null);
+        UIComponent hint=lookup.parent().child(1);
+        if (!hint.isVisible() || hint.getX()!=lookup.getX()+4 || hint.getWidth()!=lookup.getWidth()-8)
+            throw new IllegalStateException("Library placeholder outside input padding");
+        double x=lookup.getX()+6,y=lookup.getY()+lookup.getHeight()/2.0;
+        if (!screen.uiRuntime().mouseClicked(x,y,0)) throw new IllegalStateException("Hint intercepted click");
+        screen.uiRuntime().mouseReleased(x,y,0);
+        if (!lookup.isFocused()) throw new IllegalStateException("Library input did not gain focus");
+        enter("*arch");
+        if (hint.isVisible()) throw new IllegalStateException("Hint covers typed query");
+        enter("");
+        if (!hint.isVisible()) throw new IllegalStateException("Clearing did not restore hint");
         capture.accept("workshop-library.png");
         press("Transform"); expect("repeat=3"); enter("");
     }

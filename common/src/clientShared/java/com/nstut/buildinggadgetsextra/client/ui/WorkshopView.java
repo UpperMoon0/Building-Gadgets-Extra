@@ -234,8 +234,27 @@ public final class WorkshopView {
         return WorkshopIcons.create(ExtraConstants.MOD_ID,"textures/gui/workshop/"+id+".png",192,size);
     }
 
+    // EditBoxWrapper truncates its own hint. Layer an OpenUI marquee over the
+    // empty field instead, leaving input, selection and caret scrolling native.
+    private static UIComponent input(Signal<String> value,int limit,String placeholder) {
+        TextField field=new TextField(value).maxLength(limit);
+        TextWidget hint=new TextWidget(placeholder) {
+            @Override public boolean isVisible() {
+                return super.isVisible() && field.getValue().isEmpty() && getWidth()>0;
+            }
+        }.color(0xFFA2B4C6).marquee();
+        HStack overlay=new HStack() {
+            @Override public void layout(int x,int y,int width,int height) {
+                setBounds(x,y,width,height);
+                field.layout(x,y,width,height);
+                hint.layout(x+4,y+Math.max(0,(height-9)/2),Math.max(0,width-8),Math.min(11,height));
+            }
+        };
+        return overlay.child(field).child(hint);
+    }
+
     private static TextWidget label(String value) {
-        return new TextWidget(value).color(WHITE).centered().ellipsis();
+        return new TextWidget(value).color(WHITE).centered().marquee();
     }
 
     private static ButtonWidget button(String name, String tip, int height, Runnable click) {
@@ -444,9 +463,8 @@ public final class WorkshopView {
         // Keep all eight match choices visible at GUI scale 4 in a 1920 x 1017 window.
         boolean dense=tab==2 && group==FilterGroup.MATCH && height<300;
         VStack root=Ui.column(header,tabs).gap(dense?2:compact?4:6);
-        if (tab==6) root.child(new TextField(query).maxLength(48).placeholder("Search this tool"));
-        if (tab==5) root.child(Ui.row(new TextField(blockSearch).maxLength(128)
-                .placeholder("Search blocks or mod ID").flex(),
+        if (tab==6) root.child(input(query,48,"Search this tool"));
+        if (tab==5) root.child(Ui.row(input(blockSearch,128,"Search blocks or mod ID").flex(),
                 button("Clear","Clear block search",22,()->blockSearch.set("")).width(40)).gap(4));
         if (tab==2) {
             root.child(filterTabs());
@@ -459,8 +477,7 @@ public final class WorkshopView {
                     action("save","Export","Save the current template",()->{if(ready()) save.run();}),
                     action("lock","Access","Check server upload permission",()->run("uploads"))));
         } else if (tab!=6) {
-            UIComponent options=advanced?new TextField(draft).maxLength(WorkshopDraft.MAX_LENGTH)
-                    .placeholder("Enter options"):button("Advanced","Edit exact values and block IDs",24,()->{advanced=true;refresh.run();});
+            UIComponent options=advanced?input(draft,WorkshopDraft.MAX_LENGTH,"Enter options"):button("Advanced","Edit exact values and block IDs",24,()->{advanced=true;refresh.run();});
             ButtonWidget apply=action("check","Apply","Send edited settings to the server",this::apply);
             apply.setColors(ACTIVE,0xFF168674);
             ButtonWidget more=button("Done", "Toggle exact values",24,()->{advanced=!advanced;refresh.run();});
@@ -635,14 +652,16 @@ public final class WorkshopView {
     private void library(VStack body) {
         ButtonWidget next=button(">","Next page",22,()->{page++;refresh.run();}).enabled(false);
         Runnable find=()->{filter=search.get();page=0;refresh.run();};
-        body.child(Ui.row(new TextField(search).maxLength(128).placeholder("Name or * for favorites").flex(),
-                button("Go","Search local templates",22,find).width(48),
-                button("<","Previous page",22,()->{page--;refresh.run();}).enabled(page>0).width(24),
-                label(""+(page+1)).width(26),
-                next.width(24)).gap(3).align(Alignment.CENTER));
+        HStack lookup=Ui.row(input(search,128,"Name or * for favorites").flex(),
+                button("Go","Search local templates",22,find).width(40)).gap(3).align(Alignment.CENTER);
+        body.child(lookup);
         try {
             List<Path> files=TemplateLibrary.page(folder,filter,page,4);
-            next.enabled(files.size()>4 && page<4095);
+            if (page>0 || files.size()>4) {
+                next.enabled(files.size()>4 && page<4095);
+                lookup.child(button("<","Previous page",22,()->{page--;refresh.run();}).enabled(page>0).width(24))
+                        .child(label(""+(page+1)).width(26)).child(next.width(24));
+            }
             if(files.isEmpty()) {
                 body.child(Ui.column(icon("files",30),label("No matching structures"),
                         new TextWidget("Open an .nbt file or export a template").color(0xFFA2BDD0))
@@ -652,7 +671,7 @@ public final class WorkshopView {
                 Path path=files.get(i);
                 String name=path.getFileName().toString();
                 ButtonWidget file=button(name,"Load "+name,compact?22:26,()->{if(ready()){load.accept(path);close.run();}});
-                file.content(Ui.row(icon("cube",14),new TextWidget(name).ellipsis().flex()).gap(6).align(Alignment.CENTER));
+                file.content(Ui.row(icon("cube",14),new TextWidget(name).marquee().flex()).gap(6).align(Alignment.CENTER));
                 boolean favorite=TemplateLibrary.favorite(path);
                 ButtonWidget star=action("star",favorite?"Unstar":"Star","Toggle local favorite",()->{
                     try {

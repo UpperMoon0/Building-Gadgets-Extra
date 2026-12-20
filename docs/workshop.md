@@ -38,7 +38,7 @@ Crop starts with zero trim. Rotate stages a quarter turn. Stamp stages three cop
 
 ## Finding an action or block
 
-Use **Find** inside a tool for shapes and settings. For example, search for `remap` and click **Output blocks**. On BG2 the **Material** list filters as you type. Try `oak planks`, `minecraft:stone` or a mod ID. It searches inventory blocks and the built-in choices. **Clear** beside the search removes only the query. **Library** has its own filename and favorites search.
+Use **Find** inside a tool for shapes and settings. For example, search for `remap` and click **Output blocks**. On BG2 the **Material** list filters as you type. Try `oak planks`, `minecraft:stone` or a mod ID. It searches inventory blocks and the built-in choices. **Clear** beside the search removes only the query. **Library** has its own filename and favorites search. Page arrows appear when multiple pages are available. Long hints and labels scroll back and forth within their bounds. Entering text hides the hint immediately. Clearing the field brings it back. Your input stays under normal cursor control.
 
 ## Editing a plan
 
