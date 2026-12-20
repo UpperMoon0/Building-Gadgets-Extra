@@ -10,24 +10,48 @@ import javax.imageio.ImageIO;
 class WorkshopArt {
     static final Path DIR=Paths.get("common/src/main/resources/assets/buildinggadgetsextra/textures/gui/workshop");
     static final int MINT=0x72F2CA, SKY=0x85CCFF, GOLD=0xFFCB72, PINK=0xE8ADFF;
+    static final int SIZE=192, SAMPLES=4;
     static BufferedImage image;
     static Graphics2D g;
 
     static void begin() {
-        image=new BufferedImage(48,48,BufferedImage.TYPE_INT_ARGB);
+        image=new BufferedImage(SIZE*SAMPLES,SIZE*SAMPLES,BufferedImage.TYPE_INT_ARGB_PRE);
         g=image.createGraphics();
+        g.scale(SIZE*SAMPLES/48.0,SIZE*SAMPLES/48.0);
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
         g.setStroke(new BasicStroke(3.6f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
     }
     static void save(String name) throws Exception {
         g.dispose();
-        ImageIO.write(image,"png",DIR.resolve(name+".png").toFile());
+        // Average premultiplied samples so transparent pixels cannot darken the edge.
+        BufferedImage out=new BufferedImage(SIZE,SIZE,BufferedImage.TYPE_INT_ARGB);
+        for (int y=0;y<SIZE;y++) for (int x=0;x<SIZE;x++) {
+            int a=0,r=0,g=0,b=0;
+            for (int j=0;j<SAMPLES;j++) for (int i=0;i<SAMPLES;i++) {
+                int c=image.getRGB(x*SAMPLES+i,y*SAMPLES+j), alpha=c>>>24;
+                a+=alpha; r+=alpha*((c>>16)&255); g+=alpha*((c>>8)&255); b+=alpha*(c&255);
+            }
+            if(a>0) out.setRGB(x,y,((a+SAMPLES*SAMPLES/2)/(SAMPLES*SAMPLES)<<24)|(r/a<<16)|(g/a<<8)|b/a);
+        }
+        // Give transparent neighbors the same RGB as their edge for linear filtering.
+        for (int y=1;y<SIZE-1;y++) for (int x=1;x<SIZE-1;x++) {
+            if ((out.getRGB(x,y)>>>24)!=0) continue;
+            int best=0;
+            for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++) {
+                int c=out.getRGB(x+i,y+j);
+                if((c>>>24)>(best>>>24)) best=c;
+            }
+            out.setRGB(x,y,best&0xFFFFFF);
+        }
+        ImageIO.write(out,"png",DIR.resolve(name+".png").toFile());
+        Files.writeString(DIR.resolve(name+".png.mcmeta"),
+                "{\"texture\":{\"blur\":true,\"clamp\":true}}\n");
     }
     static void face(Color color,int... pts) {
         Polygon p=new Polygon();
         for(int i=0;i<pts.length;i+=2)p.addPoint(pts[i],pts[i+1]);
         g.setColor(color);g.fill(p);
-        g.setColor(new Color(0x50213548,true));g.draw(p);
+        g.draw(p); // Slight same-color overlap seals the seams between faces.
     }
     static void model(String name,List<PlanPos> cells,int tint) throws Exception {
         begin();
@@ -40,11 +64,13 @@ class WorkshopArt {
         }
         double scale=44.0/Math.max(maxX-minX,maxY-minY);
         g.translate(24,24);g.scale(scale,scale);g.translate(-(minX+maxX)/2.0,-(minY+maxY)/2.0);
-        g.setStroke(new BasicStroke(0.85f));
+        g.setStroke(new BasicStroke(0.18f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
         int i=0;
         for(PlanPos p:cells) {
             int x=10*(p.x()-p.z()),y=5*(p.x()+p.z())-11*p.y();
             Color c=new Color(tint==0?new int[]{GOLD,PINK,SKY,MINT}[i++%4]:tint);
+            if(tint!=0 && (p.x()+p.y()+p.z())%2==0)
+                c=new Color(Math.round(c.getRed()*0.95f),Math.round(c.getGreen()*0.95f),Math.round(c.getBlue()*0.95f));
             face(c.darker(),x-10,y,x,y+5,x,y+16,x-10,y+11);
             face(c.darker().darker(),x+10,y,x,y+5,x,y+16,x+10,y+11);
             face(c,x-10,y,x,y-5,x+10,y,x,y+5);
@@ -57,7 +83,12 @@ class WorkshopArt {
             if(line.startsWith("*")){g.setColor(new Color(0xF4F9FF));line=line.substring(1);}
             int[] v=Arrays.stream(line.split(" ")).mapToInt(Integer::parseInt).toArray();
             if(v.length==3)g.drawOval(v[0]-v[2],v[1]-v[2],v[2]*2,v[2]*2);
-            else for(int i=2;i<v.length;i+=2)g.drawLine(v[i-2],v[i-1],v[i],v[i+1]);
+            else {
+                java.awt.geom.Path2D path=new java.awt.geom.Path2D.Double();
+                path.moveTo(v[0],v[1]);
+                for(int i=2;i<v.length;i+=2) path.lineTo(v[i],v[i+1]);
+                g.draw(path);
+            }
         }
         save(name);
     }

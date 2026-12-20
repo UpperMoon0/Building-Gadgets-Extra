@@ -21,9 +21,9 @@ import java.util.function.Consumer;
 
 /** One OpenUI component tree across BG1 and BG2. The adapter owns game and network calls. */
 public final class WorkshopView {
-    private static final int INK=0xFF101923, TILE=0xFF223344, HOVER=0xFF324C62;
+    private static final int INK=0xFF101923, TILE=0xFF223344, HOVER=0xFF30485C;
     private static final int ACTIVE=0xFF126257, MINT=0xFF86F5D6, WHITE=0xFFF1F7FB;
-    private static final String[] TABS={"Build","Align","Filters","Tools","Library"};
+    private static final String[] TABS={"Shapes","Align","Filters","Tools","Library"};
     private static final String[] ICONS={"cube","move","filter","tools","files"};
     private final boolean legacy;
     private final Runnable refresh,close,open,save;
@@ -80,7 +80,7 @@ public final class WorkshopView {
     }
 
     public static IconWidget icon(String id,int size) {
-        return IconWidget.texture(ExtraConstants.MOD_ID,"textures/gui/workshop/"+id+".png",48,48).size(size);
+        return WorkshopIcons.create(ExtraConstants.MOD_ID,"textures/gui/workshop/"+id+".png",192,size);
     }
 
     private static TextWidget label(String value) {
@@ -88,7 +88,7 @@ public final class WorkshopView {
     }
 
     private static ButtonWidget button(String name, String tip, int height, Runnable click) {
-        ButtonWidget b=new ButtonWidget(name,TILE,HOVER,WHITE).radius(4).height(height).onPress(click);
+        ButtonWidget b=new ButtonWidget(name,TILE,HOVER,WHITE).radius(5).height(height).onPress(click);
         if (!tip.isEmpty()) b.tooltip(tip);
         return b;
     }
@@ -105,8 +105,8 @@ public final class WorkshopView {
     }
 
     private ButtonWidget tile(String art,String title,String tip,Runnable click) {
-        int size=compact?18:26;
-        ButtonWidget b=button(title,tip,size+22,click);
+        int size=compact?20:30;
+        ButtonWidget b=button(title,tip,size+18,click);
         b.content(Ui.column(icon(art,size),label(title)).gap(2).align(Alignment.CENTER).justify(Justification.CENTER));
         b.setColors(TILE,art.equals("remove")?0xFF7B403F:HOVER);
         return b;

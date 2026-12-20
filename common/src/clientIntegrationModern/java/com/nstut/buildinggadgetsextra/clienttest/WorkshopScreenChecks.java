@@ -87,6 +87,6 @@ public final class WorkshopScreenChecks {
         capture.accept("workshop-repeat.png");
         press("Library"); frame.run(); control("Access");
         capture.accept("workshop-library.png");
-        press("Build"); expect("repeat=3"); enter(""); press("Cone"); expect("shape=cone");
+        press("Shapes"); expect("repeat=3"); enter(""); press("Cone"); expect("shape=cone");
     }
 }

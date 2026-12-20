@@ -60,7 +60,9 @@ Set `uploadPolicy=OPERATORS` in `config/buildinggadgetsextra-uploads.properties`
 
 ### Multitool workshop
 
-Choose a profile on the Multitool wheel and click **Workshop** or press **F6**. On BG2, select **Cone**, set X, Y and Z to 7, 5 and 7 with the stepper buttons, then choose **Hollow**, **Apply** and **Preview**. Use **Align** for anchors and grid snapping. Check the highlighted positions and server cost summary before confirming. **Filters** builds masks, **Tools** manages presets and stamp controls, and **Library** browses local templates. The ordinary right-click workflow remains available. On 1.16.5, the workshop supplies Build/Exchange shapes to BG1's preview and placement and includes the local library.
+**Build** is the hammer on the wheel. Select it to place blocks with the normal gadget controls. **Workshop** opens a planner for the active profile. On BG2, you can keep Build selected, design a shape in Workshop and review the cost before committing. Switching to Copy lets you work with templates instead. Cut stays locked to its native workflow.
+
+Choose a profile on the Multitool wheel and click **Workshop** or press **F6**. On BG2, select **Shapes → Cone**, set X, Y and Z to 7, 5 and 7 with the stepper buttons, then choose **Hollow**, **Apply** and **Preview**. Use **Align** for anchors and grid snapping. Check the highlighted positions and server cost summary before confirming. **Filters** builds masks, **Tools** manages presets and stamp controls, and **Library** browses local templates. The ordinary right-click workflow remains available. On 1.16.5, the workshop supplies Build/Exchange shapes to BG1's preview and placement and includes the local library.
 
 ### Copying more than 100,000 positions
 

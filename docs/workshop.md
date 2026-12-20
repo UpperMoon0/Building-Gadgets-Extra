@@ -2,11 +2,13 @@
 
 ## First build
 
-Hold the Builder's Multitool in the main hand. Select **Build** and choose a material. Click **Workshop** on the wheel or press **F6**. On **Build**, choose **Cone**. Set X, Y and Z to 7, 5 and 7 with the minus and plus buttons. Choose **Hollow** and press **Apply**. Aim at a surface and click **Preview**. Inspect the cost in chat. Reopen the workshop and choose **Confirm** within 20 seconds or use `/bge confirm`.
+**Build** is the hammer on the wheel. Select it to place blocks with the normal gadget controls. **Workshop** opens a planner for the active profile. On BG2, you can keep Build selected, design a shape in Workshop and review the cost before committing. Switching to Copy lets you work with templates instead. Cut stays locked to its native workflow.
+
+Hold the Builder's Multitool in the main hand. Select **Build** and choose a material. Click **Workshop** on the wheel or press **F6**. On **Shapes**, choose **Cone**. Set X, Y and Z to 7, 5 and 7 with the minus and plus buttons. Choose **Hollow** and press **Apply**. Aim at a surface and click **Preview**. Inspect the cost in chat. Reopen the workshop and choose **Confirm** within 20 seconds or use `/bge confirm`.
 
 The bottom field shows pending changes. Edit the values directly or replace the whole field with `shape=cone size=7,5,7 shell=1`. Leave out `/bge set`. Tiles and tabs keep other pending options. **Apply** sends the changes for server validation. Check chat or **Tools → Settings** for the server result. The X beside Apply clears the draft. The top X closes the screen and discards unsent edits. Scroll the middle of the panel on smaller screens.
 
-- **Build** offers shape cards, axis and shell controls. **Material** inserts a weighted palette.
+- **Shapes** offers shape cards, axis and shell controls. **Material** inserts a weighted palette.
 - **Align** stages grid, offsets and locks. **Pin hit**, **Air anchor** and **Unpin** act immediately on a clean draft.
 - **Filters** combines destination rules. Pick **Air**, **AND**, **NOT**, **Logs** for `mask=air&!#logs`. Press **Apply** after editing.
 - **Tools** cycles eight slots. Select a slot before **Save** or **Load**. **Finish**, **Undo** and **Redo** each prepare a preview for **Confirm**. **Limits** shows current server caps.
