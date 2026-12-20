@@ -33,7 +33,15 @@ public final class WorkshopView {
     private final Path folder;
     private final Signal<String> draft=Signals.of(""), search=Signals.of("");
     private final Signal<String> query=Signals.of("");
-    private VStack results;
+    private VStack results,materialList;
+    private final Signal<String> blockSearch=Signals.of("");
+    private ScrollView viewport;
+    private enum FilterGroup { MATCH, AREA, OUTPUT }
+    private FilterGroup group=FilterGroup.MATCH;
+    private ButtonWidget and,or,not,link,all;
+    private TextWidget areaHint;
+    private TextWidget rule;
+    private String savedMask="",savedArea="0";
     private final Map<String,ButtonWidget> shapes=new HashMap<>();
     private String filter="", join="&", notice="", lastShape="";
     private int tab,previousAction,page,widthForCards,heightForCards,slot=1;
@@ -57,15 +65,25 @@ public final class WorkshopView {
     private void materials(VStack body) {
         body.child(equal(button("Selected","Use gadget block",22,()->patch("palette=-")),
                 button("Mix 3:1","Stone and andesite",22,()->patch("palette=stone*3,andesite*1"))));
+        materialList=new VStack().gap(4);
+        body.child(materialList);
+        filterMaterials(blockSearch.get());
+    }
+
+    private void filterMaterials(String input) {
+        materialList.clearChildren();
+        String term=input.trim().toLowerCase(Locale.ROOT).replace(' ','_');
         List<ButtonWidget> choices=new ArrayList<>();
         for (Map.Entry<String,IconWidget> entry:blocks.entrySet()) {
             String id=entry.getKey();
+            if (!id.contains(term)) continue;
             String name=id.substring(id.indexOf(':')+1).replace('_',' ');
             ButtonWidget b=button(name,id,tileHeight(16),()->patch("palette="+id));
             b.content(Ui.column(entry.getValue(),label(name)).gap(2).align(Alignment.CENTER).justify(Justification.CENTER));
             choices.add(b);
         }
-        grid(body,3,choices);
+        if (choices.isEmpty()) materialList.child(label("No matching blocks"));
+        else grid(materialList,3,choices);
     }
 
     public void profile(MultitoolMode value) {
@@ -163,6 +181,8 @@ public final class WorkshopView {
     private String lastSize="", lastAxis="y";
 
     public void restore(String stored) {
+        savedMask=WorkshopDraft.option(stored,"mask",savedMask);
+        savedArea=WorkshopDraft.option(stored,"connected",savedArea);
         lastShape=WorkshopDraft.option(stored,"shape",lastShape);
         lastSize=WorkshopDraft.option(stored,"size",lastSize);
         lastAxis=WorkshopDraft.option(stored,"axis",lastAxis);
@@ -194,10 +214,17 @@ public final class WorkshopView {
         this.load=load;
         this.open=open;
         this.save=save;
+        blockSearch.subscribe(value -> {
+            if (materialList!=null) {
+                filterMaterials(value);
+                if (viewport!=null) viewport.scrollTo(0);
+            }
+        });
         query.subscribe(value -> { if (results!=null) updateSearch(value); });
         draft.subscribe(value -> {
             String selected=WorkshopDraft.option(value,"shape",lastShape);
             updateDimensions();
+            updateRule();
             shapes.forEach((key,button)->highlight(button,key.equals(selected)));
             status(value.trim().isEmpty() ? "" : "Edited");
         });
@@ -218,8 +245,12 @@ public final class WorkshopView {
     }
 
     public static ButtonWidget action(String art, String name, String tip, Runnable click) {
-        ButtonWidget b=button(name,tip,24,click);
-        IconWidget image=icon(art,14);
+        return action(art,name,tip,24,click);
+    }
+
+    private static ButtonWidget action(String art,String name,String tip,int height,Runnable click) {
+        ButtonWidget b=button(name,tip,height,click);
+        IconWidget image=icon(art,Math.min(14,height-8));
         TextWidget caption=label(name);
         // A fixed HStack measures each child against the entire row. Constrain
         // the caption to the remaining space only when the pair cannot fit.
@@ -337,7 +368,10 @@ public final class WorkshopView {
         result(term,"cube","Shapes","dimensions size shell hollow solid axis",0,null);
         result(term,"palette","Materials","block palette mix weights inventory",5,null);
         result(term,"move","Align",legacy?"grid offset":"grid offset anchor pin lock relative",1,null);
-        result(term,"filter","Filters","mask source connected tags remap variant",2,null);
+        result(term,"filter","Match blocks","filters mask air solid non-air selected exact offhand replaceable logs any tags and or not clear",2,()->group=FilterGroup.MATCH);
+        result(term,"chain","Area","filters connected anchor all islands",2,()->group=FilterGroup.AREA);
+        if (profile!=MultitoolMode.DESTRUCTION)
+            result(term,"swap","Output blocks","filters remap material type stairs variant",2,()->group=FilterGroup.OUTPUT);
         result(term,"save","Presets",legacy?"presets save load settings reset":"presets slots save load settings limits finish reset",3,null);
         if (profile==MultitoolMode.COPY_PASTE && !legacy)
             result(term,"stamp","Transform","crop rotate trim pivot repeat export",7,null);
@@ -361,6 +395,9 @@ public final class WorkshopView {
         narrow=width<360;
         shapes.clear();
         results=null;
+        materialList=null;
+        rule=null;
+        areaHint=null;
         Arrays.fill(dimensions,null);
         feedback=label(notice).color(MINT);
         boolean settings=tab>=1 && tab<=3;
@@ -404,9 +441,19 @@ public final class WorkshopView {
                 break;
             default: throw new IllegalStateException();
         }
-        VStack root=Ui.column(header,tabs).gap(compact?4:6);
+        // Keep all eight match choices visible at GUI scale 4 in a 1920 x 1017 window.
+        boolean dense=tab==2 && group==FilterGroup.MATCH && height<300;
+        VStack root=Ui.column(header,tabs).gap(dense?2:compact?4:6);
         if (tab==6) root.child(new TextField(query).maxLength(48).placeholder("Search this tool"));
-        root.child(new ScrollView(body).flex());
+        if (tab==5) root.child(Ui.row(new TextField(blockSearch).maxLength(128)
+                .placeholder("Search blocks or mod ID").flex(),
+                button("Clear","Clear block search",22,()->blockSearch.set("")).width(40)).gap(4));
+        if (tab==2) {
+            root.child(filterTabs());
+            if (group==FilterGroup.MATCH) matchHeader(root);
+        }
+        viewport=new ScrollView(body);
+        root.child(viewport.flex());
         if (tab==4) {
             root.child(equal(action("files","Open","Choose an external NBT file",()->{if(ready()) open.run();}),
                     action("save","Export","Save the current template",()->{if(ready()) save.run();}),
@@ -419,7 +466,7 @@ public final class WorkshopView {
             ButtonWidget more=button("Done", "Toggle exact values",24,()->{advanced=!advanced;refresh.run();});
             HStack editor=Ui.row(options.flex()).gap(4);
             if(advanced) editor.child(more.width(36));
-            root.child(editor.child(button("X","Discard pending edits",24,()->{draft.set("");negate=false;join="&";}).width(24)).child(apply.width(64)));
+            root.child(editor.child(button("X","Discard pending edits",24,()->{negate=false;join="&";draft.set("");updateRule();}).width(24)).child(apply.width(64)));
             if (!legacy) {
                 ButtonWidget preview=action("eye","Preview","Apply edits and check cost in the world",()->review("preview"));
                 preview.setColors(ACTIVE,0xFF168674);
@@ -479,33 +526,86 @@ public final class WorkshopView {
     }
 
     private void mask(String token) {
-        String value=WorkshopDraft.option(draft.get(),"mask","");
+        String value=WorkshopDraft.option(draft.get(),"mask",savedMask);
         if (value.equals("-")) value="";
         if (value.split("[&|]").length>=16) {status("16 terms maximum");return;}
         patch("mask="+value+(value.isEmpty()?"":join)+(negate?"!":"")+token);
         negate=false;
+        updateRule();
+    }
+
+    private HStack filterTabs() {
+        HStack row=new HStack().gap(3);
+        for (FilterGroup value:FilterGroup.values()) {
+            if (value==FilterGroup.OUTPUT && profile==MultitoolMode.DESTRUCTION) continue;
+            String title=value==FilterGroup.MATCH?"Match":value==FilterGroup.AREA?"Area":"Output";
+            ButtonWidget tabButton=button(title,value==FilterGroup.MATCH?"Which existing blocks match?"
+                    :value==FilterGroup.AREA?"Which connected blocks count?":"How should placed blocks change?",
+                    compact?18:20,()->{group=value;refresh.run();});
+            highlight(tabButton,group==value);
+            row.child(tabButton.flex());
+        }
+        return row;
+    }
+
+    private void updateRule() {
+        if (areaHint!=null) {
+            boolean connected=WorkshopDraft.option(draft.get(),"connected",savedArea).equals("1");
+            highlight(link,connected);
+            highlight(all,!connected);
+            areaHint.setText(connected?"Only the group touching the anchor":"Include separate groups");
+        }
+        if (rule==null) return;
+        highlight(and,join.equals("&"));
+        highlight(or,join.equals("|"));
+        highlight(not,negate);
+        String mask=WorkshopDraft.option(draft.get(),"mask",savedMask);
+        rule.setText(mask.isEmpty() || mask.equals("-")?"Choose blocks to match":
+                mask.replace("&"," AND ").replace("|"," OR ").replace("!","NOT ").replace("#logs","logs"));
+    }
+
+    private void matchHeader(VStack body) {
+        rule=label("").color(MINT);
+        int h=compact?18:20;
+        and=button("AND","Require both conditions",h,()->{join="&";updateRule();});
+        or=button("OR","Allow either condition",h,()->{join="|";updateRule();});
+        not=button("NOT","Exclude the next condition",h,()->{negate=!negate;updateRule();});
+        body.child(rule).child(equal(and,or,not,button("Clear","Remove matching rules",h,()->{
+            negate=false;join="&";patch("mask=-");updateRule();
+        })));
+        updateRule();
     }
 
     private void filters(VStack body) {
+        if (group==FilterGroup.AREA) {
+            body.child(label("Which matches count?").color(MINT));
+            link=action("chain","Connected","Keep face-connected matches from the anchor",()->patch("connected=1"));
+            all=action("grid","All matches","Include separate islands",()->patch("connected=0"));
+            areaHint=label("");
+            body.child(equal(link,all)).child(areaHint);
+            updateRule();
+            return;
+        }
+        if (group==FilterGroup.OUTPUT) {
+            body.child(label("Change placed blocks").color(MINT));
+            body.child(equal(tile("swap","Remap","Edit a block substitution",()->patch("remap=oak_planks>spruce_planks")),
+                    tile("family","Variant","Edit a block family and its state",()->patch("variant=stairs properties=facing:north,half:bottom"))));
+            body.child(label("Edit the example before applying"));
+            return;
+        }
         String[] tokens={"air","solid","selected","exact","offhand","replaceable","any","#logs"};
-        String[] names={"Air","Solid","Target","Exact","Offhand","Replace","Any","Logs"};
+        String[] names={"Air","Non-air","Selected","Exact state","Offhand","Replaceable","Any block","Logs"};
+        String[] tips={"Empty space","Anything except air","Same block as the gadget selection",
+                "Same block and properties as the gadget selection","Block held in your off hand",
+                "Blocks Minecraft allows replacing","Accept any destination","Blocks in the logs tag"};
         String[] art={"air","cube","target","lock","tools","swap","grid","tag"};
         List<ButtonWidget> cells=new ArrayList<>();
         for(int i=0;i<tokens.length;i++) {
             final String token=tokens[i];
-            cells.add(tile(art[i],names[i],"Add "+token+" to destination mask",()->mask(token)));
+            cells.add(action(art[i],names[i],tips[i],compact?19:24,()->mask(token)));
         }
-        grid(body,4,cells);
-        body.child(equal(button("AND","Require both terms",22,()->{join="&";status("Next term: AND");}),
-                button("OR","Accept either term",22,()->{join="|";status("Next term: OR");}),
-                button("NOT","Invert next term",22,()->{negate=!negate;status(negate?"Next term: NOT":"");}),
-                button("Clear","Remove mask",22,()->{negate=false;join="&";patch("mask=-");})));
-        ButtonWidget link=action("chain",narrow?"Link":"Connected","Only the island touching the anchor",()->patch("connected=1"));
-        ButtonWidget all=action("grid","All","Include all islands",()->patch("connected=0"));
-        if (profile==MultitoolMode.DESTRUCTION) { body.child(equal(link,all)); return; }
-        body.child(equal(link,all,
-                action("swap","Remap","Change template materials",()->patch("remap=oak_planks>spruce_planks")),
-                action("family","Type","Choose a block family variant",()->patch("variant=stairs properties=facing:north,half:bottom"))));
+        if (compact) body.gap(2);
+        grid(body,2,cells);
     }
 
     private void presets(VStack body) {

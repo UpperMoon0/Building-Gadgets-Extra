@@ -32,11 +32,17 @@ Choose **Select → Library**. Use **Access** to check upload permission. Type p
 
 Crop starts with zero trim. Rotate stages a quarter turn. Stamp stages three copies five blocks apart on X. These buttons only prepare a draft. Check it with Preview before confirming. Select **Transform** to combine edits. In small windows, the slider icon opens Settings.
 
+## Finding an action or block
+
+Use **Find** inside a tool for shapes and settings. For example, search for `remap` and click **Output blocks**. On BG2 the **Material** list filters as you type. Try `oak planks`, `minecraft:stone` or a mod ID. It searches inventory blocks and the built-in choices. **Clear** beside the search removes only the query. **Library** has its own filename and favorites search.
+
 ## Editing a plan
 
 - **Shapes** shows geometry cards, axis and shell controls. **Material** offers inventory block icons, common blocks, the native selected block or a 3:1 stone and andesite mix. Use **Advanced** for custom weights and block IDs.
 - **Settings → Align** stages grid, offsets and locks. **Pin hit**, **Air +5** and **Unpin** act immediately with a clean draft.
-- **Settings → Filters** combines destination rules. Pick **Air**, **AND**, **NOT**, **Logs** for `mask=air&!#logs`. **Link** keeps connected positions. **Type** inserts a family variant.
+- **Settings → Filters → Match** chooses existing blocks. Pick **Air**, **AND**, **NOT**, **Logs** for `mask=air&!#logs`. The highlighted join stays active. NOT applies to just the next term. Clear starts a new rule. Scroll the list for more choices. Non-air includes liquids. Selected matches the gadget block and Exact state also checks its properties.
+- **Area** limits which matches count. Connected keeps only face-connected matches reachable from the anchor. All matches includes separate groups.
+- **Output** changes placed blocks. Remap starts an oak-to-spruce substitution. Variant starts a stairs example. Edit the suggested values before applying. Remove has no Output group.
 - **Settings → Presets** cycles eight slots. Choose a slot before **Save** or **Load**. **Finish**, **Undo** and **Redo** open a review before they run. **Limits** shows server caps.
 - **Advanced** opens the exact options field. Enter `shape=cone size=7,5,7 shell=1` without a command prefix. The small X beside Apply discards unsent edits. Switching tabs retains the draft. Scroll when space is tight.
 
