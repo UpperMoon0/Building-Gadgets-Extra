@@ -48,6 +48,12 @@ public final class WorkshopView {
 
     public void material(String id,IconWidget icon) { blocks.putIfAbsent(id,icon); }
 
+    // OpenUI insets button content by four on every side. Reserve the full
+    // TextWidget line (9 + 2), plus the two-unit gap beneath the icon.
+    private static int tileHeight(int iconSize) {
+        return 8 + iconSize + 2 + 11;
+    }
+
     private void materials(VStack body) {
         body.child(equal(button("Selected","Use gadget block",22,()->patch("palette=-")),
                 button("Mix 3:1","Stone and andesite",22,()->patch("palette=stone*3,andesite*1"))));
@@ -55,7 +61,7 @@ public final class WorkshopView {
         for (Map.Entry<String,IconWidget> entry:blocks.entrySet()) {
             String id=entry.getKey();
             String name=id.substring(id.indexOf(':')+1).replace('_',' ');
-            ButtonWidget b=button(name,id,36,()->patch("palette="+id));
+            ButtonWidget b=button(name,id,tileHeight(16),()->patch("palette="+id));
             b.content(Ui.column(entry.getValue(),label(name)).gap(2).align(Alignment.CENTER).justify(Justification.CENTER));
             choices.add(b);
         }
@@ -189,7 +195,21 @@ public final class WorkshopView {
 
     public static ButtonWidget action(String art, String name, String tip, Runnable click) {
         ButtonWidget b=button(name,tip,24,click);
-        b.content(Ui.row(icon(art,14),label(name)).gap(4).align(Alignment.CENTER).justify(Justification.CENTER));
+        IconWidget image=icon(art,14);
+        TextWidget caption=label(name);
+        // A fixed HStack measures each child against the entire row. Constrain
+        // the caption to the remaining space only when the pair cannot fit.
+        HStack row=new HStack() {
+            @Override public void layout(int x,int y,int width,int height) {
+                super.layout(x,y,width,height);
+                if (image.getWidth()+4+caption.getWidth()>width) {
+                    image.layout(x,image.getY(),image.getWidth(),image.getHeight());
+                    int used=Math.min(width,image.getWidth()+4);
+                    caption.layout(x+used,caption.getY(),width-used,caption.getHeight());
+                }
+            }
+        };
+        b.content(row.child(image).child(caption).gap(4).align(Alignment.CENTER).justify(Justification.CENTER));
         return b;
     }
 
@@ -199,8 +219,8 @@ public final class WorkshopView {
     }
 
     private ButtonWidget tile(String art,String title,String tip,Runnable click) {
-        int size=compact?16:heightForCards<340?22:28;
-        ButtonWidget b=button(title,tip,size+(compact?12:16),click);
+        int size=compact?14:heightForCards<340?20:26;
+        ButtonWidget b=button(title,tip,tileHeight(size),click);
         b.content(Ui.column(icon(art,size),label(title)).gap(2).align(Alignment.CENTER).justify(Justification.CENTER));
         b.setColors(TILE,art.equals("remove")?0xFF7B403F:HOVER);
         return b;
@@ -465,7 +485,7 @@ public final class WorkshopView {
         reset.setColors(0xFF492F39,0xFF783F4A);
         if (legacy) body.child(equal(action("show","Settings","Show settings",()->run("show")),reset));
         else if (profile!=MultitoolMode.COPY_PASTE) body.child(reset);
-        else body.child(equal(button("Export remap","Export derived states",22,()->patch("export=1")),
+        else body.child(equal(button("Remapped","Export remapped block states",22,()->patch("export=1")),
                 button("Original","Export original template",22,()->patch("export=0")),reset));
     }
 

@@ -48,9 +48,39 @@ public final class WorkshopScreenChecks {
         return hit;
     }
 
+    private void checkInsets(UIComponent button, UIComponent node) {
+        for (UIComponent child:node.children()) {
+            if (child.getX()<button.getX()+4 || child.getY()<button.getY()+4
+                    || child.getX()+child.getWidth()>button.getX()+button.getWidth()-4
+                    || child.getY()+child.getHeight()>button.getY()+button.getHeight()-4)
+                throw new IllegalStateException("Content exceeds inset of "+((ButtonWidget)button).getLabel().getString());
+            checkInsets(button,child);
+        }
+    }
+
+    private void checkCards(String... labels) {
+        for (String label:labels) {
+            UIComponent button=control(label);
+            checkInsets(button,button);
+        }
+    }
+
     private void press(String label) {
         frame.run();
         UIComponent b=control(label);
+        // A short window can put the last row behind the fixed editor.
+        // Scroll the actual viewport before hit testing, just as a player would.
+        for (UIComponent p=b.parent();p!=null;p=p.parent()) {
+            if (!(p instanceof com.nstut.openui.controls.ScrollView)) continue;
+            for (int i=0;i<12;i++) {
+                int direction=b.getY()<p.getY()?1:b.getY()+b.getHeight()>p.getY()+p.getHeight()?-1:0;
+                if (direction==0) break;
+                screen.uiRuntime().mouseScrolled(p.getX()+p.getWidth()/2.0,p.getY()+p.getHeight()/2.0,direction);
+                frame.run();
+            }
+            if (b.getY()<p.getY() || b.getY()+b.getHeight()>p.getY()+p.getHeight())
+                throw new IllegalStateException("Cannot reveal "+label);
+        }
         double x=b.getX()+b.getWidth()/2.0, y=b.getY()+b.getHeight()/2.0;
         if (!screen.uiRuntime().mouseClicked(x,y,0))
             throw new IllegalStateException("Workshop button unreachable: "+label);
@@ -85,12 +115,14 @@ public final class WorkshopScreenChecks {
         capture.accept("workshop-build.png");
         enter(""); press("Material"); press("stone"); expect("palette=minecraft:stone");
         press("Mix 3:1"); expect("palette=stone*3,andesite*1");
+        checkCards("stone");
         capture.accept("workshop-palette.png");
         enter(""); press("Shapes"); press("Bezier"); expect("points=");
         capture.accept("workshop-bezier.png");
         enter("shape=cone");
         press("Align"); expect("shape=cone");
         enter(""); press("Grid"); press("Lock Y"); expect("grid=2 lock=y");
+        checkCards("Grid","Offset","Reset XYZ","Air +5","Pin hit","Unpin","Relative");
         capture.accept("workshop-align.png");
         enter("");
         press("Filters"); press("Air"); press("NOT"); press("Logs"); expect("mask=air&!#logs");
@@ -115,6 +147,9 @@ public final class WorkshopScreenChecks {
         frame.run();
         if(find(screen.uiRuntime().root(),"Shapes")!=null) throw new IllegalStateException("Shapes on template profile");
         press("Crop"); expect("crop=");
+        checkCards("Crop","Trim","Stamp","Rotate","Settings","Preview");
+        if (net.minecraft.client.Minecraft.getInstance().font.width("Remapped")+8>control("Remapped").getWidth())
+            throw new IllegalStateException("Export label exceeds button");
         capture.accept("workshop-crop.png");
         enter(""); press("Stamp"); expect("step=");
         capture.accept("workshop-repeat.png");
