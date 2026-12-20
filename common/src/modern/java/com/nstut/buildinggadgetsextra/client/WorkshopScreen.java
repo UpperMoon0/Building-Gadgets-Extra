@@ -65,6 +65,17 @@ public final class WorkshopScreen extends EditorScreen {
     }
 
     final WorkshopPreview preview=new WorkshopPreview();
+
+    void describeControls(net.minecraft.world.item.ItemStack held,com.nstut.buildinggadgetsextra.common.MultitoolMode mode) {
+        if (!(held.getItem() instanceof com.nstut.buildinggadgetsextra.item.BuildersMultitool)
+                || com.nstut.buildinggadgetsextra.item.MultitoolState.getActiveMode(held)!=mode) return;
+        var live=WorkshopPreview.active(held);
+        if (live!=null) live.describe(view.previewBar(),held);
+        else {
+            preview.edit(held,"");
+            preview.describe(view.previewBar(),held);
+        }
+    }
     String request() { return view.request(); }
 
     @Override public void tick() {
@@ -74,7 +85,7 @@ public final class WorkshopScreen extends EditorScreen {
         var tool=minecraft.player.getMainHandItem();
         if (!(tool.getItem() instanceof com.nstut.buildinggadgetsextra.item.BuildersMultitool)) { closeEditor(); return; }
         preview.edit(tool,view.draft());
-        view.estimate(preview.estimate(tool));
+        preview.describe(view.previewBar(),tool);
     }
 
     WorkshopScreen start(com.nstut.buildinggadgetsextra.client.ui.ProfileControls.Action action) {

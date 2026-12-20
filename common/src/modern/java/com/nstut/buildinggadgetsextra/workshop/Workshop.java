@@ -351,11 +351,10 @@ public final class Workshop {
         String saved=Platform.read(tool,"BGEWorkshop1_"+mode.serializedName()+"_anchor");
         BlockPos anchor;
         if (saved.isEmpty()) {
-            try { anchor=target(player,tool,mode,settings); }
-            catch (IllegalArgumentException missing) { return List.of(); }
+            anchor=target(player,tool,mode,settings);
         } else {
             String prefix=player.level().dimension()+";";
-            if (!saved.startsWith(prefix)) return List.of();
+            if (!saved.startsWith(prefix)) throw new IllegalArgumentException("Clear anchor from other dimension");
             anchor=Blueprint.block(WorkshopOptions.vector(saved.substring(prefix.length()),-30000000,30000000));
         }
         BlockPos origin=align(anchor,settings);

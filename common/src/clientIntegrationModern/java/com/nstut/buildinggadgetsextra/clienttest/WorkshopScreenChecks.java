@@ -184,7 +184,7 @@ public final class WorkshopScreenChecks {
         press("Find"); frame.run();
         control(null).requestFocus();
         if (!screen.uiRuntime().hasTextInputFocus() ||
-                com.nstut.buildinggadgetsextra.client.ui.WorkshopView.inventoryClose(screen.uiRuntime()))
+                com.nstut.buildinggadgetsextra.client.ui.WorkshopView.inventoryBack(screen.uiRuntime()))
             throw new IllegalStateException("Inventory key stole search input");
         screen.uiRuntime().keyPressed(69,18,0);
         screen.uiRuntime().charTyped('e',0);
@@ -275,6 +275,43 @@ public final class WorkshopScreenChecks {
 
     public void pyramid() {
         raw("shape=pyramid size=5,3,5 palette=gold_block offset=1,-1,-2");
+    }
+
+    private static boolean hasText(UIComponent node,String text) {
+        if (!node.isVisible()) return false;
+        if (node instanceof com.nstut.openui.api.TextWidget t && t.getText().getString().equals(text)) return true;
+        for (var child:node.children()) if (hasText(child,text)) return true;
+        return false;
+    }
+
+    public void summaryAndBack(java.util.function.BooleanSupplier inventory) {
+        frame.run();
+        var root=screen.uiRuntime().root();
+        if (!hasText(root,"blocks") || !hasText(root,"2") || !hasText(root,"Creative"))
+            throw new IllegalStateException("Expected live two-block creative estimate");
+        capture.accept("preview-summary.png");
+        UIComponent undo=control("Undo");
+        int y=undo.getY()-11;
+        root.preRender(undo.getX()+12,y);
+        screen.tick();
+        frame.run();
+        if (!hasText(root,"Stone") || !hasText(root,"No energy required") || undo.getY()-11!=y)
+            throw new IllegalStateException("Hover should reveal the stone breakdown above a stable footer");
+        capture.accept("preview-materials.png");
+        root.preRender(-1,-1);
+        screen.tick();
+        if (hasText(root,"No energy required")) throw new IllegalStateException("Hover details stayed open");
+        com.nstut.buildinggadgetsextra.client.PreviewChecks.energyBar(screen,undo.getX()+12,y,frame);
+        if (!hasText(root,"FE") || !hasText(root,"3880") || !hasText(root,"880 FE short")
+                || !hasText(root,"3000 FE available") || hasText(root,"Creative"))
+            throw new IllegalStateException("Survival estimate did not expose energy shortfall");
+        capture.accept("preview-energy-fixture.png");
+        screen.tick();
+        press("Settings");
+        if (!inventory.getAsBoolean() || net.minecraft.client.Minecraft.getInstance().screen!=screen)
+            throw new IllegalStateException("Inventory key did not return to Patterns");
+        frame.run();
+        control("Cone");
     }
 
     public void preview() {

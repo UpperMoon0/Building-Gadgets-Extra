@@ -84,6 +84,10 @@ public final class MultitoolRadialScreen extends com.nstut.openui.minecraft.UiSc
     }
 
     @Override public void tick() { super.tick(); if(inlineModifiers != null) inlineModifiers.tick(); profileControls.tick();
+        if (navigation.page()==MultitoolMenuState.Page.SUBMENU && minecraft.player!=null && minecraft.level!=null) {
+            var current=editors.get(selectedTool());
+            if (current!=null) current.describeControls(authoritativeStack(),selectedTool());
+        }
         if(settingsLayout!=null && (selectedTool()==MultitoolMode.CUT_PASTE ||
                 (selectedTool()==MultitoolMode.COPY_PASTE && toolSettings!=null && toolSettings.kind().equals("copy")))
                 && MultitoolState.getActiveMode(authoritativeStack())==selectedTool()
@@ -506,8 +510,9 @@ public final class MultitoolRadialScreen extends com.nstut.openui.minecraft.UiSc
         return false;
     }
     @Override public boolean keyPressed(int key,int scan,int modifiers) {
-        if (minecraft!=null && minecraft.options.keyInventory.matches(key,scan) && com.nstut.buildinggadgetsextra.client.ui.WorkshopView.inventoryClose(uiRuntime())) { onClose(); return true; }
-        if (key==256 && navigation.page()==MultitoolMenuState.Page.SUBMENU) {
+        if (key==256) { onClose(); return true; }
+        if (minecraft!=null && minecraft.options.keyInventory.matches(key,scan) && com.nstut.buildinggadgetsextra.client.ui.WorkshopView.inventoryBack(uiRuntime())) {
+            if (navigation.page()!=MultitoolMenuState.Page.SUBMENU) { onClose(); return true; }
             navigate(()->{
                 navigation.back();
                 rememberedPage=MultitoolMenuState.Page.GENERAL;

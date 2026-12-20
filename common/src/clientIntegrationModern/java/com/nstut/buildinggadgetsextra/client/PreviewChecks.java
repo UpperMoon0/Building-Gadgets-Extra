@@ -25,6 +25,16 @@ public final class PreviewChecks {
         return !(ticks<40 || client.getOverlay()!=null || MultitoolState.getLiveModifiers(stack).enabled()
                 || com.nstut.buildinggadgetsextra.workshop.Workshop.planned(stack,""));
     }
+    // Exercise the survival display without changing the integration player's game mode or inventory.
+    public static void energyBar(WorkshopScreen screen,int x,int y,Runnable frame) {
+        var bar=screen.view.previewBar();
+        bar.show(194,3880,3000,false,null,com.nstut.openui.api.VStack::new);
+        frame.run();
+        screen.uiRuntime().root().preRender(x,y);
+        bar.tick();
+        frame.run();
+    }
+
     public static void draft() { check(false); }
     public static boolean rendered() {
         var preview=WorkshopPreview.active(Minecraft.getInstance().player.getMainHandItem());

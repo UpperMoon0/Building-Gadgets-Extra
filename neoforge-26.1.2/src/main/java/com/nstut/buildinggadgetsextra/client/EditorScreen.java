@@ -8,7 +8,8 @@ abstract class EditorScreen extends UiScreen {
     abstract void exitToWorld();
 
     @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-        if (minecraft!=null && minecraft.options.keyInventory.matches(event) && com.nstut.buildinggadgetsextra.client.ui.WorkshopView.inventoryClose(uiRuntime())) { exitToWorld(); return true; }
+        if (event.key()==256) { exitToWorld(); return true; }
+        if (minecraft!=null && minecraft.options.keyInventory.matches(event) && com.nstut.buildinggadgetsextra.client.ui.WorkshopView.inventoryBack(uiRuntime())) { onClose(); return true; }
         return super.keyPressed(event);
     }
 }

@@ -249,6 +249,7 @@ public final class ProfileControls {
         VStack right=header;
         if(cutAction!=null) right.child(cutAction);
         right.child(scroll.flex()).child(footer);
+        if (!legacy) right.child(editor.previewBar().mount());
         Panel panel=new Panel().radius(6).padding(6).colors(0xFA101923,0xFF456474).child(right); panel.width(panelWidth);
         HStack dock=Ui.row(new Spacer().flex(),panel);
         if (WorkshopView.centered()) dock.child(new Spacer().flex());

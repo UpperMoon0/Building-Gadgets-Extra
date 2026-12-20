@@ -151,7 +151,7 @@ public final class WorkshopView {
         String value=WorkshopDraft.option(draft.get(),key,WorkshopDraft.option(saved,key,fallback));
         return value.equals("-")?fallback:value;
     }
-    static TextWidget heading(String title) { return label(title).color(MINT); }
+    public static TextWidget heading(String title) { return label(title).color(MINT); }
     static ButtonWidget choice(String text,String tip,boolean selected,Runnable click) {
         ButtonWidget b=button(text,tip,22,click);
         highlight(b,selected);
@@ -163,7 +163,7 @@ public final class WorkshopView {
     private static final Path DOCK=java.nio.file.Paths.get("config","buildinggadgetsextra-centered.flag");
     private static boolean centered=java.nio.file.Files.isRegularFile(DOCK);
     public static boolean centered() { return centered; }
-    public static boolean inventoryClose(com.nstut.openui.runtime.UiRuntime runtime) {
+    public static boolean inventoryBack(com.nstut.openui.runtime.UiRuntime runtime) {
         return runtime==null || (!runtime.hasTextInputFocus() && !runtime.overlays().hasBlockingOverlay());
     }
     public void exitEditor() { synced(close); }
@@ -436,24 +436,19 @@ public final class WorkshopView {
 
     private String pending="", submitted="";
     private long saveDeadline;
-    private Panel badge;
+    private final PreviewBar previewBar=new PreviewBar();
     private int saveDelay;
     private Runnable afterSave;
-    private String estimate="";
 
-    public void estimate(String value) {
-        if (estimate.equals(value)) return;
-        estimate=value;
-        status(notice);
-    }
+    public PreviewBar previewBar() { return previewBar; }
 
     void status(String info) {
         notice=info;
         if (feedback==null) return;
-        feedback.setText(info.isEmpty() && badge!=null?estimate:info);
-        feedback.color(info.isEmpty()?MINT:0xFFFF9999);
-        if (badge!=null) badge.setVisible(!info.isEmpty() || !estimate.isEmpty());
-        if (badge!=null) badge.tooltip(info.isEmpty()? "Estimated blocks and energy. Right-click to use the tool.":info);
+        feedback.setText(info);
+        feedback.color(0xFFFF9999);
+        feedback.setVisible(!info.isEmpty());
+        feedback.tooltip(info);
     }
 
     private void rollback(String message) {
@@ -617,7 +612,6 @@ public final class WorkshopView {
         results=null;
         matches=null;
         Arrays.fill(dimensions,null);
-        badge=null;
         feedback=label(notice).color(MINT);
         if (picker!=null) {
             VStack root=Ui.column(Ui.row(heading(pickerTitle).flex(),
@@ -631,7 +625,6 @@ public final class WorkshopView {
         }
         boolean settings=tab>=1 && tab<=3 || tab>=8;
         if (!settings && tab!=6) previousAction=tab;
-        badge=new Panel(0).radius(0).padding(1).colors(0,0).child(feedback);
         VStack body=new VStack().gap(4);
         switch(tab) {
             case 0: buildShapes(body); break;
@@ -658,7 +651,8 @@ public final class WorkshopView {
         viewport=new ScrollView(body).scrollTo(scroll);
         if(tab==0 && shaped() && scroll==0 && dimensions[0]!=null) viewport.reveal(body.child(body.childCount()-1));
         scroll=0;
-        root.child(viewport.flex());
+        root.child(viewport.flex()).child(feedback);
+        if (!legacy) root.child(previewBar.mount());
         if (tab==4) {
             root.child(equal(action("files","Open","Choose an external NBT file",()->synced(open)),
                     action("save","Export","Save the current template",()->synced(save)),
@@ -667,7 +661,6 @@ public final class WorkshopView {
             root.child(equal(action("undo","Undo","Review changes to undo",()->synced(()->review("undo"))),
                     action("redo","Redo","Review changes to redo",()->synced(()->review("redo")))));
         }
-        root.child(badge.height(16));
         status(notice);
         return new Panel().radius(7).padding(6).colors(INK,0xFF456474).child(root);
     }

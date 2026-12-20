@@ -105,8 +105,10 @@ public final class ModifierScreenRoundTrip {
                 if(++captureTicks>240) throw new IllegalStateException("No live BG2 model after autosave");
                 if (mc.screen instanceof com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop) {
                     if (!workshop.pendingOptions().isEmpty() || captureTicks<12) return false;
-                    if (!workshop.keyPressed(69,18,0) || mc.screen!=null)
-                        throw new IllegalStateException("Inventory key did not close the editor");
+                    new WorkshopScreenChecks(workshop,this::capture,this::renderFrame)
+                            .summaryAndBack(()->workshop.keyPressed(69,18,0));
+                    if (!workshop.keyPressed(256,1,0) || mc.screen!=null)
+                        throw new IllegalStateException("Esc did not exit the editor");
                     return false;
                 }
                 if (!com.nstut.buildinggadgetsextra.client.PreviewChecks.rendered()) return false;

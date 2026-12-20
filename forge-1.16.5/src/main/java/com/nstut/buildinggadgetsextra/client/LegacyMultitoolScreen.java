@@ -434,8 +434,9 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
     }
     private static final class LegacyAction { final String translation, icon, namespace; LegacyAction(String translation, String icon, String namespace){this.translation=translation;this.icon=icon;this.namespace=namespace;} LegacyAction(String translation, String icon){this(translation, icon, "buildinggadgets");} }
     @Override public boolean keyPressed(int key,int scan,int modifiers) {
-        if (minecraft!=null && minecraft.options.keyInventory.matches(key,scan) && com.nstut.buildinggadgetsextra.client.ui.WorkshopView.inventoryClose(uiRuntime())) { onClose(); return true; }
-        if (key==256 && navigation.page()==MultitoolMenuState.Page.SUBMENU) {
+        if (key==256) { onClose(); return true; }
+        if (minecraft!=null && minecraft.options.keyInventory.matches(key,scan) && com.nstut.buildinggadgetsextra.client.ui.WorkshopView.inventoryBack(uiRuntime())) {
+            if (navigation.page()!=MultitoolMenuState.Page.SUBMENU) { onClose(); return true; }
             navigate(()->{
                 navigation.back();
                 rememberedPage=MultitoolMenuState.Page.GENERAL;

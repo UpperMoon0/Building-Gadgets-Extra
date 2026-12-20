@@ -3,6 +3,12 @@ package com.nstut.buildinggadgetsextra.client;
 import com.direwolf20.buildinggadgets2.common.worlddata.BG2DataClient;
 import com.direwolf20.buildinggadgets2.setup.Registration;
 import com.direwolf20.buildinggadgets2.util.GadgetNBT;
+import com.direwolf20.buildinggadgets2.util.BuildingUtils;
+import com.nstut.buildinggadgetsextra.client.ui.PreviewBar;
+import com.nstut.buildinggadgetsextra.client.ui.WorkshopView;
+import com.nstut.openui.api.*;
+import com.nstut.openui.controls.IconWidget;
+import com.nstut.openui.layout.Alignment;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
 import com.direwolf20.buildinggadgets2.util.modes.Paste;
 import com.nstut.buildinggadgetsextra.common.MultitoolMode;
@@ -85,7 +91,7 @@ public final class WorkshopPreview {
     }
 
     void edit(ItemStack tool,String draft) {
-        if (!request.isEmpty()) { request=""; ticks=0; }
+        if (!request.isEmpty()) { request=""; ticks=0; lastDraft=null; }
         var mc=Minecraft.getInstance();
         if (mc.player==null || !Workshop.planned(tool,draft)) {
             planning=false;
@@ -95,6 +101,7 @@ public final class WorkshopPreview {
             return;
         }
         planning=true;
+        nativeDelay=0;
         var hit=com.direwolf20.buildinggadgets2.util.VectorHelper.getLookingAt(mc.player,tool);
         String key=MultitoolState.getActiveMode(tool)+" "+Workshop.configured(tool)+" "+draft;
         if (lastTool==tool && key.equals(lastDraft) && hit.getBlockPos().equals(lastTarget)
@@ -104,14 +111,22 @@ public final class WorkshopPreview {
         lastFace=hit.getDirection();
         lastDraft=key;
         ticks=0;
+        issue="";
         List<StatePos> template=null;
         var player=Minecraft.getInstance().player;
         if (MultitoolState.getActiveMode(tool)==MultitoolMode.COPY_PASTE) {
-            if (!GadgetNBT.hasCopyUUID(tool) || !BG2DataClient.isClientUpToDate(tool)) { update(List.of()); return; }
+            if (!GadgetNBT.hasCopyUUID(tool) || !BG2DataClient.isClientUpToDate(tool)) {
+                issue=GadgetNBT.hasCopyUUID(tool)?"Loading template":"Copy or load a template";
+                update(List.of());
+                return;
+            }
             template=BG2DataClient.getLookupFromUUID(GadgetNBT.getUUID(tool));
         }
         try { update(Workshop.sketch(player,tool,draft,template)); }
-        catch (IllegalArgumentException | ArithmeticException incomplete) { update(List.of()); }
+        catch (IllegalArgumentException | ArithmeticException incomplete) {
+            issue=incomplete.getMessage()==null?"Check pattern settings":incomplete.getMessage();
+            update(List.of());
+        }
     }
 
     private void update(List<Cell> next) {
@@ -128,11 +143,113 @@ public final class WorkshopPreview {
         }
     }
 
-    String estimate(ItemStack tool) {
-        if (!planning) return "";
-        long count=blocks.size()+markers.stream().filter(c->c.state()==PlanPreview.REMOVE).count();
-        long energy=Minecraft.getInstance().player.isCreative()?0:count*com.direwolf20.buildinggadgets2.util.BuildingUtils.getEnergyCost(tool);
-        return count+" blocks / "+energy+" FE";
+    private String issue="";
+    private int nativeDelay;
+    private long count;
+    private Map<Block,Integer> materials=Map.of();
+    private Object counted;
+    private UUID countedTemplate;
+
+    private void count(List<StatePos> positions,long removed) {
+        countedTemplate=null;
+        Map<Block,Integer> next=new LinkedHashMap<>();
+        count=removed;
+        for (var entry:positions) {
+            if (entry.state.isAir()) continue;
+            count++;
+            next.merge(entry.state.getBlock(),1,Integer::sum);
+        }
+        if (!next.equals(materials)) materials=next;
+    }
+
+    // Native modes use BG2's own collection routines. Never publish a second render model.
+    private void nativeEstimate(ItemStack tool,MultitoolMode mode) {
+        var player=Minecraft.getInstance().player;
+        issue="";
+        count=0;
+        var hit=com.direwolf20.buildinggadgets2.util.VectorHelper.getLookingAt(player,tool);
+        var origin=GadgetNBT.getAnchorPos(tool);
+        var face=hit.getDirection();
+        if (origin.equals(GadgetNBT.nullPos)) {
+            if (hit.getType()!=net.minecraft.world.phys.HitResult.Type.BLOCK) { issue="Aim at a block"; return; }
+            origin=hit.getBlockPos();
+        } else if (GadgetNBT.getAnchorSide(tool)!=null) face=GadgetNBT.getAnchorSide(tool);
+        if (mode==MultitoolMode.DESTRUCTION) {
+            count(List.of(),com.direwolf20.buildinggadgets2.util.GadgetUtils.getDestructionArea(
+                    player.level(),origin,face,player,tool).size());
+        } else if (mode==MultitoolMode.COPY_PASTE || mode==MultitoolMode.CUT_PASTE) {
+            if (!GadgetNBT.hasCopyUUID(tool)) { issue="No template loaded"; return; }
+            var id=GadgetNBT.getUUID(tool);
+            UUID version=GadgetNBT.getCopyUUID(tool);
+            if (!version.equals(BG2DataClient.getCopyUUID(id))) { issue="Loading template"; return; }
+            // BG2 changes the copy UUID on every new buffer. Large templates may contain a million cells.
+            if (version.equals(countedTemplate)) {
+                count=materials.values().stream().mapToLong(Integer::longValue).sum();
+                return;
+            }
+            var template=BG2DataClient.getLookupFromUUID(id);
+            if (template==null) { issue="Loading template"; return; }
+            count(template,0);
+            countedTemplate=version;
+        } else {
+            var state=GadgetNBT.getGadgetBlockState(tool);
+            if (state.isAir()) { issue="Select a material"; return; }
+            if (!player.level().getBlockState(origin).isAir())
+                count(GadgetNBT.getMode(tool).collect(hit.getDirection(),player,origin,state),0);
+        }
+    }
+
+    void describe(PreviewBar bar,ItemStack tool) {
+        var mode=MultitoolState.getActiveMode(tool);
+        if (planning) {
+            if (counted!=cells) {
+                counted=cells;
+                count(blocks,markers.stream().filter(c->c.state()==PlanPreview.REMOVE).count());
+            }
+            if (count==0 && issue.isEmpty() && markers.stream().anyMatch(c->c.state()==PlanPreview.UNASSIGNED))
+                issue="Select a material";
+        } else {
+            counted=null;
+            if ((mode==MultitoolMode.COPY_PASTE || mode==MultitoolMode.CUT_PASTE)
+                    && !GadgetNBT.getMode(tool).getId().getPath().equals("paste")) {
+                var a=GadgetNBT.getCopyStartPos(tool);
+                var b=GadgetNBT.getCopyEndPos(tool);
+                if (a.equals(GadgetNBT.nullPos) || b.equals(GadgetNBT.nullPos))
+                    bar.hint("crop","Select both corners","Set the start and end of the selection.");
+                else bar.hint("crop",(Math.abs(a.getX()-b.getX())+1)+" x "+(Math.abs(a.getY()-b.getY())+1)
+                        +" x "+(Math.abs(a.getZ()-b.getZ())+1),"Selection size in blocks, including empty spaces.");
+                return;
+            }
+            if (nativeDelay--<=0) {
+                nativeDelay=4;
+                nativeEstimate(tool,mode);
+            }
+        }
+        if (count==0) {
+            String reason=issue.isEmpty()?"No matching blocks":issue;
+            bar.hint(reason.equals("Select a material")?"palette":"target",reason,
+                    issue.isEmpty()?"Check the available space and Settings > Filters > Match.":reason);
+            return;
+        }
+        boolean creative=Minecraft.getInstance().player.isCreative();
+        long cost=creative?0:count*BuildingUtils.getEnergyCost(tool);
+        bar.show(count,cost,creative?0:BuildingUtils.getEnergyStored(tool),creative,materials,()->{
+            VStack rows=new VStack().gap(2);
+            rows.child(WorkshopView.heading(switch(mode) {
+                case DESTRUCTION -> "Blocks to remove";
+                case CUT_PASTE -> "Moving";
+                case EXCHANGING -> "Replacement blocks";
+                default -> "Blocks to place";
+            }));
+            materials.forEach((block,n)->{
+                ItemStack item=new ItemStack(block.asItem());
+                rows.child(Ui.row(item.isEmpty()?WorkshopView.icon("cube",14):IconWidget.of(item),
+                        new TextWidget(block.getName().getString()).marquee().flex(),new TextWidget(n.toString()))
+                        .gap(4).align(Alignment.CENTER));
+            });
+            return rows;
+        });
+        bar.tick();
     }
 
     int color(Cell cell) {
