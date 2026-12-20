@@ -58,7 +58,7 @@ Manual follow-up includes clipboard interoperability, atypical tag names and ver
 
 ## Material names and save feedback
 
-The modern client checks exercise the shortcut grid, custom palette, conditions and remap pickers. Searching both `Block of Gold` and `minecraft:gold_block` must return the same localized label. The ID and English word order differ. A second-language resource pack and duplicate names across mods remain manual checks. The picker reads Minecraft block names and falls back to the item name, then the readable registry path. Hover IDs distinguish identical display names.
+The modern client checks open Material directly, add two blocks by name and ID, change weights and exercise conditions and remap pickers. The editor fixture walks each visited control tree to check for missing button and input tooltips. Searching both `Block of Gold` and `minecraft:gold_block` must return the same localized label. The ID and English word order differ. A second-language resource pack and duplicate names across mods remain manual checks. The picker reads Minecraft block names and falls back to the item name, then the readable registry path. Hover IDs distinguish identical display names.
 
 The shared editor checks cover clean and dirty Apply and Discard states. Forge 1.20.1 captures the draft and the acknowledged header around a real Apply. The server tests reject an invalid grid without changing stored settings. Coordinate checks hold back the synchronized value, then deliver it to distinguish Saving from Saved. Use matching client and server versions for the new Apply receipt. Timeout keeps the draft available for retry.
 

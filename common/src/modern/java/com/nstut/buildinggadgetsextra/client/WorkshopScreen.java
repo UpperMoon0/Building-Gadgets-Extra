@@ -39,17 +39,6 @@ public final class WorkshopScreen extends UiScreen {
         });
         view.modes(()->net.minecraft.client.Minecraft.getInstance().setScreen(parent));
         var player = net.minecraft.client.Minecraft.getInstance().player;
-        if (player!=null) {
-            var inventory=player.getInventory();
-            for (int i=0;i<inventory.getContainerSize();i++) {
-                var stack=inventory.getItem(i);
-                if (stack.getItem() instanceof net.minecraft.world.item.BlockItem block) addMaterial(block);
-            }
-            for (var block:java.util.List.of(net.minecraft.world.item.Items.STONE, net.minecraft.world.item.Items.ANDESITE,
-                    net.minecraft.world.item.Items.OAK_PLANKS,net.minecraft.world.item.Items.GLASS,
-                    net.minecraft.world.item.Items.BRICKS,net.minecraft.world.item.Items.COBBLESTONE))
-                addMaterial((net.minecraft.world.item.BlockItem)block);
-        }
         if (player != null) view.profile(com.nstut.buildinggadgetsextra.item.MultitoolState.getActiveMode(player.getMainHandItem()));
         if (player != null) {
             String stored=com.nstut.buildinggadgetsextra.workshop.Workshop.storedSettings(player.getMainHandItem());
@@ -62,11 +51,6 @@ public final class WorkshopScreen extends UiScreen {
     private static String fallback(String id) {
         String path=id.substring(id.indexOf(':')+1).replace('_',' ');
         return Character.toUpperCase(path.charAt(0))+path.substring(1);
-    }
-
-    private void addMaterial(net.minecraft.world.item.BlockItem block) {
-        String id=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block.getBlock()).toString();
-        view.material(id,com.nstut.openui.controls.IconWidget.of(new net.minecraft.world.item.ItemStack(block)));
     }
 
     private void refresh() {

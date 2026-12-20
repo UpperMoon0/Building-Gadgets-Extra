@@ -10,9 +10,11 @@ Tap the gadget menu key (G by default) for the wheel. Hold for at least 180 ms, 
 | Move | Review a Cut selection and place it once. |
 | Remove | Adjust the Destruction profile. |
 
+When the multitool opens Adjust Selection, use the **Select** panel. Enter both corners or use **+** and **-** to change a coordinate by one. **World** edits absolute block positions. In **Relative**, Start moves the whole region and End measures from the new Start. Press Enter to save. **Clear selection** forgets the corners and leaves the world intact. The same OpenUI panel handles paste offsets and removal dimensions in their respective modes. Ordinary Building Gadgets items retain their own screens.
+
 The editor shows **Unsaved** in orange when you have a draft. **Apply** sends it to the server. **Saved** flashes green after confirmation. If confirmation fails, keep the editor open to correct or retry your draft. **Discard** drops pending edits. Both buttons are disabled when the draft is empty. Range, modifiers and coordinate fields save automatically when committed.
 
-On BG2, **Material** lists inventory blocks and six common shortcuts under **Use one block**. Clicking one replaces the entire draft mix. To add a block to the mix, choose **Custom palette** then **Add block**. Search by the name in your Minecraft language or by registry ID, such as `Block of Gold` or `minecraft:gold_block`. Hover to see the ID. The same search works for filters and remap choices. Saved settings always use IDs.
+On BG2, **Material** opens the palette directly. An empty palette uses the gadget selection. Choose **Add block** once for a single material or repeat to mix blocks. Select a row to replace just that entry. Removing the last entry restores the gadget selection. Search by the name in your Minecraft language or by registry ID, such as `Block of Gold` or `minecraft:gold_block`. Hover to see the ID. The same search works for filters and remap choices. Saved settings always use IDs.
 
 The center shows the active tool, its native action and up to two settings or selection details. On BG2, the selected block icon replaces the tool icon for Build and Replace when that block has an item. Click one of the five outer buttons to open its controls, including the highlighted button for your current tool. **Settings** lists the controls for the active tool. Click **Settings** again to return to its list. **Modes** brings back the action wheel, range and modifiers. Returning to Shapes or Material in the same menu session restores your pending edits. Esc backs out one level at a time. Apply before leaving the menu to save edits. F6 in the menu jumps to the active tool's editor. The magnifying glass beside **Find** searches the current tool’s shapes and settings.
 
@@ -32,20 +34,20 @@ Choose **Select → Library**. Use **Access** to check upload permission. Type p
 
 | Tool | Direct actions | Settings |
 |---|---|---|
-| Build | Shapes and Material | Geometry, Custom palette, Align, Filters, Presets and Raw configuration |
-| Replace | Target opens destination filters. Material selects the replacement for a plan. | Geometry, Custom palette, Align, Filters, Presets and Raw configuration |
+| Build | Shapes and Material | Geometry, Align, Filters, Presets and Raw configuration |
+| Replace | Target opens destination filters. Material selects the replacement for a plan. | Geometry, Align, Filters, Presets and Raw configuration |
 | Select | Choose Copy or Paste. Crop, Rotate and Stamp start an editable transform. Library browses templates. | Align, Filters, Presets and Raw configuration |
 | Move | Review the selection, cut once and place it. | Jump to coordinates or the paste offset. |
 | Remove | Shapes and native destruction dimensions | Geometry, Align, Filters, Presets and Raw configuration |
 
 **Crop**, **Rotate** and **Stamp** open the corresponding controls without changing the draft. Crop sets low and high face counts. Trim controls empty borders and the pivot. Rotate selects the angle around Y. Stamp sets the total number of copies and their spacing along X, Y and Z. For three arches five blocks apart, set Copies to 3 and Step to 5, 0, 0. Choose Original or Remapped separately for export. In small windows, the slider icon opens Settings.
 
-Use **Find** inside a tool for shapes and settings. For example, search for `remap` and click **Output blocks**. On BG2 the **Material** list filters as you type. Try `oak planks`, `minecraft:stone` or a mod ID. It searches inventory blocks and the built-in choices. **Clear** beside the search removes only the query. **Library** has its own filename and favorites search. Page arrows appear when multiple pages are available. Long hints and labels scroll back and forth within their bounds. Entering text hides the hint immediately. Clearing the field brings it back. Your input stays under normal cursor control.
+Use **Find** inside a tool for shapes and settings. For example, search for `remap` and click **Output blocks**. On BG2 choose **Material** and **Add block** to search registered blocks by name or ID. Try `oak planks`, `minecraft:stone` or a mod ID. Cancel returns to the palette without adding an entry. **Library** has its own filename and favorites search. Page arrows appear when multiple pages are available. Long hints and labels scroll back and forth within their bounds. Entering text hides the hint immediately. Clearing the field brings it back. Your input stays under normal cursor control.
 
 ## Editing a plan
 
 - **Shapes** sets the shape, dimensions and orientation. Open **Settings → Geometry** for thickness and precise measurements. Use + and − or click the number to type a value. Path and Bezier open the control points directly.
-- **Material** offers inventory blocks, common blocks, the gadget selection or a 3:1 stone and andesite mix. **Custom palette** shows each block beside its name. Click **Add block** at the top, search by name or ID, then click a result. Each new entry starts at weight 1. The + and − buttons change its relative weight. Click an existing block to replace it or Remove to delete it. Scroll down to set Seed. Apply saves the palette.
+- **Material** shows each block beside its weight controls. Click **Add block** at the top, search by name or ID, then click a result. Each new entry starts at weight 1. The + and − buttons change its relative weight. Click an existing block to replace it or Remove to delete it. When two or more entries are present, scroll down to set Seed. Apply saves the palette.
 - **Settings → Align** sets grid, offsets and individual axis locks. **Pin hit**, **Air +5** and **Unpin** act immediately with a clean draft.
 - **Settings → Filters → Match** starts with **Add condition**. Search for a property, block ID or tag. Pick **Logs**, click **Include** to switch to **Exclude**, then add **Non-air**. **Match all** now keeps non-air blocks outside the logs tag. **Match any** accepts a block when at least one row passes. Non-air includes liquids. Exact state checks both the selected block and its properties.
 - Click a condition name to replace it, **X** to remove the row or **Clear all** to remove that filter. A quick rule replaces the current rows. Check warnings for incompatible choices. Existing mixed expressions show separate groups. Conditions within a group must all pass. Each group is an alternative. For template plans **Source** checks the input and **Destination** checks the world.

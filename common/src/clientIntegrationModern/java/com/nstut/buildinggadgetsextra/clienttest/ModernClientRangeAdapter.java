@@ -4,8 +4,6 @@ import com.direwolf20.buildinggadgets2.common.items.BaseGadget;
 import com.direwolf20.buildinggadgets2.client.screen.CopyGUI;
 import com.direwolf20.buildinggadgets2.setup.Registration;
 import com.direwolf20.buildinggadgets2.client.screen.widgets.GuiIncrementer;
-import com.direwolf20.buildinggadgets2.client.screen.widgets.GuiTextFieldBase;
-import com.nstut.buildinggadgetsextra.mixin.GuiIncrementerAccessor;
 import com.direwolf20.buildinggadgets2.common.worlddata.BG2DataClient;
 import com.direwolf20.buildinggadgets2.util.GadgetNBT;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
@@ -15,7 +13,6 @@ import com.nstut.buildinggadgetsextra.item.BuildersMultitool;
 import com.nstut.buildinggadgetsextra.item.MultitoolState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.core.BlockPos;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.item.ItemStack;
@@ -211,13 +208,11 @@ public final class ModernClientRangeAdapter implements ClientRangeRoundTripScena
         return GadgetNBT.getCopyStartPos(held()).getX();
     }
 
-    // Drive the actual upstream BG2 CopyGUI. The native screen owns the buttons,
-    // incrementers and packet path; the dedicated server independently observes the result.
+    // Exercise the upstream entry point. Ordinary gadgets retain their native screen.
     @Override public void openNativeCopyGui() {
         minecraft().setScreen(new CopyGUI(held()));
-        requireCopyGui();
-        if (GadgetNBT.getCopyStartPos(held()).getX() != 1)
-            throw new IllegalStateException("native CopyGUI fixture did not receive the prior selection");
+        if (GadgetNBT.getCopyStartPos(held()).getX()!=1 || !isCopyScreenOpen())
+            throw new IllegalStateException("Adjust selection did not open the current OpenUI profile");
     }
     private CopyGUI requireCopyGui() {
         if (!(minecraft().screen instanceof CopyGUI screen))
@@ -231,57 +226,39 @@ public final class ModernClientRangeAdapter implements ClientRangeRoundTripScena
         if (result.size() != 6) throw new IllegalStateException("expected six BG2 CopyGUI incrementers; got " + result.size());
         return result;
     }
-    private GuiTextFieldBase copyGuiText(GuiIncrementer incrementer) {
-        return ((GuiIncrementerAccessor) (Object) incrementer).buildingGadgetsExtra$getField();
+    private void switchCoordinates() {
+        for (var child:toolEditor("copy").content().children())
+            if (child instanceof com.nstut.openui.api.ButtonWidget button && button.getLabel().getString().startsWith("Coordinates")) {
+                if (!button.keyPressed(257,0,0)) throw new IllegalStateException("Coordinates switch disabled");
+                return;
+            }
+        throw new IllegalStateException("Missing coordinates switch");
     }
     @Override public void editNativeCopyGuiFields() {
-        List<GuiIncrementer> fields = copyGuiFields();
-        int[] indices = {0, 1, 3, 5};
-        String[] values = {"3", "-2", "5", "7"};
-        for (int i = 0; i < indices.length; i++) {
-            GuiIncrementer field = fields.get(indices[i]);
-            field.setFocused(true);
-            GuiTextFieldBase text = copyGuiText(field);
-            text.setValue("");
-            text.insertText(values[i]); // actual EditBox text-input/filter path
-            if (!values[i].equals(text.getValue())) throw new IllegalStateException("typed CopyGUI draft rejected");
-            field.setFocused(false); // verify edits survive focus changes before Confirm
-        }
-        for (int i = 0; i < indices.length; i++)
-            if (!values[i].equals(copyGuiText(fields.get(indices[i])).getValue()))
-                throw new IllegalStateException("BG2 CopyGUI lost a draft after focus changed");
-        // An incomplete negative draft must not replace the previous valid End Y value (2).
-        fields.get(4).setFocused(true);
-        copyGuiText(fields.get(4)).setValue("-");
-        fields.get(4).setFocused(false);
-        if (!"-".equals(copyGuiText(fields.get(4)).getValue()))
-            throw new IllegalStateException("incomplete BG2 CopyGUI draft was unexpectedly rewritten");
-    }
-    private void clickCopyGuiButton(boolean modeToggle) {
-        CopyGUI screen = requireCopyGui();
-        AbstractButton selected = null;
-        for (GuiEventListener child : screen.children()) {
-            if (child instanceof AbstractButton button && button.getWidth() == (modeToggle ? 120 : 50)) {
-                selected = button;
-                break; // upstream adds Confirm first, then Close, Clear, and mode switch
-            }
-        }
-        if (selected == null) throw new IllegalStateException("BG2 CopyGUI button not found");
-        clicker.click(screen, selected.getX() + selected.getWidth() / 2.0, selected.getY() + selected.getHeight() / 2.0);
+        switchCoordinates();
+        var panel=toolEditor("copy");
+        int[] indices={0,1,3,5};
+        String[] values={"3","-2","5","7"};
+        for(int i=0;i<indices.length;i++) panel.field(indices[i]).setValue(values[i]);
+        panel.field(4).setValue("-");
+        if(panel.flush() || !panel.field(4).getValue().equals("-"))
+            throw new IllegalStateException("Incomplete negative coordinate accepted or lost");
+        panel.field(4).setValue("2");
+        for(int i=0;i<indices.length;i++) if(!panel.field(indices[i]).getValue().equals(values[i]))
+            throw new IllegalStateException("Lost typed corner");
     }
     @Override public void toggleNativeCopyGuiModeAndCheck(boolean absolute) {
-        clickCopyGuiButton(true);
-        int[] expected = absolute ? new int[]{4, -2, 0, 9, 0, 7} : new int[]{3, -2, 0, 5, 2, 7};
-        List<GuiIncrementer> fields = copyGuiFields();
-        for (int i = 0; i < 6; i++) {
-            int actual = fields.get(i).getValue();
-            if (actual != expected[i] || copyGuiText(fields.get(i)).getInt() != expected[i])
-                throw new IllegalStateException("BG2 CopyGUI mode switch lost field " + i + ": " + actual + " expected " + expected[i]);
-        }
+        // Capture after a full UI tick so the synchronized profile footer has refreshed.
+        if(!absolute) captureInline("adjust-selection.png");
+        switchCoordinates();
+        // The editor commits on a mode switch. Relative offsets now use the committed start.
+        int[] expected=absolute?new int[]{4,-2,0,9,0,7}:new int[]{0,0,0,5,2,7};
+        for(int i=0;i<6;i++) if(!toolEditor("copy").field(i).getValue().equals(Integer.toString(expected[i])))
+            throw new IllegalStateException("Wrong coordinate "+i+" after mode switch, got "+toolEditor("copy").field(i).getValue()+" expected "+expected[i]);
     }
     @Override public void confirmNativeCopyGui() {
-        clickCopyGuiButton(false);
-        if (minecraft().screen instanceof CopyGUI) throw new IllegalStateException("BG2 Confirm did not close CopyGUI");
+        radialScreen().onClose();
+        if (isCopyScreenOpen()) throw new IllegalStateException("Selection panel did not close");
     }
     @Override public boolean nativeCopyGuiServerResultObserved() {
         boolean observed = GadgetNBT.getCopyStartPos(held()).equals(new BlockPos(4, -2, 0))
@@ -291,7 +268,7 @@ public final class ModernClientRangeAdapter implements ClientRangeRoundTripScena
                 Path dir = Paths.get(System.getProperty("bge.clientIntegrationResultDir", "build/client-integration"));
                 Files.createDirectories(dir);
                 Files.writeString(dir.resolve("copy-gui-client-pass.txt"),
-                        "BG2 CopyGUI typed four fields, switched coordinate modes twice, Confirm and server echo: start=(4,-2,0), end=(9,0,7)\\n");
+                        "BG2 CopyGUI routed to OpenUI, typed four fields, switched coordinate modes and received server echo: start=(4,-2,0), end=(9,0,7)\\n");
                 nativeCopyGuiProofWritten = true;
             } catch (IOException error) {
                 throw new IllegalStateException("cannot write BG2 CopyGUI client proof", error);

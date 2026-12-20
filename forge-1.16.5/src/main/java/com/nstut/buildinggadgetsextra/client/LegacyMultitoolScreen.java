@@ -47,6 +47,12 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
     public int menuCenterX() { return settingsLayout == null ? width / 2 : settingsLayout.centerX; }
     public int menuCenterY() { return height / 2; }
     public InlineModifiers inlineModifiers() { return inlineModifiers; }
+    public LegacyMultitoolScreen settingsPage() {
+        profileControls.revealSettings();
+        navigation.openTool(MultitoolState.getActiveMode(stack));
+        return this;
+    }
+
     public void openActiveProfile() {
         navigation.openTool(MultitoolState.getActiveMode(stack));
         rebuildSettings();
@@ -385,7 +391,7 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
                         selectedAction=index; MultitoolState.applyProfile(stack,selectedTool(),index);
                         ExtraNetwork.sendToServer(new LegacyMultitoolPacket(LegacyMultitoolPacket.SELECT_ACTION,index)); rebuildSettings();
                     }));
-            button.setActive(i==selectedAction); button.tooltip(new TranslationTextComponent(action.translation)); wheel.item(button);
+            button.setActive(i==selectedAction); button.tooltip(com.nstut.buildinggadgetsextra.client.ui.ProfileControls.modeHelp(action.translation,new TranslationTextComponent(action.translation).getString())); wheel.item(button);
         }
         String label=actions.isEmpty()?"":new TranslationTextComponent(actions.get(Math.min(selectedAction,actions.size()-1)).translation).getString();
         if(selectedTool()==MultitoolMode.CUT_PASTE) label=authoritativeStack().getOrCreateTag().getBoolean("cutBufferActive")?"Paste":"Select area";

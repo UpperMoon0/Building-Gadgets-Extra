@@ -20,7 +20,8 @@ final class SettingsEditor {
     private HStack number(String title,String value,int min,int max,Consumer<String> save) {
         int n=Integer.parseInt(value);
         return Ui.row(button("-","Decrease "+title,22,()->save.accept(""+(n-1))).enabled(n>min).width(24),
-                button(title+" "+value,"Enter a number",22,()->{
+                button(title+" "+value,title.equals("Seed")?"Change the pattern without changing the weights":
+                        title.equals("Weight")?"Enter a weight. A weight of 3 is three times as likely as 1.":"Enter "+title+" from "+min+" to "+max,22,()->{
                     Signal<String> entry=Signals.of(value);
                     view.pick(title,false,(list,query)->{
                         list.child(label(min+" to "+max)).child(input(entry,12,"Whole number"));
@@ -158,7 +159,7 @@ final class SettingsEditor {
 
     UIComponent addBlock() {
         String[] entries=entries("palette");
-        ButtonWidget add=action("palette","Add block","Search registered blocks",()->block("Add material",
+        ButtonWidget add=action("palette","Add block",entries.length==16?"Remove an entry first. Limit 16.":"Search by name or ID. Adds one entry with weight 1.",()->block("Add material",
                 id->items("palette",entries,-1,id+"*1",","))).enabled(entries.length<16);
         add.setColors(0xFF126257,0xFF168674);
         return Ui.row(heading("Palette "+entries.length+"/16").flex(),add.width(94)).align(com.nstut.openui.layout.Alignment.CENTER);
@@ -167,16 +168,20 @@ final class SettingsEditor {
     void palette(VStack body) {
         String[] entries=entries("palette");
         body.child(heading(entries.length==0?"Using selected block":"Higher weight means more blocks"));
+        if(entries.length==0) {
+            body.child(label("Add a block to override it"));
+            return;
+        }
         for (int i=0;i<entries.length;i++) {
             int index=i;
             String[] pair=entries[i].split("[*]");
             String weight=pair.length==2?pair[1]:"1";
             body.child(Ui.row(view.blockButton(pair[0],()->block("Replace material",
                     id->items("palette",entries,index,id+"*"+weight,","))).flex(),
-                    button("Remove","Remove material",22,()->items("palette",entries,index,null,",")).width(52)).gap(3));
+                    button("Remove",entries.length==1?"Remove the last entry and use the gadget selection":"Remove "+name(pair[0])+" from this mix",22,()->items("palette",entries,index,null,",")).width(52)).gap(3));
             body.child(number("Weight",weight,1,10000,v->items("palette",entries,index,pair[0]+"*"+v,",")));
         }
-        body.child(number("Seed",get("seed","0"),Integer.MIN_VALUE,Integer.MAX_VALUE,v->set("seed",v)));
+        if(entries.length>1) body.child(number("Seed",get("seed","0"),Integer.MIN_VALUE,Integer.MAX_VALUE,v->set("seed",v)));
     }
     void output(VStack body) {
         body.child(equal(choice("Remap","Replace one block with another",!variant,()->{variant=false;view.redraw();}),
@@ -203,7 +208,7 @@ final class SettingsEditor {
         body.child(button(current.isEmpty()?"Choose variant":current.replace('_',' '),"Change variant",22,()->view.pick("Variant",false,(list,q)->{
             list.child(button("Original","Use base block",22,()->set("variant","")));
             for (String v:WorkshopDraft.VARIANTS)
-                list.child(choice(v.replace('_',' '),v,current.equals(v),()->set("variant",v)));
+                list.child(choice(v.replace('_',' '),"Use the "+v.replace('_',' ')+" variant when available",current.equals(v),()->set("variant",v)));
         })));
         body.child(heading("State overrides"));
         Map<String,String> props=new LinkedHashMap<>();
@@ -217,7 +222,7 @@ final class SettingsEditor {
             body.child(button(key+"   "+props.getOrDefault(key,"Default"),"Choose "+key,22,()->view.pick(key,false,(list,q)->{
                 for (int i=0;i<values.length;i++) {
                     String value=i==0?"Default":values[i];
-                    list.child(choice(value,key,props.getOrDefault(key,"Default").equals(value),()->{
+                    list.child(choice(value,"Set "+key+" to "+value,props.getOrDefault(key,"Default").equals(value),()->{
                         Map<String,String> copy=new LinkedHashMap<>(props);
                         if (value.equals("Default")) copy.remove(key); else copy.put(key,value);
                         List<String> next=new ArrayList<>();

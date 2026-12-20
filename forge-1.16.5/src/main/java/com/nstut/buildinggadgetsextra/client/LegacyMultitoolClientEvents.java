@@ -1,5 +1,8 @@
 package com.nstut.buildinggadgetsextra.client;
 
+import com.nstut.buildinggadgetsextra.mixin.SelectionScreenAccessor;
+import com.nstut.buildinggadgetsextra.mixin.DestructionGUIAccessor;
+
 import com.direwolf20.buildinggadgets.client.KeyBindings;
 import com.direwolf20.buildinggadgets.common.items.AbstractGadget;
 import com.nstut.buildinggadgetsextra.common.ExtraConstants;
@@ -14,6 +17,19 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid=ExtraConstants.MOD_ID,value=Dist.CLIENT)
 public final class LegacyMultitoolClientEvents {
+    @SubscribeEvent
+    public static void onGadgetScreen(net.minecraftforge.client.event.GuiOpenEvent event) {
+        Object screen=event.getGui();
+        ItemStack owner;
+        if (screen instanceof SelectionScreenAccessor)
+            owner=((SelectionScreenAccessor)screen).buildingGadgetsExtra$selectionTool();
+        else if (screen instanceof DestructionGUIAccessor)
+            owner=((DestructionGUIAccessor)screen).buildingGadgetsExtra$getTool();
+        else return;
+        if (owner.getItem() instanceof BuildersMultitool)
+            event.setGui(new LegacyMultitoolScreen(owner).settingsPage());
+    }
+
     @SubscribeEvent
     public static void onSave(net.minecraftforge.client.event.ClientChatReceivedEvent event) {
         net.minecraft.client.gui.screen.Screen screen=net.minecraft.client.Minecraft.getInstance().screen;

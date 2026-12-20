@@ -29,7 +29,9 @@ public final class ToolSettingsPanel {
         for(int i=0;i<initial.length;i++) {
             final int index=i; text[i]=Signals.of(Integer.toString(initial[i]));
             fields[i]=new TextField(text[i]).maxLength(11).onCommit(value->flush());
-            fields[i].radius(2);fields[i].height(24);fields[i].tooltip(label(index));
+            fields[i].radius(2);fields[i].height(24);fields[i].tooltip(label(index)+" / "+(kind.equals("copy")?"Enter a corner coordinate. Enter saves both corners.":
+                    kind.equals("paste")?"Shift the paste by -16 to 16 blocks on this axis.":
+                    i==4?"Number of layers to remove.":"Extend removal in this direction, in blocks."));
         }
         rebuild();
     }
@@ -71,11 +73,23 @@ public final class ToolSettingsPanel {
         content.child(new TextWidget(kind.equals("copy")?"Selection":kind.equals("paste")?"Paste offset":"Destruction dimensions"));
         if(kind.equals("copy")) {
             coordinates.enabled(!noSelection);
+            coordinates.tooltip(noSelection?"Set both corners first.":relative?
+                    "Offsets from the start corner. Switch to world coordinates.":
+                    "Absolute block positions. Switch to offsets from the start corner.");
+            for(int i=0;i<fields.length;i++) fields[i].tooltip(label(i)+(relative?
+                    (i<3?" / Move both corners by this offset.":" / Distance from the edited start corner.") :
+                    " / World block coordinate. Enter saves both corners."));
             coordinates.setLabel(relative?"Coordinates: Relative":"Coordinates: World");
             if(!relativeOnly) content.child(coordinates);
             for(int group=0;group<2;group++) {
+                content.child(new TextWidget(group==0?"Start corner":"End corner"));
                 HStack row=new HStack().gap(4);
-                for(int axis=0;axis<3;axis++) row.child(Ui.column(new TextWidget(axis==0?(group==0?"Start X":"End X"):new String[]{"X","Y","Z"}[axis]),fields[group*3+axis]).gap(3).flex());
+                for(int axis=0;axis<3;axis++) {
+                    int index=group*3+axis;
+                    HStack step=Ui.row(nudge(index,-1),new TextWidget("XYZ".substring(axis,axis+1)).centered().flex(),
+                            nudge(index,1)).align(com.nstut.openui.layout.Alignment.CENTER);
+                    row.child(Ui.column(step,fields[index]).gap(2).flex());
+                }
                 content.child(row);
             }
         } else if(kind.equals("destruction")) {
@@ -88,6 +102,20 @@ public final class ToolSettingsPanel {
         content.child(ModifierPanel.button(kind.equals("destruction")?"Revert dimensions":kind.equals("copy")?"Clear selection":"Reset offset",this::reset));
         tick();
     }
+    private UIComponent nudge(int index,int delta) {
+        ButtonWidget step=ModifierPanel.button(delta<0?"-":"+",()->{
+            int current;
+            try { current=Integer.parseInt(text[index].get()); }
+            catch(NumberFormatException e) { error(label(index)+": enter a number"); return; }
+            long next=(long)current+delta;
+            if(next<minimum || next>maximum) { error(label(index)+": out of range"); return; }
+            fields[index].setValue(Long.toString(next));
+            flush();
+        });
+        step.tooltip(noSelection?"Select both corners first.":(delta<0?"Decrease ":"Increase ")+label(index)+" by one block and save.");
+        return step.enabled(!noSelection).height(18).width(15);
+    }
+
     private UIComponent axis(int index,String label) {
         return Ui.column(new TextWidget(label).centered(),fields[index]).gap(3).flex();
     }
@@ -103,7 +131,8 @@ public final class ToolSettingsPanel {
             if(parsed[i]<minimum || parsed[i]>maximum) return error(label(i)+": out of range");
         }
         if(kind.equals("copy") && relative) for(int i=0;i<parsed.length;i++) {
-            long absolute=(long)parsed[i]+values[i%3];
+            // BG2 measures End from the newly entered Start, including in a single edit.
+            long absolute=(long)parsed[i]+(i<3?values[i]:parsed[i-3]);
             if(absolute<minimum || absolute>maximum) return error("Coordinates out of range");
             parsed[i]=(int)absolute;
         }

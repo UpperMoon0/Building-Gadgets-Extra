@@ -4,6 +4,8 @@
   "package": "com.nstut.buildinggadgetsextra.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "DestructionGUIAccessor",
+    "SelectionScreenAccessor",
     "DestructionGUIMultitoolRangeMixin",
     "NativeRangeKeyMixin",
     "ModeRadialMenuMixin",

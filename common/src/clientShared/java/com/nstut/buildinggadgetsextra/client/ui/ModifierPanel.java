@@ -44,7 +44,8 @@ public final class ModifierPanel {
             final int index=i;
             text[i]=Signals.of(Integer.toString(fieldValue(i)));
             fields[i]=new TextField(text[i]).maxLength(4).onCommit(value->commit(index));
-            fields[i].radius(2); fields[i].height(24); fields[i].tooltip(NAMES[i]);
+            fields[i].radius(2); fields[i].height(24); fields[i].tooltip((i==0 || i==4)?"Total copies including the original, from 2 to 16":
+                    (i<4?"Distance per copy along ":"Rotation center offset along ")+NAMES[i].substring(NAMES[i].length()-1)+" in blocks (-64 to 64)");
         }
         mirrorH=button("Horizontal",()->{toggleMirror(false);});
         mirrorV=button("Vertical",()->{toggleMirror(true);});
@@ -54,13 +55,21 @@ public final class ModifierPanel {
             expanders[stage]=button("+",()->expand(selected));
         }
         order=button("",this::cycleOrder);
+        order.tooltip("Change the order of active modifiers. This can move the copies.");
+        mirrorH.tooltip("Reflect the plan horizontally across the anchor.");
+        mirrorV.tooltip("Reflect the plan vertically across the anchor.");
+        toggles[0].tooltip("Repeat the plan at a fixed spacing along X, Y and Z.");
+        toggles[1].tooltip("Repeat the plan around a vertical axis.");
+        expanders[0].tooltip("Show or hide array count and spacing.");
+        expanders[1].tooltip("Show or hide radial count and rotation center.");
         rebuild(); tickLabels();
     }
-    public static ButtonWidget button(String label,Runnable action) { return new ButtonWidget(label).radius(2).height(24).onPress(action); }
+    public static ButtonWidget button(String label,Runnable action) { ButtonWidget b=new ButtonWidget(label).radius(2).height(24).onPress(action);
+        b.tooltip(ProfileControls.help(label)); return b; }
     public static ButtonWidget icon(String name,String label,Runnable action) {
         int sourceSize=name.equals("array") || name.equals("radial")?16:44;
         ButtonWidget button=button(label,action).content(IconWidget.texture(ExtraConstants.MOD_ID,"textures/gui/setting/"+name+".png",sourceSize,sourceSize).size(16));
-        button.width(24); button.tooltip(label); return button;
+        button.width(24); button.tooltip(ProfileControls.help(label)); return button;
     }
     public void onReveal(Consumer<UIComponent> reveal) { this.reveal=reveal; }
     public UIComponent content() { return content; }

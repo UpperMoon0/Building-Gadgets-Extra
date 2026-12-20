@@ -1,5 +1,8 @@
 package com.nstut.buildinggadgetsextra.client;
 
+import com.nstut.buildinggadgetsextra.mixin.SelectionScreenAccessor;
+import com.nstut.buildinggadgetsextra.mixin.DestructionGUIAccessor;
+
 import com.direwolf20.buildinggadgets2.client.KeyBindings;
 import com.direwolf20.buildinggadgets2.common.items.BaseGadget;
 import com.direwolf20.buildinggadgets2.common.network.data.RangeChangePayload;
@@ -23,6 +26,19 @@ import java.util.OptionalInt;
 @EventBusSubscriber(modid = BuildingGadgetsExtra.MODID, value = Dist.CLIENT)
 public final class MultitoolClientEvents {
     private MultitoolClientEvents() {
+    }
+
+    @SubscribeEvent
+    public static void onGadgetScreen(net.neoforged.neoforge.client.event.ScreenEvent.Opening event) {
+        Object screen=event.getNewScreen();
+        ItemStack owner;
+        if (screen instanceof SelectionScreenAccessor)
+            owner=((SelectionScreenAccessor)screen).buildingGadgetsExtra$selectionTool();
+        else if (screen instanceof DestructionGUIAccessor)
+            owner=((DestructionGUIAccessor)screen).buildingGadgetsExtra$getTool();
+        else return;
+        if (owner.getItem() instanceof BuildersMultitool)
+            event.setNewScreen(new MultitoolRadialScreen(owner).settingsPage());
     }
 
     @SubscribeEvent

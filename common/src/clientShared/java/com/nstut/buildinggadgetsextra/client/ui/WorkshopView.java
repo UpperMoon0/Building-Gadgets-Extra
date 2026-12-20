@@ -33,8 +33,7 @@ public final class WorkshopView {
     private final Path folder;
     private final Signal<String> draft=Signals.of(""), search=Signals.of("");
     private final Signal<String> query=Signals.of("");
-    private VStack results,materialList;
-    private final Signal<String> blockSearch=Signals.of("");
+    private VStack results;
     private ScrollView viewport;
     private enum FilterGroup { MATCH, AREA, OUTPUT }
     private FilterGroup group=FilterGroup.MATCH;
@@ -107,7 +106,7 @@ public final class WorkshopView {
         String key=canonical(id);
         IconWidget art=id.startsWith("#")?icon("tag",14):key.equals("minecraft:air")?icon("air",14):
                 registry.containsKey(key)?registry.get(key).get():icon("cube",14);
-        return button(name,key,24,select).content(Ui.row(art,label(name).flex()).gap(4).align(Alignment.CENTER));
+        return button(name,(picker==null?"Replace this entry":"Choose "+name)+" / "+key,24,select).content(Ui.row(art,label(name).flex()).gap(4).align(Alignment.CENTER));
     }
 
     private void appendPage(VStack list,List<String> hits,int from,Consumer<String> accept) {
@@ -170,52 +169,10 @@ public final class WorkshopView {
     private boolean approved;
     private TextWidget summary;
     private String detail="";
-    private final Map<String,IconWidget> blocks=new LinkedHashMap<>();
-
-    public void material(String id,IconWidget icon) { blocks.putIfAbsent(id,icon); }
-
     // OpenUI insets button content by four on every side. Reserve the full
     // TextWidget line (9 + 2), plus the two-unit gap beneath the icon.
     private static int tileHeight(int iconSize) {
         return 8 + iconSize + 2 + 11;
-    }
-
-    private void materials(VStack body) {
-        String palette=option("palette","");
-        String mix="stone*3,andesite*1";
-        body.child(equal(choice("Selected","Use gadget block",palette.isEmpty(),()->change("palette=-")),
-                choice("Mix 3:1","Stone and andesite",palette.equals(mix),()->change("palette="+mix))));
-        if (!palette.isEmpty()) {
-            int count=palette.split(",").length;
-            StringJoiner summary=new StringJoiner(", ");
-            for (String entry:palette.split(",")) {
-                String[] pair=entry.split("[*]");
-                summary.add(displayName(pair[0])+(pair.length>1?" x "+pair[1]:""));
-            }
-            body.child(label(count>2?count+" weighted blocks":summary.toString()));
-        }
-        section(body,10,"palette","Custom palette","Add blocks and change weights");
-        body.child(heading("Use one block"));
-        materialList=new VStack().gap(4);
-        body.child(materialList);
-        filterMaterials(blockSearch.get());
-    }
-
-    private void filterMaterials(String input) {
-        materialList.clearChildren();
-        String term=input.trim().toLowerCase(Locale.ROOT);
-        List<ButtonWidget> choices=new ArrayList<>();
-        for (Map.Entry<String,IconWidget> entry:blocks.entrySet()) {
-            String id=entry.getKey();
-            if (!matches(id,term)) continue;
-            String name=displayName(id);
-            ButtonWidget b=button(name,"Use only "+name+" • "+id,tileHeight(16),()->change("palette="+id));
-            highlight(b,id.equals(canonical(option("palette",""))));
-            b.content(Ui.column(entry.getValue(),label(name)).gap(2).align(Alignment.CENTER).justify(Justification.CENTER));
-            choices.add(b);
-        }
-        if (choices.isEmpty()) materialList.child(label("No matching blocks"));
-        else grid(materialList,3,choices);
     }
 
     public void profile(MultitoolMode value) {
@@ -228,7 +185,7 @@ public final class WorkshopView {
         if (picker!=null) dismissPicker();
         else if (reviewing()) request="";
         else if (tab==6) tab=beforeSearch;
-        else if (tab==1 || tab==2 || tab==3 || tab==9 || tab==10) tab=8;
+        else if (tab==1 || tab==2 || tab==3 || tab==9) tab=8;
         else if (tab==8) tab=previousAction;
         else { modes.run(); return; }
         redraw();
@@ -373,12 +330,6 @@ public final class WorkshopView {
         this.load=load;
         this.open=open;
         this.save=save;
-        blockSearch.subscribe(value -> {
-            if (materialList!=null) {
-                filterMaterials(value);
-                if (viewport!=null) viewport.scrollTo(0);
-            }
-        });
         pickerQuery.subscribe(this::populate);
         query.subscribe(value -> { if (results!=null) updateSearch(value); });
         draft.subscribe(value -> {
@@ -398,6 +349,17 @@ public final class WorkshopView {
     static UIComponent input(Signal<String> value,int limit,String placeholder) {
         TextField field=new TextField(value).maxLength(limit);
         field.setValue(value.get());
+        String help;
+        switch(placeholder) {
+            case "Search by name or ID": help="Type a translated name or mod:block_id to filter choices."; break;
+            case "Search this tool": help="Find an action or setting in this tool."; break;
+            case "Name or * for favorites": help="Search local files. Start with * to limit results to favorites."; break;
+            case "Property": help="Block state property, for example facing or half."; break;
+            case "Value": help="Required property value, for example north or top."; break;
+            case "Whole number": help="Enter a whole number within the range shown above."; break;
+            default: help="Enter space-separated key=value options. Done updates the draft.";
+        }
+        field.tooltip(help);
         TextWidget hint=new TextWidget(placeholder) {
             // The hint is decoration, including when OpenUI tests children in reverse paint order.
             public UIComponent hitTest(int x,int y) { return null; }
@@ -421,7 +383,7 @@ public final class WorkshopView {
 
     static ButtonWidget button(String name, String tip, int height, Runnable click) {
         ButtonWidget b=new ButtonWidget(name,TILE,HOVER,WHITE).radius(5).height(height).onPress(click);
-        if (!tip.isEmpty()) b.tooltip(tip);
+        b.tooltip(tip.isEmpty()?ProfileControls.help(name):tip);
         return b;
     }
 
@@ -483,6 +445,8 @@ public final class WorkshopView {
         if (badge==null) { feedback.setText(info); return; }
         String label=!info.isEmpty()?info:saving?"Saving...":dirty?"Unsaved":savedUntil!=0?"Saved":"";
         feedback.setText(label);
+        badge.tooltip(!info.isEmpty()?info:saving?"Waiting for the server to confirm your settings":
+                dirty?"Apply saves this draft. Discard restores saved settings.":savedUntil!=0?"The server saved your settings.":(String)null);
         feedback.color(!info.isEmpty()?0xFFFF9999:saving?0xFF90CCFF:dirty?0xFFFFBA63:MINT);
         int bg=label.isEmpty()?0:!info.isEmpty()?0xFF52292D:saving?0xFF203950:dirty?0xFF493119:0xFF12493C;
         badge.colors(bg,bg);
@@ -544,7 +508,6 @@ public final class WorkshopView {
 
     private boolean visibleTab(int i) {
         if (i==9) return visibleTab(0);
-        if (i==10) return visibleTab(5);
         if (profile==MultitoolMode.COPY_PASTE) return legacy ? i==4 : i!=0 && i!=5;
         if (i==7) return false;
         if (i==4 || (legacy && i==2)) return false;
@@ -565,9 +528,8 @@ public final class WorkshopView {
         String term=input.trim().toLowerCase(Locale.ROOT);
         result(term,"show","Raw configuration","expert syntax paste copy options",8,this::raw);
         result(term,"axis","Geometry","size axis points thickness",9,null);
-        result(term,"palette","Custom palette","weights seed blocks",10,null);
         result(term,"cube","Shapes","dimensions size shell hollow solid axis",0,null);
-        result(term,"palette","Materials","block palette mix weights inventory",5,null);
+        result(term,"palette","Material","block custom palette add mix weights inventory seed",5,null);
         result(term,"move","Align",legacy?"grid offset":"grid offset anchor pin lock relative",1,null);
         result(term,"filter","Match blocks","filters mask air solid non-air selected exact offhand replaceable logs any tags and or not clear",2,()->group=FilterGroup.MATCH);
         result(term,"chain","Area","filters connected anchor all islands",2,()->group=FilterGroup.AREA);
@@ -600,7 +562,6 @@ public final class WorkshopView {
         narrow=width<360;
         shapes.clear();
         results=null;
-        materialList=null;
         matches=null;
         Arrays.fill(dimensions,null);
         applyButton=discardButton=null; badge=null;
@@ -620,7 +581,7 @@ public final class WorkshopView {
         badge=new Panel().radius(5).padding(3).colors(0,0).child(feedback);
         HStack header=Ui.row(ProfileControls.iconFor(profile),new TextWidget(ProfileControls.name(profile)).color(WHITE),
                 badge.height(18).flex(),action("search","Find","Search this tool",20,()->{if(tab!=6) beforeSearch=tab;tab=6;query.set("");refresh.run();}).width(54),
-                button("Close","Close tool",18,close).content(icon("remove",10)).width(22)).gap(4).align(Alignment.CENTER);
+                button("Close","Close this editor without applying pending edits",18,close).content(icon("remove",10)).width(22)).gap(4).align(Alignment.CENTER);
         HStack tabs=new HStack().gap(3);
         tabs.child(button("Modes","Return to range, actions and modifiers",22,modes).width(40));
         int[] pages=new int[]{0,5,7,4};
@@ -642,10 +603,9 @@ public final class WorkshopView {
             case 3: presets(body); break;
             case 8: settings(body); break;
             case 9: settingsEditor.geometry(body); break;
-            case 10: settingsEditor.palette(body); break;
             case 7: settingsEditor.transforms(body); break;
             case 4: library(body); break;
-            case 5: materials(body); break;
+            case 5: settingsEditor.palette(body); break;
             case 6:
                 results=new VStack().gap(3);
                 updateSearch(query.get());
@@ -655,29 +615,27 @@ public final class WorkshopView {
         }
         VStack root=Ui.column(header,tabs).gap(compact?3:6);
         if (tab==6) root.child(Ui.row(input(query,48,"Search this tool").flex(),button("Back","Close search",22,this::back).width(38)).gap(3));
-        if (tab==5) root.child(Ui.row(input(blockSearch,128,"Search blocks or mod ID").flex(),
-                button("Clear","Clear block search",22,()->blockSearch.set("")).width(40)).gap(4));
-        if (tab==10) root.child(settingsEditor.addBlock());
+        if (tab==5) root.child(settingsEditor.addBlock());
         else if (settings && tab!=8 && tab!=2) root.child(heading(tab==9?"Geometry":TABS[tab]));
         if (tab==2) root.child(filterTabs());
         viewport=new ScrollView(body).scrollTo(scroll);
         scroll=0;
         root.child(viewport.flex());
         if (tab==4 && !draft.get().trim().isEmpty()) {
-            root.child(equal(discardButton=button("Discard","Discard pending edits",24,()->{draft.set("");redraw();}),
+            root.child(equal(discardButton=button("Discard","Drop pending edits across all tabs of this tool",24,()->{draft.set("");redraw();}),
                     applyButton=action("check","Apply","Apply before using the library",this::apply)));
         } else if (tab==4) {
             root.child(equal(action("files","Open","Choose an external NBT file",()->{if(ready()) open.run();}),
                     action("save","Export","Save the current template",()->{if(ready()) save.run();}),
                     action("lock","Access","Check server upload permission",()->run("uploads"))));
         } else if (tab!=6) {
-            ButtonWidget apply=applyButton=action("check","Apply","Send edits to server",this::apply);
+            ButtonWidget apply=applyButton=action("check","Apply","Save all pending settings without placing blocks",this::apply);
             apply.setColors(ACTIVE,0xFF168674);
             HStack bar=new HStack().gap(2);
             if (!legacy) for (String verb:new String[]{"Undo","Redo"})
-                bar.child(button(verb,"Review "+verb,24,()->review(verb.toLowerCase(Locale.ROOT)))
+                bar.child(button(verb,"Preview the blocks affected before you "+verb.toLowerCase(Locale.ROOT),24,()->review(verb.toLowerCase(Locale.ROOT)))
                         .content(icon(verb.toLowerCase(Locale.ROOT),12)).width(20));
-            discardButton=button("Discard","Discard pending edits",24,()->{draft.set("");redraw();});
+            discardButton=button("Discard","Drop pending edits across all tabs of this tool",24,()->{draft.set("");redraw();});
             bar.child(discardButton.width(46));
             bar.child(legacy?apply.flex():apply.width(56));
             if (!legacy) bar.child(action("eye","Preview","Apply edits and check cost in the world",()->review("preview")).flex());
@@ -694,7 +652,6 @@ public final class WorkshopView {
     private void settings(VStack body) {
         body.gap(2);
         section(body,9,"axis","Geometry","Dimensions, thickness and control points");
-        section(body,10,"palette","Custom palette","Block weights and seed");
         section(body,1,"move","Align","Grid, offset and anchor");
         section(body,2,"filter","Filters","Conditions, area and output");
         section(body,3,"save","Presets","Save, load or reset this profile");

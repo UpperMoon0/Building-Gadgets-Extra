@@ -13,10 +13,13 @@ public final class ToolSettingsPanelChecks {
         copy.watch(()->synced[0]);
         runtime.setRoot(copy.content());
         require(copy.status().getText().getString().isEmpty(),"untouched coordinates claimed a save");
+        press(copy.content(),"+");
+        require(sent[0][0]==11 && sent[0][3]==12,"world nudge changed the opposite corner");
+        press(copy.content(),"-");
         press(copy.content(),"Coordinates: World");
         require(copy.field(0).getValue().equals("0") && copy.field(3).getValue().equals("2"),"relative coordinate conversion");
         copy.field(0).setValue("1");require(copy.flush(),"relative coordinate commit");
-        require(Arrays.equals(sent[0],new int[]{11,64,20,12,66,22}),"relative edit changed selection extent or wrong origin");
+        require(Arrays.equals(sent[0],new int[]{11,64,20,13,66,22}),"relative edit changed selection extent or wrong origin");
         require(copy.status().getText().getString().equals("Saving..."),"coordinates claimed success before sync");
         synced[0]=sent[0].clone();
         require(copy.flush() && copy.status().getText().getString().equals("Saved"),"missing coordinate acknowledgement");

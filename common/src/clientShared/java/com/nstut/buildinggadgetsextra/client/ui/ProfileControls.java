@@ -33,6 +33,70 @@ public final class ProfileControls {
         }
     }
 
+    static String help(String key) {
+        switch(key) {
+            case "Build": return "Place blocks using a building mode or a shape.";
+            case "Replace": return "Swap matching blocks for a chosen material.";
+            case "Select": return "Mark two corners, then copy or save the area.";
+            case "Move": return "Cut an area and paste it once elsewhere.";
+            case "Remove": return "Set the area and depth of blocks to remove.";
+            case "Back": return "Return to the five tools on the wheel.";
+            case "Shapes": return "Choose a shape, dimensions and shell thickness.";
+            case "Target": return "Choose which existing blocks may be replaced.";
+            case "Material": return "Add blocks and adjust their share of the mix.";
+            case "Transform": return "Crop, rotate or repeat the selected template.";
+            case "Library": return "Search, load or export local templates.";
+            case "Settings": return "Browse settings for this tool.";
+            case "Modes": return "Return to tool actions, range and modifiers.";
+            case "Clear selection": return "Forget both corners without removing world blocks.";
+            case "Reset offset": return "Set all three paste offsets to zero.";
+            case "Revert dimensions": return "Restore removal dimensions from when this panel opened.";
+            case "Reset Array": return "Restore the default array count and spacing.";
+            case "Reset Radial": return "Restore the default radial count and pivot.";
+            case "Horizontal mirror": return "Reflect the plan horizontally.";
+            case "Vertical mirror": return "Reflect the plan vertically.";
+            case "Array settings": return "Show or hide array count and spacing.";
+            case "Radial settings": return "Show or hide radial count and rotation center.";
+            case "Array": return "Repeat at a fixed spacing on X, Y and Z.";
+            case "Radial": return "Repeat around a vertical axis.";
+            default: return key;
+        }
+    }
+
+    public static String modeHelp(String key,String title) {
+        switch(key.substring(key.lastIndexOf('.')+1)) {
+            case "build_to_me": return title+" / Extend from the target toward you.";
+            case "grid": return title+" / Work on a spaced grid of blocks.";
+            case "horizontal_column":
+            case "horizontal_row": return title+" / Follow a level line from the target.";
+            case "vertical_column": return title+" / Work along a vertical line.";
+            case "vertical_wall": return title+" / Work on an upright plane.";
+            case "horizontal_wall": return title+" / Work on a flat layer.";
+            case "stairs": return title+" / Step up or down one layer at a time.";
+            case "surface": return title+" / Follow the targeted surface.";
+            case "copy": return title+" / Set two corners to capture an area.";
+            case "cut": return title+" / Select two corners, then review before cutting.";
+            case "paste": return title+" / Aim to place the stored structure.";
+            default: return title;
+        }
+    }
+
+    private static String iconHelp(String path,String label) {
+        String icon=path.substring(path.lastIndexOf('/')+1);
+        switch(icon) {
+            case "anchor.png": return "Pin the target in place or release it.";
+            case "undo.png": return "Undo the last gadget operation.";
+            case "affecttiles.png": return "Allow affected blocks to include block entities.";
+            case "raytrace_fluid.png": return "Allow aiming at fluids as well as solid blocks.";
+            case "fuzzy.png": return "Match the block type while ignoring state differences.";
+            case "connected_area.png": return "Limit the action to connected matching blocks.";
+            case "paste_replace.png": return "Allow pasted blocks to replace existing blocks.";
+            case "rotate.png": return "Rotate the copied structure by a quarter turn.";
+            case "copypaste_materiallist.png": return "Show materials required for this copy.";
+            default: return help(label);
+        }
+    }
+
     public UIComponent general(MultitoolMode selected, Consumer<MultitoolMode> choose, Status detail,int height) {
         int radius=Math.max(86,Math.min(95,height/2-32));
         Radial wheel = new Radial(radius,56);
@@ -44,6 +108,7 @@ public final class ProfileControls {
                     .content(Ui.column(WorkshopView.icon(art[index],28), new TextWidget(names[index]).centered())
                             .gap(4).align(Alignment.CENTER).justify(Justification.CENTER))
                     .onPress(() -> choose.accept(mode));
+            tile.tooltip(help(names[index]));
             tile.setColors(0xF014212F, mode == selected ? 0xFF126257 : 0xFF245A86);
             tile.setActive(mode == selected);
             wheel.item(tile);
@@ -90,7 +155,7 @@ public final class ProfileControls {
     }
 
     private ButtonWidget shortcut(String art,String label,Action action) {
-        return WorkshopView.action(art,label,"Open "+name(tool)+" / "+label,()->open.accept(action));
+        return WorkshopView.action(art,label,help(label),()->open.accept(action));
     }
 
     private boolean compactActions(int width) {
@@ -120,13 +185,20 @@ public final class ProfileControls {
             }
         }
     }
-    public void workflow(UIComponent value) { workflow=value; }
+    private ButtonWidget cutAction;
+    public void workflow(CutPasteControls controls) {
+        workflow=controls.instructions;
+        cutAction=controls.action;
+    }
+    public void workflow(UIComponent value) { workflow=value; cutAction=null; }
+    private boolean revealSettings;
+    public void revealSettings() { revealSettings=true; }
     private double savedScroll;
     private int lastProfile=-1;
-    public void clear() { if(scroll!=null) savedScroll=scroll.scrollOffset(); context.clear(); refresh.clear(); undo=null; workflow=null; }
+    public void clear() { if(scroll!=null) savedScroll=scroll.scrollOffset(); context.clear(); refresh.clear(); undo=null; workflow=null; cutAction=null; }
     public void icon(String namespace,String path,int source,String label,BooleanSupplier selected,Runnable action) {
         ButtonWidget button=ModifierPanel.button(label,action).content(IconWidget.texture(namespace,path,source,source).size(16));
-        button.width(24); button.tooltip(label);
+        button.width(24); button.tooltip(iconHelp(path,label));
         if(path.endsWith("/undo.png")) undo=button; else context.add(button); refresh.add(()->button.setActive(selected.getAsBoolean()));
     }
     private Runnable updateFooter=()->{};
@@ -157,15 +229,20 @@ public final class ProfileControls {
         if(extra!=null) settings.child(extra.content());
         if(modifiers!=null) settings.child(modifiers.content());
         scroll=new ScrollView(settings).scrollTo(savedScroll);
+        if(revealSettings && extra!=null) {
+            scroll.reveal(extra.content());
+            revealSettings=false;
+        }
         if(modifiers!=null) modifiers.onReveal(target->scroll.reveal(target));
         UIComponent heading=new TextWidget(tool==null?title:name(tool)).color(0xFF86F5D6);
         if (compactActions(panelWidth)) {
             boolean replace=tool==MultitoolMode.EXCHANGING;
             ButtonWidget options=new ButtonWidget("Settings").height(22).onPress(()->open.accept(Action.SETTINGS));
-            options.content(WorkshopView.icon("limits",14)).tooltip("Settings");
-            heading=Ui.row(new ButtonWidget(replace?"Target":"Shapes").height(22)
-                            .onPress(()->open.accept(replace?Action.TARGET:Action.SHAPES)).flex(),
-                    new ButtonWidget("Material").height(22).onPress(()->open.accept(Action.MATERIAL)).flex(),
+            options.content(WorkshopView.icon("limits",14)).tooltip(help("Settings"));
+            String firstAction=replace?"Target":"Shapes";
+            heading=Ui.row(WorkshopView.button(firstAction,help(firstAction),22,
+                            ()->open.accept(replace?Action.TARGET:Action.SHAPES)).flex(),
+                    WorkshopView.button("Material",help("Material"),22,()->open.accept(Action.MATERIAL)).flex(),
                     options.width(24)).gap(3);
         } else if (tool==MultitoolMode.CUT_PASTE && extra!=null) {
             heading=Ui.row(heading.flex(),WorkshopView.action("limits","Settings","Jump to coordinates and offsets",
@@ -177,7 +254,7 @@ public final class ProfileControls {
         if (open!=null && tool!=MultitoolMode.CUT_PASTE && !(legacy && tool==MultitoolMode.DESTRUCTION)) {
             ButtonWidget active=WorkshopView.choice("Modes","Range and modifiers",true,()->scroll.scrollTo(0));
             if (compactActions(panelWidth)) {
-                active.content(WorkshopView.icon("tools",12)).tooltip("Modes");
+                active.content(WorkshopView.icon("tools",12)).tooltip(help("Modes"));
                 heading=Ui.row(active.width(22),heading.flex()).gap(2);
             }
             else heading=Ui.row(active.width(42),heading.flex()).gap(5).align(Alignment.CENTER);
@@ -189,7 +266,9 @@ public final class ProfileControls {
                     extra==null?"":extra.status().getText().getString(),rangeFeedback.message());
         };
         updateFooter.run();
-        VStack right=Ui.column(heading,scroll.flex(),footer).gap(4);
+        VStack right=Ui.column(heading).gap(4);
+        if(cutAction!=null) right.child(cutAction);
+        right.child(scroll.flex()).child(footer);
         Panel panel=new Panel().radius(6).padding(6).colors(0xFA101923,0xFF456474).child(right); panel.width(panelWidth);
         VStack left=Ui.column(new TextWidget(title).centered(),wheel,new TextWidget(modeLabel).centered()).gap(12).align(Alignment.CENTER).justify(Justification.CENTER);
         left.flex();
@@ -203,6 +282,10 @@ public final class ProfileControls {
         value.subscribe(next->{ int rounded=Math.max(1,Math.min(maximum,(int)Math.round(next))); label.setText("Range: "+rounded); if(rounded!=last[0]) { last[0]=rounded; rangeFeedback.watch(()->read.getAsInt()==rounded); save.accept(rounded); } });
         ButtonWidget minus=ModifierPanel.button("-",()->value.set((double)Math.max(1,last[0]-1)));
         ButtonWidget plus=ModifierPanel.button("+",()->value.set((double)Math.min(maximum,last[0]+1)));
-        return Ui.column(label, Ui.row(minus.width(24),new Slider(value,1,maximum).flex(),plus.width(24)).gap(6)).gap(4);
+        minus.tooltip("Decrease the gadget range by one block.");
+        plus.tooltip("Increase the gadget range by one block.");
+        Slider slider=new Slider(value,1,maximum);
+        slider.tooltip("Drag to set the range from 1 to "+maximum+" blocks.");
+        return Ui.column(label, Ui.row(minus.width(24),slider.flex(),plus.width(24)).gap(6)).gap(4);
     }
 }

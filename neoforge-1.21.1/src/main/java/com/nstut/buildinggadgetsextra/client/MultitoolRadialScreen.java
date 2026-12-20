@@ -48,6 +48,12 @@ public final class MultitoolRadialScreen extends com.nstut.openui.minecraft.UiSc
     public int menuCenterX() { return settingsLayout == null ? width / 2 : settingsLayout.centerX; }
     public int menuCenterY() { return height / 2; }
     public InlineModifiers inlineModifiers() { return inlineModifiers; }
+    public MultitoolRadialScreen settingsPage() {
+        profileControls.revealSettings();
+        navigation.openTool(MultitoolState.getActiveMode(stack));
+        return this;
+    }
+
     public void openActiveProfile() {
         navigation.openTool(MultitoolState.getActiveMode(stack));
         rebuildContextButtons();
@@ -450,7 +456,7 @@ public final class MultitoolRadialScreen extends com.nstut.openui.minecraft.UiSc
             com.nstut.openui.api.ButtonWidget button=new com.nstut.openui.api.ButtonWidget(Component.translatable(action.i18n())).radius(2)
                     .content(com.nstut.openui.controls.IconWidget.texture("buildinggadgets2","textures/gui/mode/"+action.getId().getPath()+".png",15,15).size(24))
                     .onPress(()->navigate(()->{ selectedAction=action; sendSelection(); rebuildContextButtons(); }));
-            button.setActive(action.equals(selectedAction)); button.tooltip(Component.translatable(action.i18n())); wheel.item(button);
+            button.setActive(action.equals(selectedAction)); button.tooltip(com.nstut.buildinggadgetsextra.client.ui.ProfileControls.modeHelp(action.i18n(),Component.translatable(action.i18n()).getString())); wheel.item(button);
         }
         String label=selectedAction==null?"":Component.translatable(selectedAction.i18n()).getString();
         if(selectedTool()==MultitoolMode.CUT_PASTE) label=GadgetNBT.hasCopyUUID(authoritativeStack())?"Paste":"Select area";

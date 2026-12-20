@@ -42,7 +42,15 @@ public final class WorkshopScreenChecks {
         return null;
     }
 
+    private void checkHelp(UIComponent node) {
+        if ((node instanceof ButtonWidget || node instanceof TextField)
+                && (node.tooltip()==null || node.tooltip().getString().isBlank()))
+            throw new IllegalStateException("Missing help on "+(node instanceof ButtonWidget b?b.getLabel().getString():"input"));
+        for (var child:node.children()) checkHelp(child);
+    }
+
     private UIComponent control(String label) {
+        checkHelp(screen.uiRuntime().root());
         UIComponent hit=find(screen.uiRuntime().root(),label);
         if (hit==null || hit.getWidth()<1 || hit.getHeight()<1)
             throw new IllegalStateException("Missing workshop control "+label+" at "+screen.width+"x"+screen.height
@@ -148,17 +156,18 @@ public final class WorkshopScreenChecks {
         raw("shape=cone size=7,5,7 shell=1");
         capture.accept("workshop-build.png");
         press("Discard"); press("Material");
-        enter("no_such_block");
+        frame.run();
+        if (find(screen.uiRuntime().root(),"Custom palette")!=null || find(screen.uiRuntime().root(),"Mix 3:1")!=null)
+            throw new IllegalStateException("Duplicate palette navigation");
+        press("Add block"); enter("no_such_block");
         if (find(screen.uiRuntime().root(),"Stone")!=null) throw new IllegalStateException("Block search did not filter");
-        enter("OAK PLANKS"); control("Oak Planks");
         enter("minecraft:stone"); checkCards("Stone");
         capture.accept("material-search.png");
-        press("Stone"); press("Shapes"); expect("palette=minecraft:stone");
-        press("Material"); press("Clear"); frame.run(); control("Oak Planks");
-        press("Mix 3:1"); frame.run();
-        checkCards("Stone");
+        press("Stone"); expect("palette=minecraft:stone*1");
+        press("+"); press("+"); expect("stone*3");
+        press("Add block"); enter("ANDESITE"); press("Andesite");
+        expect("palette=minecraft:stone*3,minecraft:andesite*1");
         capture.accept("workshop-palette.png");
-        press("Custom palette"); expect("palette=stone*3,andesite*1");
         frame.run(); checkCards("Stone","Andesite","Add block");
         if (control("Stone").childCount()==0) throw new IllegalStateException("Missing palette icon");
         press("+"); expect("stone*4"); capture.accept("palette-weights.png");

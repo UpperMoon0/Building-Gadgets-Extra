@@ -84,10 +84,10 @@ final class RuleEditor {
             if (rules.mixed() && i>0) body.child(button(rules.alternative(i)?"Or another group":"And",
                     "Switch this connector",18,()->{rules.toggleJoin(index);save(rules);}));
             String token=rules.token(i);
-            ButtonWidget sign=button(rules.excluded(i)?"Exclude":"Include","Toggle condition "+(i+1),22,
+            ButtonWidget sign=button(rules.excluded(i)?"Exclude":"Include",rules.excluded(i)?"Include matching blocks":"Exclude matching blocks",22,
                     ()->{rules.invert(index);save(rules);});
             if (rules.excluded(i)) sign.setColors(0xFF563644,0xFF874559);
-            body.child(Ui.row(sign.width(54),button(title(token),token,22,()->choose(rules,index)).flex(),
+            body.child(Ui.row(sign.width(54),button(title(token),"Change this condition / "+token,22,()->choose(rules,index)).flex(),
                     button("X","Remove condition "+(i+1),22,()->{rules.remove(index);save(rules);}).width(22)).gap(3));
         }
         body.child(equal(action("filter","Add condition","Search properties, blocks and tags",()->choose(rules,-1)).enabled(rules.size()<16),
