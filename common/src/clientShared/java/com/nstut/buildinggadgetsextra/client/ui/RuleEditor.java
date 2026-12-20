@@ -27,10 +27,15 @@ final class RuleEditor {
             view.redraw();
         }
     }
-    private String title(String token) {
-        for (String[] c:CHOICES) if (c[1].equals(token)) return c[2];
-        if (token.startsWith("state:")) return token.substring(6).replace("="," is ");
-        return view.displayName(token);
+    private ButtonWidget condition(String token,Runnable change) {
+        String tip="Change this condition / "+token;
+        for (String[] c:CHOICES)
+            if (c[1].equals(token)) return action(c[3],c[2],tip,change);
+        if (token.startsWith("state:"))
+            return action("limits",token.substring(6).replace("="," is "),tip,change);
+        ButtonWidget block=view.blockButton(token,change);
+        block.tooltip(tip);
+        return block;
     }
     private void choose(ConditionRules rules,int index) {
         name.set(""); value.set("");
@@ -52,7 +57,7 @@ final class RuleEditor {
             if (term.isEmpty() || "custom state properties".contains(term)) {
                 list.child(heading("Custom state"));
                 list.child(Ui.row(input(name,48,"Property").flex(),input(value,48,"Value").flex()).gap(4));
-                list.child(button("Use state","Example: half and top",22,
+                list.child(action("limits","Use state","Example: half and top",
                         ()->accept.accept("state:"+name.get().trim()+"="+value.get().trim())));
             }
             view.registryChoices(list,term,true,accept);
@@ -84,17 +89,17 @@ final class RuleEditor {
             if (rules.mixed() && i>0) body.child(button(rules.alternative(i)?"Or another group":"And",
                     "Switch this connector",18,()->{rules.toggleJoin(index);save(rules);}));
             String token=rules.token(i);
-            ButtonWidget sign=button(rules.excluded(i)?"Exclude":"Include",rules.excluded(i)?"Include matching blocks":"Exclude matching blocks",22,
+            ButtonWidget sign=button(rules.excluded(i)?"Exclude":"Include",rules.excluded(i)?"Include matching blocks":"Exclude matching blocks",24,
                     ()->{rules.invert(index);save(rules);});
             if (rules.excluded(i)) sign.setColors(0xFF563644,0xFF874559);
-            body.child(Ui.row(sign.width(54),button(title(token),"Change this condition / "+token,22,()->choose(rules,index)).flex(),
-                    button("X","Remove condition "+(i+1),22,()->{rules.remove(index);save(rules);}).width(22)).gap(3));
+            body.child(Ui.row(sign.width(54),condition(token,()->choose(rules,index)).flex(),
+                    button("X","Remove condition "+(i+1),24,()->{rules.remove(index);save(rules);}).width(22)).gap(3));
         }
         body.child(equal(action("filter","Add condition","Search properties, blocks and tags",()->choose(rules,-1)).enabled(rules.size()<16),
                 button("Clear all","Remove all conditions",24,()->{any=false;save(new ConditionRules(""));})));
         body.child(heading("Quick rules"));
-        body.child(button("Only empty spaces","Replace conditions with air",22,()->save(new ConditionRules("air"))));
-        body.child(button("Exclude logs","Replace conditions with all except logs",22,()->save(new ConditionRules("!#logs"))));
-        body.child(button("Match selected block","Match the gadget's block",22,()->save(new ConditionRules("selected"))));
+        body.child(action("air","Only empty spaces","Replace conditions with air",()->save(new ConditionRules("air"))));
+        body.child(action("tag","Exclude logs","Replace conditions with all except logs",()->save(new ConditionRules("!#logs"))));
+        body.child(action("target","Match selected block","Match the gadget's block",()->save(new ConditionRules("selected"))));
     }
 }

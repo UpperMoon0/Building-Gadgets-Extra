@@ -68,6 +68,14 @@ public final class WorkshopScreenChecks {
         }
     }
 
+    private void checkConditionIcon(String label) {
+        UIComponent button=control(label);
+        checkInsets(button,button);
+        if(button.childCount()!=1 || button.child(0).childCount()<2 ||
+                !(button.child(0).child(0) instanceof com.nstut.openui.controls.IconWidget))
+            throw new IllegalStateException("Missing leading condition icon for "+label);
+    }
+
     private void checkCards(String... labels) {
         for (String label:labels) {
             UIComponent button=control(label);
@@ -186,7 +194,11 @@ public final class WorkshopScreenChecks {
         press("Add condition"); frame.run(); capture.accept("condition-picker.png");
         press("Logs"); press("Include"); press("Add condition"); enter("non-air"); press("Non-air");
         expect("mask=!#logs&solid"); checkCards("Add condition","Clear all","Exclude","Include");
+        checkConditionIcon("Logs"); checkConditionIcon("Non-air");
         capture.accept("workshop-filters.png");
+        press("Non-air"); enter("minecraft:gold_block"); press("Block of Gold");
+        frame.run(); checkConditionIcon("Block of Gold");
+        press("Block of Gold"); enter("non-air"); press("Non-air");
         press("Match any"); expect("mask=!#logs|solid"); press("Match all"); expect("mask=!#logs&solid");
         press("Non-air"); enter("replaceable"); press("Replaceable"); expect("mask=!#logs&replaceable");
         press("Replaceable"); enter("non-air"); press("Non-air"); expect("mask=!#logs&solid");
@@ -243,7 +255,7 @@ public final class WorkshopScreenChecks {
         press("X 1"); enter("5"); press("Done"); expect("step=5,0,0");
         capture.accept("workshop-repeat.png");
         press("Library"); frame.run(); control("Discard"); press("Transform"); expect("repeat=");
-        press("Discard"); press("Settings"); press("Filters"); press("Source"); press("Exclude logs"); expect("source=!#logs");
+        press("Discard"); press("Settings"); press("Filters"); press("Source"); press("Exclude logs"); expect("source=!#logs"); checkConditionIcon("Logs");
         press("Destination"); press("Only empty spaces"); expect("mask=air"); expect("source=!#logs"); press("Transform");
         press("Discard"); press("Library"); frame.run(); control("Access"); control("Go");
         TextField lookup=(TextField)control(null);
