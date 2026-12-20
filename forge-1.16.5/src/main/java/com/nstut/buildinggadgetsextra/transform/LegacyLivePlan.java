@@ -59,7 +59,7 @@ public final class LegacyLivePlan {
         boolean h=MultitoolState.isLiveMirrorHorizontal(stack), v=MultitoolState.isLiveMirrorVertical(stack);
         String encoded=stack.getOrCreateTag().getString(com.nstut.buildinggadgetsextra.LegacyWorkshop.key(stack));
         int limit=com.nstut.buildinggadgetsextra.setup.ExtraConfig.PLAN_LIMIT.get();
-        boolean custom=!encoded.isEmpty() && limit>0;
+        boolean custom=!encoded.isEmpty() && !encoded.equals("v1") && limit>0;
         if (!custom && !h && !v && !settings.enabled()) { if(context.getWorld().isClientSide) com.nstut.buildinggadgetsextra.common.LivePlanFeedback.clear(tool.ordinal()); return source; }
         BlockPos anchor=mode.withOffset(context.getStartPos(),context.getHitSide(),context.isPlaceOnTop());
         List<PlanPos> positions=new ArrayList<PlanPos>();
@@ -68,7 +68,8 @@ public final class LegacyLivePlan {
         try {
             if (custom) {
                 WorkshopOptions options=new WorkshopOptions(encoded);
-                positions=options.geometry(limit);
+                if (!options.get("shape","").isEmpty()) positions=options.geometry(limit);
+                else for(BlockPos pos:source) positions.add(new PlanPos(pos.getX()-anchor.getX(),pos.getY()-anchor.getY(),pos.getZ()-anchor.getZ()));
                 PlanPos offset=WorkshopOptions.vector(options.get("offset","0,0,0"),-128,128);
                 int grid=options.number("grid",1,1,128);
                 anchor=new BlockPos(Geometry.snap(anchor.getX()+offset.x(),0,grid),

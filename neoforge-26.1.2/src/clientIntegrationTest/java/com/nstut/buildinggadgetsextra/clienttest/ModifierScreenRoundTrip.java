@@ -32,6 +32,7 @@ public final class ModifierScreenRoundTrip {
             if(phase==0) {
                 Minecraft.getInstance().options.pauseOnLostFocus=false;
                 if(MultitoolState.getActiveMode(stack)!=com.nstut.buildinggadgetsextra.common.MultitoolMode.BUILD) return false;
+                if (!com.nstut.buildinggadgetsextra.client.PreviewChecks.ready(stack,captureTicks++)) return false;
 
                 screen=new MultitoolRadialScreen(stack);
                 Minecraft.getInstance().setScreen(screen);
@@ -50,18 +51,29 @@ public final class ModifierScreenRoundTrip {
                 captureTicks=0;phase=40;return false;
             }
             if(phase==40) {
-                var workshop=(com.nstut.buildinggadgetsextra.client.WorkshopScreen)Minecraft.getInstance().screen;
-                var accept=findButton(workshop.uiRuntime().root(),"Confirm");
-                if(accept==null || !accept.isEnabled()) {
-                    if(++captureTicks>120) throw new IllegalStateException("Tool did not receive an approved preview");
+                var mc=Minecraft.getInstance();
+                if(++captureTicks>240) throw new IllegalStateException("No live BG2 model after autosave");
+                if (mc.screen instanceof com.nstut.buildinggadgetsextra.client.WorkshopScreen workshop) {
+                    if (!workshop.pendingOptions().isEmpty() || captureTicks<12) return false;
+                    mc.setScreen(null);
                     return false;
                 }
-                if (++captureTicks<12) return false;
-                // An approved server response can arrive before the first world render after login.
-                if (captureTicks<120 && !com.nstut.buildinggadgetsextra.client.PreviewChecks.rendered()) return false;
-                com.nstut.buildinggadgetsextra.client.PreviewChecks.reviewed();
-                workshop.uiRuntime().mouseScrolled(-1,-1,0);
+                if (!com.nstut.buildinggadgetsextra.client.PreviewChecks.rendered()) return false;
+                com.nstut.buildinggadgetsextra.client.PreviewChecks.useLiveModel();
+                captureTicks=0; phase=45; return false;
+            }
+            if(phase==45) {
+                if (++captureTicks>160) throw new IllegalStateException("Right-click did not place the BG2 preview");
+                if (!com.nstut.buildinggadgetsextra.client.PreviewChecks.placed()) return false;
                 Minecraft.getInstance().getConnection().sendCommand("bge reset");
+                captureTicks=0; phase=46; return false;
+            }
+            if(phase==46) {
+                // Wait for the native profile before checking range controls. Shapes use dimensions.
+                if (com.nstut.buildinggadgetsextra.workshop.Workshop.planned(stack,"")) {
+                    if (++captureTicks>160) throw new IllegalStateException("Reset did not restore native BG2 mode");
+                    return false;
+                }
                 screen=new MultitoolRadialScreen(stack); Minecraft.getInstance().setScreen(screen); screen.openActiveProfile(); ToolSettingsPanelChecks.run(screen.uiRuntime()); screen.openActiveProfile(); panel=screen.inlineModifiers();
                 if(screen.uiRuntime()==null) throw new IllegalStateException("OpenUI screen runtime was not initialized");
                 if(panel==null) throw new IllegalStateException("inline Build settings missing");

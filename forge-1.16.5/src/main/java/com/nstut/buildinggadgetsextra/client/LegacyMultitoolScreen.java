@@ -44,8 +44,8 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
     private final com.nstut.buildinggadgetsextra.client.ui.ProfileControls profileControls=new com.nstut.buildinggadgetsextra.client.ui.ProfileControls();
     private com.nstut.openui.api.UIComponent profileRange;
 
-    public int menuCenterX() { return settingsLayout == null ? width / 2 : settingsLayout.centerX; }
-    public int menuCenterY() { return height / 2; }
+    public int menuCenterX() { return settingsLayout == null || backButton==null ? width / 2 : backButton.getX()+backButton.getWidth()/2; }
+    public int menuCenterY() { return settingsLayout == null || backButton==null ? height / 2 : backButton.getY()+backButton.getHeight()/2; }
     public InlineModifiers inlineModifiers() { return inlineModifiers; }
     public LegacyMultitoolScreen settingsPage() {
         profileControls.revealSettings();
@@ -379,28 +379,43 @@ public final class LegacyMultitoolScreen extends com.nstut.openui.minecraft.UiSc
         rebuildSettings();
     }
 
-    @Override protected com.nstut.openui.api.UIComponent buildUI() {
-        if(settingsLayout==null) return profileControls.general(selectedTool(),this::chooseProfile,wheelDetail(),height);
-        com.nstut.openui.api.Radial wheel=new com.nstut.openui.api.Radial(settingsLayout.radius,36);
+    private com.nstut.openui.api.ButtonWidget backButton;
+
+    private void selectBasic(Runnable select) {
+        editor().view.selectBasic(()->{
+            if (Minecraft.getInstance().screen!=this) Minecraft.getInstance().setScreen(this);
+            select.run();
+        });
+    }
+
+    java.util.List<com.nstut.openui.api.ButtonWidget> nativeModes() {
+        java.util.List<com.nstut.openui.api.ButtonWidget> buttons=new java.util.ArrayList<>();
         List<LegacyAction> actions=actions(selectedTool());
         for(int i=0;i<actions.size();i++) {
             final int index=i; LegacyAction action=actions.get(i);
-            com.nstut.openui.api.ButtonWidget button=new com.nstut.openui.api.ButtonWidget(new TranslationTextComponent(action.translation)).radius(2)
-                    .content(com.nstut.openui.controls.IconWidget.texture(action.namespace,action.icon,16,16).size(24))
-                    .onPress(()->navigate(()->{
+            String name=new TranslationTextComponent(action.translation).getString();
+            buttons.add(com.nstut.buildinggadgetsextra.client.ui.WorkshopView.basicCard(name,
+                    com.nstut.buildinggadgetsextra.client.ui.ProfileControls.modeHelp(action.translation,name),
+                    com.nstut.openui.controls.IconWidget.texture(action.namespace,action.icon,16,16).size(14),
+                    !editor().view.shaped() && i==selectedAction,()->selectBasic(()->navigate(()->{
                         selectedAction=index; MultitoolState.applyProfile(stack,selectedTool(),index);
                         ExtraNetwork.sendToServer(new LegacyMultitoolPacket(LegacyMultitoolPacket.SELECT_ACTION,index)); rebuildSettings();
-                    }));
-            button.setActive(i==selectedAction); button.tooltip(com.nstut.buildinggadgetsextra.client.ui.ProfileControls.modeHelp(action.translation,new TranslationTextComponent(action.translation).getString())); wheel.item(button);
+                    }))));
         }
-        String label=actions.isEmpty()?"":new TranslationTextComponent(actions.get(Math.min(selectedAction,actions.size()-1)).translation).getString();
-        if(selectedTool()==MultitoolMode.CUT_PASTE) label=authoritativeStack().getOrCreateTag().getBoolean("cutBufferActive")?"Paste":"Select area";
-        wheel.center(com.nstut.buildinggadgetsextra.client.ui.ModifierPanel.button("Back",()->navigate(()->{
+        return buttons;
+    }
+
+    @Override protected com.nstut.openui.api.UIComponent buildUI() {
+        if(settingsLayout==null) return profileControls.general(selectedTool(),this::chooseProfile,wheelDetail(),height);
+        backButton=com.nstut.buildinggadgetsextra.client.ui.ModifierPanel.button("Back",()->navigate(()->{
             navigation.back(); rememberedPage=MultitoolMenuState.Page.GENERAL; rebuildSettings();
-        })),settingsLayout.backRadius*2);
+        }));
+        backButton.tooltip("Return to tool selection");
+        int panelWidth=com.nstut.buildinggadgetsextra.client.ui.WorkshopView.panelWidth(width);
         profileControls.actions(selectedTool(),true,action -> navigate(()->openPanel(action)));
-        return profileControls.root(new TranslationTextComponent(selectedTool().translationKey()).getString(),
-                wheel,label,settingsLayout.panelWidth,profileRange,inlineModifiers==null?null:inlineModifiers.panel,toolSettings);
+        return profileControls.root(editor().view.activeMode(wheelDetail().action),
+                backButton,body->editor().view.modeGrid(body,panelWidth),
+                panelWidth,editor().view.shaped()?null:profileRange,inlineModifiers==null?null:inlineModifiers.panel,toolSettings);
     }
 
     private MultitoolMode selectedTool(){return navigation.selectedTool();}

@@ -7,7 +7,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class ExtraConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.ConfigValue<String> WORKSHOP_DEFAULTS, FAMILIES;
-    public static final ModConfigSpec.IntValue MAX_COPY_VOLUME, MAX_CUT_VOLUME, NATIVE_RANGE, PLAN_LIMIT, HISTORY_DEPTH, BULK_LIMIT;
+    public static final ModConfigSpec.IntValue MAX_COPY_VOLUME, MAX_CUT_VOLUME, NATIVE_RANGE, PLAN_LIMIT, CONFIRM_LIMIT, HISTORY_DEPTH, BULK_LIMIT;
     public static final ModConfigSpec.IntValue MULTITOOL_MAX_RANGE;
     public static final ModConfigSpec.DoubleValue MULTITOOL_RANGE_MULTIPLIER;
     public static final ModConfigSpec.BooleanValue DEBUG_INSTRUMENTATION;
@@ -29,6 +29,8 @@ public final class ExtraConfig {
                 .defineInRange("nativeMaxRange", 15, 1, 64);
         PLAN_LIMIT = builder.comment("Maximum positions per workshop action. Zero disables the workshop.")
                 .defineInRange("workshopLimit", 4096, 0, 65536);
+        CONFIRM_LIMIT = builder.comment("Require confirmation above this many planned blocks. Zero confirms every plan. Remove always requires confirmation.")
+                .defineInRange("workshopConfirmAbove",1024,0,65536);
         HISTORY_DEPTH = builder.comment("Undo entries per workshop profile.")
                 .defineInRange("historyDepth", 10, 0, 32);
         BULK_LIMIT = builder.comment("Maximum finishing actions per batch. Zero disables finishing.")

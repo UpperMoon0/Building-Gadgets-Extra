@@ -23,6 +23,11 @@ public final class WorkshopPreview {
     private static final UUID MODEL_ID=GadgetNBT.setUUID(MODEL);
     private static final WorkshopPreview EMPTY=new WorkshopPreview();
     private static WorkshopPreview command;
+    private static final WorkshopPreview LIVE=new WorkshopPreview();
+    private long frameTick=Long.MIN_VALUE;
+    private Object lastTool;
+    private BlockPos lastTarget;
+    private Object lastFace;
     private UUID owner,revision;
     private Object dimension;
     private long expires;
@@ -65,7 +70,13 @@ public final class WorkshopPreview {
             return draft.valid(held)?draft:EMPTY;
         }
         if (command!=null && !command.valid(held)) command=null;
-        return command;
+        if (command!=null) return command;
+        if (mc.player==null || mc.level==null || mc.player.getMainHandItem()!=held) return null;
+        if (LIVE.frameTick!=mc.level.getGameTime() || LIVE.lastTool!=held) {
+            LIVE.frameTick=mc.level.getGameTime();
+            LIVE.edit(held,"");
+        }
+        return LIVE.planning?LIVE:null;
     }
 
     private boolean valid(ItemStack held) {
@@ -75,15 +86,24 @@ public final class WorkshopPreview {
 
     void edit(ItemStack tool,String draft) {
         if (!request.isEmpty()) { request=""; ticks=0; }
-        int interval=cells.size()>4096?20:4;
-        if (draft.equals(lastDraft) && ticks++%interval!=0) return;
-        lastDraft=draft;
-        ticks=1;
-        // A plan with no matches should show nothing, never the unrelated native range.
-        String stored=Workshop.storedSettings(tool);
-        planning=!draft.isEmpty() || (!stored.isEmpty() && !stored.equals("v1"))
-                || !com.nstut.buildinggadgetsextra.setup.ExtraConfig.WORKSHOP_DEFAULTS.get().isBlank();
-        if (!planning) { update(List.of()); return; }
+        var mc=Minecraft.getInstance();
+        if (mc.player==null || !Workshop.planned(tool,draft)) {
+            planning=false;
+            lastDraft=null;
+            lastTool=null;
+            update(List.of());
+            return;
+        }
+        planning=true;
+        var hit=com.direwolf20.buildinggadgets2.util.VectorHelper.getLookingAt(mc.player,tool);
+        String key=MultitoolState.getActiveMode(tool)+" "+Workshop.configured(tool)+" "+draft;
+        if (lastTool==tool && key.equals(lastDraft) && hit.getBlockPos().equals(lastTarget)
+                && lastFace==hit.getDirection() && ++ticks<(cells.size()>4096?20:4)) return;
+        lastTool=tool;
+        lastTarget=hit.getBlockPos();
+        lastFace=hit.getDirection();
+        lastDraft=key;
+        ticks=0;
         List<StatePos> template=null;
         var player=Minecraft.getInstance().player;
         if (MultitoolState.getActiveMode(tool)==MultitoolMode.COPY_PASTE) {
@@ -106,6 +126,13 @@ public final class WorkshopPreview {
             if (origin==null) origin=cell.pos();
             blocks.add(new StatePos(Block.stateById(cell.state()),cell.pos().subtract(origin)));
         }
+    }
+
+    String estimate(ItemStack tool) {
+        if (!planning) return "";
+        long count=blocks.size()+markers.stream().filter(c->c.state()==PlanPreview.REMOVE).count();
+        long energy=Minecraft.getInstance().player.isCreative()?0:count*com.direwolf20.buildinggadgets2.util.BuildingUtils.getEnergyCost(tool);
+        return count+" blocks / "+energy+" FE";
     }
 
     int color(Cell cell) {

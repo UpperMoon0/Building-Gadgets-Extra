@@ -13,9 +13,23 @@ import net.minecraft.world.item.ItemStack;
 
 /** Read the synchronized native profile, never predict a completed selection or cut. */
 final class ToolHud {
+    private static Status shape(ItemStack tool) {
+        var mode=MultitoolState.getActiveMode(tool);
+        if (mode==MultitoolMode.COPY_PASTE || mode==MultitoolMode.CUT_PASTE) return null;
+        String settings=com.nstut.buildinggadgetsextra.workshop.Workshop.configured(tool);
+        String name=com.nstut.buildinggadgetsextra.common.planner.WorkshopDraft.option(settings,"shape","");
+        if (name.isEmpty()) return null;
+        String size=com.nstut.buildinggadgetsextra.common.planner.WorkshopDraft.option(settings,"size","1,1,1");
+        String shell=com.nstut.buildinggadgetsextra.common.planner.WorkshopDraft.option(settings,"shell","0");
+        return new Status(Character.toUpperCase(name.charAt(0))+name.substring(1),size.replace(","," x "),
+                shell.equals("0")?"Solid":"Shell "+shell,null);
+    }
+
     static String title(ItemStack tool) {
         var mode=MultitoolState.getActiveMode(tool);
         String name=ProfileControls.name(mode);
+        Status selected=shape(tool);
+        if (selected!=null) return name+"  /  "+selected.action+"  /  "+selected.measure;
         if (mode==MultitoolMode.BUILD || mode==MultitoolMode.EXCHANGING)
             return name+"  /  "+GadgetNBT.getMode(tool).getId().getPath().replace('_',' ')+"  /  Range "+GadgetNBT.getToolRange(tool);
         if (mode==MultitoolMode.DESTRUCTION) return name+"  /  Depth "+GadgetNBT.getToolValue(tool,"depth");
@@ -27,6 +41,8 @@ final class ToolHud {
     }
 
     static Status wheelDetail(ItemStack tool,String top,String fuzzy,String tiles) {
+        Status selected=shape(tool);
+        if (selected!=null) return selected;
         var mode=MultitoolState.getActiveMode(tool);
         if (mode==MultitoolMode.BUILD || mode==MultitoolMode.EXCHANGING) {
             var block=GadgetNBT.getGadgetBlockState(tool);
@@ -74,6 +90,8 @@ final class ToolHud {
                 return keys.keyShift.getTranslatedKeyMessage().getString()+" + "+use+" Other corner";
             return menu+(mode==MultitoolMode.CUT_PASTE?" Review cut":" Paste or move");
         }
+        if (com.nstut.buildinggadgetsextra.workshop.Workshop.planned(tool,""))
+            return use+(mode==MultitoolMode.DESTRUCTION?" Review removal":" Use")+"   "+menu+" Adjust";
         return menu+" Tools   /   Hold + point to switch";
     }
 }

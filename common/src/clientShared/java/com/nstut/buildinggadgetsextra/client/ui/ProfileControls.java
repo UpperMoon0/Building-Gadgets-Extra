@@ -16,7 +16,7 @@ public final class ProfileControls {
     public static String name(MultitoolMode mode) { return NAMES[mode.ordinal()]; }
 
     public static final class Status {
-        final String action,measure,setting;
+        public final String action,measure,setting;
         final IconWidget material;
         public Status(String action,String measure,String setting,IconWidget material) {
             this.action=action;
@@ -158,12 +158,8 @@ public final class ProfileControls {
         return WorkshopView.action(art,label,help(label),()->open.accept(action));
     }
 
-    private boolean compactActions(int width) {
-        return width<170 && !legacy && (tool==MultitoolMode.BUILD || tool==MultitoolMode.EXCHANGING);
-    }
-
-    private void primary(VStack body,int width) {
-        if (open==null || tool==MultitoolMode.CUT_PASTE || compactActions(width)) return;
+    private void primary(VStack body) {
+        if (open==null || tool==MultitoolMode.CUT_PASTE) return;
         if (tool==MultitoolMode.COPY_PASTE) {
             if (legacy) body.child(shortcut("files","Library",Action.LIBRARY));
             else {
@@ -171,17 +167,9 @@ public final class ProfileControls {
                 for (Action a:new Action[]{Action.CROP,Action.ROTATE,Action.STAMP}) {
                     String id=a.name().toLowerCase(Locale.ROOT);
                     String title=id.substring(0,1).toUpperCase(Locale.ROOT)+id.substring(1);
-                    transforms.child(WorkshopView.card(id,title,"Edit "+id+" before preview",14,()->open.accept(a)).flex());
+                    transforms.child(WorkshopView.card(id,title,"Edit "+id+" before placing",14,()->open.accept(a)).flex());
                 }
                 body.child(transforms);
-            }
-        } else if (!legacy || tool!=MultitoolMode.DESTRUCTION) {
-            ButtonWidget shape=shortcut("cube","Shapes",Action.SHAPES);
-            if (legacy || tool==MultitoolMode.DESTRUCTION) body.child(shape);
-            else {
-                ButtonWidget source=tool==MultitoolMode.EXCHANGING?shortcut("filter","Target",Action.TARGET):shape;
-                ButtonWidget block=shortcut("palette","Material",Action.MATERIAL);
-                body.child(Ui.row(source.flex(),block.flex()).gap(4));
             }
         }
     }
@@ -204,14 +192,18 @@ public final class ProfileControls {
     private Runnable updateFooter=()->{};
     private SaveFeedback rangeFeedback=new SaveFeedback();
     public void tick() { for(Runnable update:refresh) update.run(); updateFooter.run(); }
-    public UIComponent root(String title,Radial wheel,String modeLabel,int panelWidth,UIComponent range,ModifierPanel modifiers) { return root(title,wheel,modeLabel,panelWidth,range,modifiers,null); }
-    public UIComponent root(String title,Radial wheel,String modeLabel,int panelWidth,UIComponent range,ModifierPanel modifiers,ToolSettingsPanel extra) {
+    public UIComponent root(String title,ButtonWidget back,java.util.function.Consumer<VStack> modes,int panelWidth,UIComponent range,ModifierPanel modifiers,ToolSettingsPanel extra) {
         int profile=modifiers==null?title.hashCode():modifiers.profile();
         if(lastProfile!=profile) { savedScroll=0; rangeFeedback=new SaveFeedback(); }
         lastProfile=profile;
         VStack settings=new VStack().gap(4);
         if(workflow!=null) settings.child(workflow);
-        primary(settings,panelWidth);
+        if (tool==MultitoolMode.COPY_PASTE || legacy && tool==MultitoolMode.DESTRUCTION) modes.accept(settings);
+        else if (tool!=MultitoolMode.CUT_PASTE)
+            settings.child(WorkshopView.action("grid","Modes","Choose a basic mode or a shape",()->open.accept(Action.SHAPES))
+                    .content(Ui.row(WorkshopView.icon("grid",14),WorkshopView.label("Modes").width(38),
+                            WorkshopView.label(title).color(0xFF86F5D6).flex(),WorkshopView.label(">")).gap(4).align(Alignment.CENTER)));
+        primary(settings);
         int columns=Math.max(1,(panelWidth-16+2)/26);
         int index=0;
         // Undo stays docked to the right of the first row, including wrapped toolbars.
@@ -235,30 +227,15 @@ public final class ProfileControls {
         }
         if(modifiers!=null) modifiers.onReveal(target->scroll.reveal(target));
         UIComponent heading=new TextWidget(tool==null?title:name(tool)).color(0xFF86F5D6);
-        if (compactActions(panelWidth)) {
-            boolean replace=tool==MultitoolMode.EXCHANGING;
-            ButtonWidget options=new ButtonWidget("Settings").height(22).onPress(()->open.accept(Action.SETTINGS));
-            options.content(WorkshopView.icon("limits",14)).tooltip(help("Settings"));
-            String firstAction=replace?"Target":"Shapes";
-            heading=Ui.row(WorkshopView.button(firstAction,help(firstAction),22,
-                            ()->open.accept(replace?Action.TARGET:Action.SHAPES)).flex(),
-                    WorkshopView.button("Material",help("Material"),22,()->open.accept(Action.MATERIAL)).flex(),
-                    options.width(24)).gap(3);
-        } else if (tool==MultitoolMode.CUT_PASTE && extra!=null) {
-            heading=Ui.row(heading.flex(),WorkshopView.action("limits","Settings","Jump to coordinates and offsets",
-                    ()->scroll.reveal(extra.field(0))).width(78)).align(Alignment.CENTER).gap(3);
-        } else if (open!=null && tool!=MultitoolMode.CUT_PASTE
-                && !(legacy && (tool==MultitoolMode.DESTRUCTION || tool==MultitoolMode.COPY_PASTE)))
-            heading=Ui.row(heading.flex(),shortcut("limits","Settings",Action.SETTINGS).width(78))
-                    .align(Alignment.CENTER).gap(3);
-        if (open!=null && tool!=MultitoolMode.CUT_PASTE && !(legacy && tool==MultitoolMode.DESTRUCTION)) {
-            ButtonWidget active=WorkshopView.choice("Modes","Range and modifiers",true,()->scroll.scrollTo(0));
-            if (compactActions(panelWidth)) {
-                active.content(WorkshopView.icon("tools",12)).tooltip(help("Modes"));
-                heading=Ui.row(active.width(22),heading.flex()).gap(2);
-            }
-            else heading=Ui.row(active.width(42),heading.flex()).gap(5).align(Alignment.CENTER);
+        HStack nav=Ui.row(back.width(40),heading.flex()).gap(3).align(Alignment.CENTER);
+        if (tool==MultitoolMode.CUT_PASTE && extra!=null)
+            nav.child(WorkshopView.action("limits","Settings","Jump to coordinates and offsets",()->scroll.reveal(extra.field(0))).width(74));
+        else if (open!=null && tool!=MultitoolMode.CUT_PASTE && !(legacy && (tool==MultitoolMode.DESTRUCTION || tool==MultitoolMode.COPY_PASTE))) {
+            if (!legacy && (tool==MultitoolMode.BUILD || tool==MultitoolMode.EXCHANGING))
+                nav.child(WorkshopView.button("Material",help("Material"),22,()->open.accept(Action.MATERIAL)).width(54));
+            nav.child(WorkshopView.button("Settings",help("Settings"),22,()->open.accept(Action.SETTINGS)).width(54));
         }
+        heading=nav;
         TextWidget footer=new TextWidget("");
         updateFooter=()->{
             if(extra!=null) extra.tick();
@@ -270,8 +247,7 @@ public final class ProfileControls {
         if(cutAction!=null) right.child(cutAction);
         right.child(scroll.flex()).child(footer);
         Panel panel=new Panel().radius(6).padding(6).colors(0xFA101923,0xFF456474).child(right); panel.width(panelWidth);
-        VStack left=Ui.column(new TextWidget(title).centered(),wheel,new TextWidget(modeLabel).centered()).gap(12).align(Alignment.CENTER).justify(Justification.CENTER);
-        left.flex();
+        UIComponent left=new Spacer().flex();
         return new Panel(0).radius(0).padding(8).child(Ui.row(left,panel).gap(12));
     }
     public UIComponent range(IntSupplier read,int maximum,IntConsumer save) {

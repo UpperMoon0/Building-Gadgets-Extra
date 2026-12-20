@@ -15,6 +15,8 @@ bulkLimit = 64
 
 # Empty strings retain built-in settings. Examples for packs follow below.
 workshopDefaults = ""
+# BG2 plans above this size require /bge confirm. Zero always asks. Planned removals always ask.
+workshopConfirmAbove = 1024
 blockFamilies = ""
 debugInstrumentation = false
 

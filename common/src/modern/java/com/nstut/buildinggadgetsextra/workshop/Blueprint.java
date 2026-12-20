@@ -81,13 +81,28 @@ final class Blueprint {
         return result;
     }
 
-    private List<StatePos> source(boolean finish) {
+    // BG2 supplies the native offsets. Apply the shared modifier pass once, after collection.
+    private static List<StatePos> geometry(net.minecraft.world.entity.player.Player player,ItemStack tool,
+            WorkshopOptions options,BlockPos origin,int limit,boolean finish) {
+        var selected=GadgetNBT.getGadgetBlockState(tool);
+        if (finish || !options.get("shape","").isEmpty())
+            return options.geometry(limit).stream().map(p->new StatePos(selected,block(p))).toList();
+        var face=GadgetNBT.getAnchorSide(tool);
+        if(face==null || GadgetNBT.getAnchorPos(tool).equals(GadgetNBT.nullPos))
+            face=com.direwolf20.buildinggadgets2.util.VectorHelper.getLookingAt(player,tool).getDirection();
+        if(MultitoolState.getActiveMode(tool)==MultitoolMode.DESTRUCTION)
+            return GadgetUtils.getDestructionArea(player.level(),origin,face,player,tool).stream()
+                    .map(e->new StatePos(e.state,e.pos.subtract(origin))).toList();
+        var state=selected.isAir() && !options.get("palette","").isEmpty()?Blocks.STONE.defaultBlockState():selected;
+        var anchored=GadgetNBT.getAnchorList(tool);
+        if(!anchored.isEmpty()) return anchored.stream().map(p->new StatePos(state,p)).toList();
+        return GadgetNBT.getMode(tool).collectWorld(face,player,origin,state);
+    }
+
+    private List<StatePos> source(boolean finish,BlockPos origin) {
         List<StatePos> raw=new ArrayList<>();
         if (mode==MultitoolMode.COPY_PASTE && !finish) raw=template();
-        else {
-            BlockState selected=GadgetNBT.getGadgetBlockState(tool);
-            for(PlanPos p:options.geometry(limit)) raw.add(new StatePos(selected,block(p)));
-        }
+        else raw=geometry(player,tool,options,origin,limit,finish);
         return repeat(raw,options);
     }
 
@@ -102,11 +117,26 @@ final class Blueprint {
         return result;
     }
 
-    boolean available(BlockPos p) {
+    private static boolean reachable(net.minecraft.world.entity.player.Player player,BlockPos p) {
+        var world=player.level();
         double reach=ExtraConfig.multitoolReach(com.direwolf20.buildinggadgets2.setup.Config.RAYTRACE_RANGE.get());
         return player.getEyePosition().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(p))<=reach*reach
-                && !world.isOutsideBuildHeight(p) && world.getWorldBorder().isWithinBounds(p)
-                && world.hasChunkAt(p) && world.mayInteract(player,p);
+                && !world.isOutsideBuildHeight(p) && world.getWorldBorder().isWithinBounds(p) && world.hasChunkAt(p);
+    }
+
+    boolean available(BlockPos p) {
+        return reachable(player,p) && world.mayInteract(player,p);
+    }
+
+    private static boolean usable(net.minecraft.world.level.Level world,BlockPos p,BlockState before,
+                                  BlockState after,MultitoolMode mode) {
+        if (before==after || before.hasBlockEntity() || !before.getFluidState().isEmpty()
+                || !GadgetUtils.isValidBlockState(before,world,p)) return false;
+        if (mode==MultitoolMode.DESTRUCTION) return after.isAir();
+        return (mode==MultitoolMode.EXCHANGING?!before.isAir():before.isAir())
+                && !after.isAir() && !after.hasBlockEntity() && GadgetUtils.isValidBlockState(after,world,p)
+                && after.getBlock().asItem()!=net.minecraft.world.item.Items.AIR
+                && after.canSurvive(world,p) && after.getFluidState().isEmpty();
     }
 
     static BlockState transform(BlockState state,PlannedPosition entry) {
@@ -140,24 +170,24 @@ final class Blueprint {
         if (mode==MultitoolMode.COPY_PASTE) {
             if (template==null || template.size()>budget) return List.of();
             raw=crop(template,options);
-        } else raw=options.geometry(budget).stream().map(p->new StatePos(selected,block(p))).toList();
+        } else raw=geometry(player,tool,options,anchor,budget,false);
         var cells=repeat(raw,options);
         var expanded=expand(player,tool,cells,budget);
         var materials=new Materials(options,player,tool);
         Map<BlockPos,PlanPreview.Cell> visible=new LinkedHashMap<>();
         for (var entry:expanded) {
             var p=anchor.offset(block(entry.position()));
-            if (!player.level().hasChunkAt(p)) continue;
+            if (!reachable(player,p)) continue;
             var input=cells.get(entry.sourceIndex()).state;
             var before=player.level().getBlockState(p);
             if (!materials.accepts(input,before)) continue;
             if (mode==MultitoolMode.DESTRUCTION) {
-                if (!before.isAir()) visible.put(p,new PlanPreview.Cell(p,PlanPreview.REMOVE));
+                if (usable(player.level(),p,before,Blocks.AIR.defaultBlockState(),mode)) visible.put(p,new PlanPreview.Cell(p,PlanPreview.REMOVE));
             } else if (input.isAir() && options.get("palette","").isEmpty()) {
                 visible.put(p,new PlanPreview.Cell(p,PlanPreview.UNASSIGNED));
             } else {
                 var after=transform(materials.resolve(input,p),entry);
-                if (!after.isAir()) visible.put(p,new PlanPreview.Cell(p,after));
+                if (usable(player.level(),p,before,after,mode)) visible.put(p,new PlanPreview.Cell(p,after));
             }
         }
         if (options.number("connected",0,0,1)==1) retainConnected(anchor,visible,null);
@@ -166,7 +196,7 @@ final class Blueprint {
 
     List<Change> plan(BlockPos anchor, boolean finish) {
         Materials materials=new Materials(options,player,tool);
-        List<StatePos> cells=source(finish);
+        List<StatePos> cells=source(finish,anchor);
         var expanded=expand(player,tool,cells,limit);
         Map<BlockPos,Change> chosen=new LinkedHashMap<>();
         for(PlannedPosition e:expanded) {
@@ -177,13 +207,9 @@ final class Blueprint {
             BlockState after=finish?before:mode==MultitoolMode.DESTRUCTION?Blocks.AIR.defaultBlockState()
                     :transform(materials.resolve(input,p),e);
             if (!finish && mode!=MultitoolMode.DESTRUCTION && after.isAir()) { filtered.add(p); continue; }
-            if (before.hasBlockEntity() || !before.getFluidState().isEmpty() || !GadgetUtils.isValidBlockState(before,world,p)
-                    || (finish && (!Finishing.allowed(player,before) || !world.getBlockState(p.above()).isAir()))
-                    || (!finish && (after==before || after.hasBlockEntity()
-                    || (!after.isAir() && (!GadgetUtils.isValidBlockState(after,world,p)
-                    || after.getBlock().asItem()==net.minecraft.world.item.Items.AIR
-                    || !after.canSurvive(world,p) || !after.getFluidState().isEmpty()))
-                    || (mode==MultitoolMode.EXCHANGING?before.isAir():mode!=MultitoolMode.DESTRUCTION && !before.isAir())))) {
+            if (finish ? before.hasBlockEntity() || !before.getFluidState().isEmpty()
+                    || !GadgetUtils.isValidBlockState(before,world,p) || !Finishing.allowed(player,before)
+                    || !world.getBlockState(p.above()).isAir() : !usable(world,p,before,after,mode)) {
                 conflicts.add(p);
                 continue;
             }

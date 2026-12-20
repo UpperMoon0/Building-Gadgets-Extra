@@ -12,17 +12,17 @@ Tap the gadget menu key (G by default) for the wheel. Hold for at least 180 ms, 
 
 When the multitool opens Adjust Selection, use the **Select** panel. Enter both corners or use **+** and **-** to change a coordinate by one. **World** edits absolute block positions. In **Relative**, Start moves the whole region and End measures from the new Start. Press Enter to save. **Clear selection** forgets the corners and leaves the world intact. The same OpenUI panel handles paste offsets and removal dimensions in their respective modes. Ordinary Building Gadgets items retain their own screens.
 
-The editor shows **Unsaved** in orange when you have a draft. **Apply** sends it to the server. **Saved** flashes green after confirmation. If confirmation fails, keep the editor open to correct or retry your draft. **Discard** drops pending edits. Both buttons are disabled when the draft is empty. Range, modifiers and coordinate fields save automatically when committed.
+Changes save automatically after a short pause. If the server rejects a change, the editor shows the error and restores the last accepted settings. Close the editor with **X** to aim. Changing a setting never places blocks.
 
 On BG2, **Material** opens the palette directly. An empty palette uses the gadget selection. Choose **Add block** once for a single material or repeat to mix blocks. Select a row to replace just that entry. Removing the last entry restores the gadget selection. Search by the name in your Minecraft language or by registry ID, such as `Block of Gold` or `minecraft:gold_block`. Hover to see the ID. The same search works for filters and remap choices. Saved settings always use IDs.
 
-The center shows the active tool, its native action and up to two settings or selection details. On BG2, the selected block icon replaces the tool icon for Build and Replace when that block has an item. Click one of the five outer buttons to open its controls, including the highlighted button for your current tool. **Settings** lists the controls for the active tool. Click **Settings** again to return to its list. **Modes** brings back the action wheel, range and modifiers. Returning to Shapes or Material in the same menu session restores your pending edits. Esc backs out one level at a time. Apply before leaving the menu to save edits. F6 in the menu jumps to the active tool's editor. The magnifying glass beside **Find** searches the current tool’s shapes and settings.
+The wheel center summarizes the current tool. Choose an outer tool, then **Modes** to see **Basic** and **Shapes** together. Selecting a basic mode restores the gadget’s geometry and range while keeping the palette, filters and alignment. Selecting a shape replaces the native pattern. Use **Controls** to return to the tool panel and **Back** for the wheel. **Find** searches shapes and settings. F6 opens the current editor.
 
-On BG2, aim first. Choose **Build → Shapes → Cone**. Adjust dimensions, choose **Hollow** and click **Preview**. Review the server cost and conflict count, then choose **Confirm** within 20 seconds. **Apply** saves settings separately when you want to keep editing. On BG1 use **Apply** with Build or Replace, then place using normal gadget controls.
+Choose **Build → Modes → Cone**, set the dimensions and choose **Hollow**. Select a block or add one under **Material** on BG2. Watch the Building Gadgets preview update, close the menu and right-click to place. On BG2, planned removals and plans above the server threshold require `/bge confirm` within 20 seconds. On BG1, use the normal Build or Replace action.
 
 ### Reading the center
 
-The readout describes the active gadget when you open the wheel. Build and Replace show their current mode and range. When a block is selected, the last line shows Place on top or Fuzzy match. Select and Move show the next corner, selection size and volume, or the paste offset in X, Y, Z order. Cell counts include air. Remove shows its face size, depth and block entity setting on BG2. BG1 shows its native overlay and fluid settings instead. Saved shape plans remain in the editor.
+With a basic mode selected, Build and Replace show the action and range. BG2 shapes show the shape name, dimensions and shell. Select and Move show the next corner, volume or paste offset. Remove shows the native face size and depth when no shape is selected.
 
 ## Selecting and moving
 
@@ -34,11 +34,11 @@ Choose **Select → Library**. Use **Access** to check upload permission. Type p
 
 | Tool | Direct actions | Settings |
 |---|---|---|
-| Build | Shapes and Material | Geometry, Align, Filters, Presets and Raw configuration |
-| Replace | Target opens destination filters. Material selects the replacement for a plan. | Geometry, Align, Filters, Presets and Raw configuration |
+| Build | Modes and Material | Geometry, Align, Filters, Presets and Raw configuration |
+| Replace | Open Settings → Filters for destination rules. Material selects the replacement for a plan. | Geometry, Align, Filters, Presets and Raw configuration |
 | Select | Choose Copy or Paste. Crop, Rotate and Stamp start an editable transform. Library browses templates. | Align, Filters, Presets and Raw configuration |
 | Move | Review the selection, cut once and place it. | Jump to coordinates or the paste offset. |
-| Remove | Shapes and native destruction dimensions | Geometry, Align, Filters, Presets and Raw configuration |
+| Remove | Modes and native destruction dimensions | Geometry, Align, Filters, Presets and Raw configuration |
 
 **Crop**, **Rotate** and **Stamp** open the corresponding controls without changing the draft. Crop sets low and high face counts. Trim controls empty borders and the pivot. Rotate selects the angle around Y. Stamp sets the total number of copies and their spacing along X, Y and Z. For three arches five blocks apart, set Copies to 3 and Step to 5, 0, 0. Choose Original or Remapped separately for export. In small windows, the slider icon opens Settings.
 
@@ -46,20 +46,20 @@ Use **Find** inside a tool for shapes and settings. For example, search for `rem
 
 ## Editing a plan
 
-- **Shapes** sets the shape, dimensions and orientation. Open **Settings → Geometry** for thickness and precise measurements. Use + and − or click the number to type a value. Path and Bezier open the control points directly.
-- **Material** shows each block beside its weight controls. Click **Add block** at the top, search by name or ID, then click a result. Each new entry starts at weight 1. The + and − buttons change its relative weight. Click an existing block to replace it or Remove to delete it. When two or more entries are present, scroll down to set Seed. Apply saves the palette.
+- **Modes → Shapes** sets the shape, dimensions and orientation. Open **Settings → Geometry** for thickness and precise measurements. Use + and − or click the number to type a value. Path and Bezier open the control points directly.
+- **Material** shows each block beside its weight controls. Click **Add block** at the top, search by name or ID, then click a result. Each new entry starts at weight 1. The + and − buttons change its relative weight. Click an existing block to replace it or Remove to delete it. When two or more entries are present, scroll down to set Seed. The palette saves automatically.
 - **Settings → Align** sets grid, offsets and individual axis locks. **Pin hit**, **Air +5** and **Unpin** act immediately with a clean draft.
 - **Settings → Filters → Match** starts with **Add condition**. Search for a property, block ID or tag. Pick **Logs**, click **Include** to switch to **Exclude**, then add **Non-air**. **Match all** now keeps non-air blocks outside the logs tag. **Match any** accepts a block when at least one row passes. Non-air includes liquids. Exact state checks both the selected block and its properties.
 - Click a condition name to replace it, **X** to remove the row or **Clear all** to remove that filter. A quick rule replaces the current rows. Check warnings for incompatible choices. Existing mixed expressions show separate groups. Conditions within a group must all pass. Each group is an alternative. For template plans **Source** checks the input and **Destination** checks the world.
 - **Area** limits which matches count. Connected keeps only face-connected matches reachable from the anchor. All matches includes separate groups.
-- **Output → Remap → Add pair** asks for the original and replacement blocks in order. Click either name to replace it. **Variant** sets a family and optional state overrides. Use Default to drop an override. Check the result in Preview since available families and properties depend on the target block and server. Remove has no Output group.
+- **Output → Remap → Add pair** asks for the original and replacement blocks in order. Click either name to replace it. **Variant** sets a family and optional state overrides. Use Default to drop an override. Check the result in the world since available families and properties depend on the target block and server. Remove has no Output group.
 - **Settings → Presets** shows eight numbered slots. Choose one before **Save** or **Load**. **Finish** and the **Undo** and **Redo** arrows open a review. **Limits** shows server caps. **Reset defaults** asks for confirmation before clearing the profile settings and anchor.
-- **Discard** clears unsent edits across sections. **Apply** sends them to the server. Library offers these actions while edits are pending.
-- **Settings → Raw configuration** is optional. It edits pending options only. Enter `shape=cone size=7,5,7 shell=1` without a command prefix. Copy and Paste transfer the draft text. **Done** checks syntax and stages edits. **Cancel** leaves the previous draft intact. Use `grid=-` to clear a saved grid. Server checks still apply. The draft limit is 230 characters.
+- **Save** asks before overwriting a preset. **Load** replaces the current profile settings.
+- **Settings → Raw configuration** is optional. It edits pending options only. Enter `shape=cone size=7,5,7 shell=1` without a command prefix. Copy and Paste transfer the draft text. **Done** checks syntax and schedules a save. **Cancel** leaves the previous draft intact. Use `grid=-` to clear a saved grid. Server checks still apply. The draft limit is 230 characters.
 
 BG2 renders drafts as translucent blocks using its native model renderer. The draft uses the current shape or cached template, materials, transforms and local filters. A mint box marks a shape cell without a selected material. Pick a block or palette to see its model. Red boxes mark removals. Drafts are provisional. Protection, placement, cost and reach are checked on the server.
 
-**Preview** saves edits and requests the full server plan. Use **Apply** first for a draft over 200 characters. The review shows accepted block states or red removal boxes. Mint marks finishing targets. Gray boxes show filtered cells, orange shows conflicts and red also marks material shortfalls if supplies are missing. Up to 32 markers per diagnostic category are sent. Linked storage may cover inventory shortfalls. A review never places blocks by itself. Confirm within 20 seconds. Editing or closing a review leaves saved settings in place.
+The BG2 header estimates blocks and FE for custom plans. Right-click submits the plan for server checks. For a detailed review, run `/bge preview` and then `/bge confirm` within 20 seconds. **Finish**, **Undo** and **Redo** also wait for confirmation. The server checks the plan again before committing.
 
 To preview an elevated build without support, look toward the desired center and run `/bge anchor 5`. Clear it with `/bge clear`. The server derives the anchor from your view, checks loaded chunks and applies BG2's current ray-trace distance multiplied by the Multitool setting. All positions must be within reach. Grid and offset apply to the anchor.
 
@@ -102,6 +102,7 @@ workshopLimit = 4096
 historyDepth = 10
 bulkLimit = 64
 workshopDefaults = ""
+workshopConfirmAbove = 1024
 blockFamilies = ""
 debugInstrumentation = false
 ```
@@ -116,7 +117,8 @@ debugInstrumentation = false
 | workshopLimit | 0 disables workshop actions. 1–65,536 limits unique positions, and also bounds the input size of stamps. Start small on busy servers. |
 | historyDepth | 0–32 tracked operations per profile and direction, with an additional ceiling of 65,536 change records per direction. |
 | bulkLimit | 0–256 finishing candidates. 0 disables finishing. |
-| workshopDefaults | Up to 1,024 characters of options. New and reset profiles use these until settings are saved. Use a blank string for one cell, selected material, no mask or offset, and unit grid. |
+| workshopConfirmAbove | BG2 only. From 0 to 65,536. Planned right-click actions above this count require confirmation. The default is 1,024. Zero requires it for every plan. Planned removals always require it. Native gadget operations keep their own rules. |
+| workshopDefaults | Up to 1,024 characters of options. New and reset profiles use these until settings are saved. Use a blank string for native geometry, selected material, no mask or offset, and unit grid. |
 | blockFamilies | Up to 8,192 characters of comma-separated base/variant pairs. Explicit entries take precedence over built-in families. |
 | debugInstrumentation | Enables existing diagnostic logging. Leave off during normal play. |
 
@@ -134,7 +136,7 @@ Replace the example IDs with registered blocks. Unknown targets produce an error
 
 ## Recipes for players
 
-Every line below changes settings only. Preview and confirm separately. Options persist independently for each profile. Use `/bge show` to inspect, `/bge set palette=-` to remove one option, and `/bge reset` to clear settings and anchor. Use `/bge save 1` and `/bge load 1` for slots 1–8. The versioned preset stores settings, active gadget action when compatible, range, live modifiers and mirror flags. It does not copy charge, inventory bindings, history, anchors or template ownership.
+Every line below changes settings only. Right-click to use the settings. Options persist independently for each profile. Use `/bge show` to inspect, `/bge set palette=-` to remove one option, and `/bge reset` to clear settings and anchor. Use `/bge save 1` and `/bge load 1` for slots 1–8. The versioned preset stores settings, active gadget action when compatible, range, live modifiers and mirror flags. It does not copy charge, inventory bindings, history, anchors or template ownership.
 
 ```text
 /bge set shape=cone size=9,7,9 shell=1 axis=y
@@ -172,7 +174,7 @@ The Library tab sorts file names alphabetically. Use Star or Unstar to toggle a 
 
 ## Costs and recovery
 
-Each preview reports affected positions, FE and item types. BG2 charges using the active profile. In creative, energy and material requirements are waived. Use `/bge undo` or `/bge redo` to preview the next reversal and `/bge confirm` to submit it. History stays with the current player, dimension, tool UUID and profile in memory, retaining eight recent combinations per player. Reconnecting or restarting can clear it.
+The optional server review reports affected positions, FE and item types. BG2 charges using the active profile. In creative, energy and material requirements are waived. Use `/bge undo` or `/bge redo` to preview the next reversal and `/bge confirm` to submit it. History stays with the current player, dimension, tool UUID and profile in memory, retaining eight recent combinations per player. Reconnecting or restarting can clear it.
 
 Survival reversals use BG2's placement, exchange or removal path again. They charge FE and materials and use upstream return rules. Changes after preview require another preview. A second check runs before each queued block. If a position changed, it is skipped. Only observed render transitions enter workshop history. BG2 can reject individual blocks or consume energy before an interruption. This is not an atomic rollback of inventory, FE or neighbor updates.
 
@@ -180,4 +182,4 @@ For finishing, put an axe, hoe or shovel in the offhand. Aim at an exposed log o
 
 ## Forge 1.16.5
 
-BG1 owns world copying through Max Copy Dimensions and OverrideCopySize. Maximum allowed Range defaults to 15 and supports 1–32. Extra's maxCopyVolume controls structure imports. The tool panels supply shape geometry, grid, offset, settings slots and four files per library page. Build and Exchange feed the existing BG1 preview, validator and placement path. Use normal gadget input to commit, and reset to resume native geometry. The modern workshop planner, material rules, server confirmation, finishing and separate history are unavailable on this port.
+BG1 owns world copying through Max Copy Dimensions and OverrideCopySize. Maximum allowed Range defaults to 15 and supports 1–32. Extra's maxCopyVolume controls structure imports. The tool panels supply shape geometry, grid, offset, settings slots and four files per library page. Build and Exchange feed the existing BG1 preview, validator and placement path. Use normal gadget input to commit, and choose a basic mode to resume native geometry. The modern workshop planner, material rules, server confirmation, finishing and separate history are unavailable on this port.

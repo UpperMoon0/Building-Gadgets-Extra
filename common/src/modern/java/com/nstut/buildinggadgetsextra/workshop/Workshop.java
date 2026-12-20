@@ -65,6 +65,39 @@ public final class Workshop {
         return Platform.read(tool,"BGEWorkshop1_"+MultitoolState.getActiveMode(tool).serializedName()+"_settings");
     }
 
+    public static String configured(ItemStack tool) {
+        String stored=storedSettings(tool);
+        return stored.isEmpty()?ExtraConfig.WORKSHOP_DEFAULTS.get():stored;
+    }
+
+    public static boolean planned(ItemStack tool,String draft) {
+        if (!(tool.getItem() instanceof BuildersMultitool) || ExtraConfig.PLAN_LIMIT.get()==0) return false;
+        var mode=MultitoolState.getActiveMode(tool);
+        if (mode==MultitoolMode.CUT_PASTE || mode==MultitoolMode.COPY_PASTE
+                && !GadgetNBT.getMode(tool).getId().getPath().equals("paste")) return false;
+        String encoded=configured(tool);
+        if (encoded.isBlank() && draft.isBlank() && Platform.read(tool,"BGEWorkshop1_"+mode.serializedName()+"_anchor").isEmpty()) return false;
+        try {
+            var o=new WorkshopOptions(encoded+" "+draft);
+            for(String key:new String[]{"shape","palette","mask","source","offset","grid","lock","connected","repeat","trim","crop","turn","origin","remap","variant","properties"})
+                if(!o.get(key,"").isEmpty()) return true;
+            return !Platform.read(tool,"BGEWorkshop1_"+mode.serializedName()+"_anchor").isEmpty();
+        } catch(IllegalArgumentException malformed) { return !draft.isBlank(); }
+    }
+
+    /** Never fall through to an unrelated native operation when a planned click is rejected. */
+    public static boolean usePlan(net.minecraft.world.entity.player.Player player) {
+        if (!planned(player.getMainHandItem(),"")) return false;
+        if (player instanceof ServerPlayer server) {
+            try {
+                new Workshop(server).review("place",null);
+            } catch (IllegalArgumentException | ArithmeticException failure) {
+                server.sendSystemMessage(Component.literal("Multitool: "+failure.getMessage()));
+            }
+        }
+        return true;
+    }
+
     private Workshop(ServerPlayer p) {
         player=p;
         world=(ServerLevel)p.level();
@@ -262,12 +295,22 @@ public final class Workshop {
         if (MultitoolState.isLiveMirrorVertical(tool)!=(mirrors.charAt(1)=='1')) MultitoolState.toggleLiveMirror(tool,true);
     }
 
-    private BlockPos target() {
+    private static BlockPos target(net.minecraft.world.entity.player.Player player, ItemStack tool,
+                                   MultitoolMode mode,WorkshopOptions settings) {
         var hit=VectorHelper.getLookingAt(player,tool);
-        if (hit.getType()!=HitResult.Type.BLOCK) throw new IllegalArgumentException("Aim at a block or use /bge anchor 5");
-        return mode==MultitoolMode.BUILD || mode==MultitoolMode.COPY_PASTE
-                ? hit.getBlockPos().relative(hit.getDirection()):hit.getBlockPos();
+        BlockPos anchor=GadgetNBT.getAnchorPos(tool);
+        if(anchor.equals(GadgetNBT.nullPos)) {
+            if(hit.getType()!=HitResult.Type.BLOCK) throw new IllegalArgumentException("Aim at a block or pin a target");
+            anchor=hit.getBlockPos();
+        }
+        if(mode==MultitoolMode.COPY_PASTE) return anchor.above().offset(GadgetNBT.getRelativePaste(tool));
+        if(mode==MultitoolMode.BUILD && !settings.get("shape","").isEmpty())
+            return anchor.relative(GadgetNBT.getAnchorPos(tool).equals(GadgetNBT.nullPos) || GadgetNBT.getAnchorSide(tool)==null
+                    ?hit.getDirection():GadgetNBT.getAnchorSide(tool));
+        return anchor;
     }
+
+    private BlockPos target() { return target(player,tool,mode,options); }
 
     private BlockPos origin(boolean finish) {
         String saved=read("anchor");
@@ -299,7 +342,7 @@ public final class Workshop {
                 locks.contains("z")?anchor.getZ():Geometry.snap(shifted.getZ(),base.getZ(),grid));
     }
 
-    /** Provisional geometry. Server review supplies final accepted states and conflict markers. */
+    /** Geometry for the BG2 renderer. The server rechecks every cell on use. */
     public static List<Cell> sketch(net.minecraft.world.entity.player.Player player,ItemStack tool,String draft,List<com.direwolf20.buildinggadgets2.util.datatypes.StatePos> template) {
         var mode=MultitoolState.getActiveMode(tool);
         if (mode==MultitoolMode.CUT_PASTE) return List.of();
@@ -308,9 +351,8 @@ public final class Workshop {
         String saved=Platform.read(tool,"BGEWorkshop1_"+mode.serializedName()+"_anchor");
         BlockPos anchor;
         if (saved.isEmpty()) {
-            var hit=VectorHelper.getLookingAt(player,tool);
-            if (hit.getType()!=HitResult.Type.BLOCK) return List.of();
-            anchor=mode==MultitoolMode.BUILD || mode==MultitoolMode.COPY_PASTE?hit.getBlockPos().relative(hit.getDirection()):hit.getBlockPos();
+            try { anchor=target(player,tool,mode,settings); }
+            catch (IllegalArgumentException missing) { return List.of(); }
         } else {
             String prefix=player.level().dimension()+";";
             if (!saved.startsWith(prefix)) return List.of();
@@ -322,6 +364,7 @@ public final class Workshop {
 
     private void review(String action,Preview pending) {
         if (ServerTickHandler.gadgetWorking(GadgetNBT.getUUID(tool))) throw new IllegalArgumentException("Wait for the previous job");
+        boolean live=action.equals("place");
         boolean finish=action.equals("finish"),undo=action.equals("undo"),redo=action.equals("redo");
         if (pending==null) {
             if(session.lastPreview>=0 && world.getGameTime()-session.lastPreview<5) throw new IllegalArgumentException("Wait a moment");
@@ -341,16 +384,18 @@ public final class Workshop {
         if (changes.size()>ExtraConfig.PLAN_LIMIT.get() || (finish && changes.size()>ExtraConfig.BULK_LIMIT.get()))
             throw new IllegalArgumentException("Reduce selection to fit server limit");
         if (pending!=null && !changes.equals(pending.changes())) throw new IllegalArgumentException("Plan changed. Preview again.");
-        if (pending==null) {
+        boolean guarded=live && (mode==MultitoolMode.DESTRUCTION || changes.size()>ExtraConfig.CONFIRM_LIMIT.get());
+        boolean reviewing=pending==null && (!live || guarded);
+        if (reviewing) {
             blueprint.filtered.stream().limit(32).forEach(p->markers.add(new Cell(p,FILTERED)));
             blueprint.conflicts.stream().limit(32).filter(blueprint::available).forEach(p->markers.add(new Cell(p,CONFLICT)));
             if (receipt.isEmpty()) say(action+" • "+changes.size()+" affected • "+blueprint.filtered.size()+" filtered • "+blueprint.conflicts.size()+" conflicts");
         }
-        boolean stocked=changes.isEmpty() || finish || resources(changes,pending==null);
-        if (pending==null) show(changes,finish);
+        boolean stocked=changes.isEmpty() || finish || resources(changes,reviewing);
+        if (reviewing && !live) show(changes,finish);
         if (changes.isEmpty()) throw new IllegalArgumentException("No targets. Check material, profile and mask.");
         if (!stocked) throw new IllegalArgumentException("Missing materials or FE");
-        if (pending==null) {
+        if (reviewing) {
             session.pending=new Preview(action,changes,world.getGameTime()+400,player.getOffhandItem().getItem(),options.encode(),receipt);
             if (receipt.isEmpty()) say("Confirm within 20 seconds with /bge confirm");
             else respond("ready",changes.size()+" blocks  /  "+(finish?"Offhand tool":previewEnergy+" FE")
@@ -363,8 +408,9 @@ public final class Workshop {
         }
         Session owner=session;
         UUID id=submit(changes);
+        if (live) GadgetNBT.clearAnchorPos(tool);
         WorkshopQueue.track(id,changes,completed->record(owner,undo,redo,completed));
-        say("Queued "+action+" - "+changes.size()+" positions");
+        if (!live) say("Queued "+action+" - "+changes.size()+" positions");
     }
 
     private static void record(Session owner,boolean undo,boolean redo,List<Change> completed) {

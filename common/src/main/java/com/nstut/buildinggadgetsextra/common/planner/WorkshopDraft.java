@@ -72,7 +72,7 @@ public final class WorkshopDraft {
             if (next.length()>0) next.append(' ');
             next.append(key).append('=').append(value);
         });
-        if (next.length()>MAX_LENGTH) throw new IllegalArgumentException("Apply this group first");
+        if (next.length()>MAX_LENGTH) throw new IllegalArgumentException("Too many changes at once. Wait for autosave.");
         return next.toString();
     }
 

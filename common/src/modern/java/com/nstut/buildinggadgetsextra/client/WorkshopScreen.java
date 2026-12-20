@@ -5,7 +5,7 @@ import com.nstut.openui.api.UIComponent;
 import com.nstut.openui.minecraft.UiScreen;
 
 public final class WorkshopScreen extends UiScreen {
-    private final WorkshopView view = new WorkshopView(false, this::refresh, this::closeEditor, this::send,
+    final WorkshopView view = new WorkshopView(false, this::refresh, this::closeEditor, this::send,
             ClientStructureFiles.root(), ClientStructureFiles::loadLibrary,
             ClientStructureFiles::chooseLoad, ClientStructureFiles::chooseSave);
 
@@ -37,6 +37,7 @@ public final class WorkshopScreen extends UiScreen {
                 });
             }
         });
+        view.nativeModes(parent::nativeModes);
         view.modes(()->net.minecraft.client.Minecraft.getInstance().setScreen(parent));
         var player = net.minecraft.client.Minecraft.getInstance().player;
         if (player != null) view.profile(com.nstut.buildinggadgetsextra.item.MultitoolState.getActiveMode(player.getMainHandItem()));
@@ -72,6 +73,7 @@ public final class WorkshopScreen extends UiScreen {
         var tool=minecraft.player.getMainHandItem();
         if (!(tool.getItem() instanceof com.nstut.buildinggadgetsextra.item.BuildersMultitool)) { closeEditor(); return; }
         preview.edit(tool,view.draft());
+        view.estimate(preview.estimate(tool));
     }
 
     WorkshopScreen start(com.nstut.buildinggadgetsextra.client.ui.ProfileControls.Action action) {

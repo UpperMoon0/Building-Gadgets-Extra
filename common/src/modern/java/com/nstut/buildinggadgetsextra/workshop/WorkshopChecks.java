@@ -49,6 +49,13 @@ public final class WorkshopChecks {
         helper.assertTrue(Workshop.run(player,"load","8")==1 && original.equals(Platform.read(stack,profile+"settings")),
                 "Preset must survive resetting the profile");
         Workshop.run(player,"reset","");
+        helper.assertTrue(!Workshop.planned(stack,"") && !Workshop.usePlan(player),"Native mode must retain BG2 input");
+        helper.assertTrue(Workshop.run(player,"set","shape=cone size=5,3,5 palette=stone")==1 &&
+                Workshop.planned(stack,""),"Saved shapes take over the active geometry");
+        helper.assertTrue(Workshop.run(player,"apply","0123456789ab shape=- points=- size=- axis=- shell=-")==1 &&
+                Workshop.planned(stack,"") && !Workshop.configured(stack).contains("shape=")
+                && Workshop.configured(stack).contains("palette=stone"),"Basic mode keeps material settings only");
+        Workshop.run(player,"reset","");
         var opts=new com.nstut.buildinggadgetsextra.common.planner.WorkshopOptions(
                 "shape=line size=3,1,1 repeat=2 step=1,0,0 palette=oak_planks variant=stairs properties=facing:east,half:top mask=air&!stone connected=1");
         var planner=new Blueprint(player,stack,opts);

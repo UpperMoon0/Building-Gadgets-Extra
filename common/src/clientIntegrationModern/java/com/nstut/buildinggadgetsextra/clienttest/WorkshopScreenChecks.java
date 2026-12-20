@@ -119,43 +119,35 @@ public final class WorkshopScreenChecks {
     }
 
     private void raw(String value) {
-        press("Find"); enter("raw"); press("Raw configuration"); enter(value); press("Done"); press("Shapes");
+        press("Find"); enter("raw"); press("Raw configuration"); enter(value); press("Done"); press("Modes");
     }
 
-    private void editsEnabled(boolean expected) {
+    public void automatic() {
         frame.run();
-        for(String label:new String[]{"Apply","Discard"})
-            if(((ButtonWidget)control(label)).isEnabled()!=expected)
-                throw new IllegalStateException(label+" enabled state should be "+expected);
-    }
-    public void apply() {
-        editsEnabled(true);
-        press("Apply");
-        editsEnabled(false);
+        for(String label:new String[]{"Apply","Discard","Preview"})
+            if(find(screen.uiRuntime().root(),label)!=null)
+                throw new IllegalStateException("Unexpected manual step: "+label);
     }
     public void run() {
-        editsEnabled(false);
+        automatic();
         frame.run();
-        for(String label:new String[]{"Material","Apply","Preview","Settings","Undo","Redo"}) control(label);
+        for(String label:new String[]{"Material","Settings","Undo","Redo"}) control(label);
         if(find(screen.uiRuntime().root(),"Library")!=null || find(screen.uiRuntime().root(),"Confirm")!=null)
             throw new IllegalStateException("Unrelated controls visible before review");
         if (find(screen.uiRuntime().root(),"Align")!=null || find(screen.uiRuntime().root(),"Presets")!=null)
             throw new IllegalStateException("Settings leaked into primary actions");
-        checkCards("Find","Undo","Redo","Discard","Apply","Preview");
-        if (net.minecraft.client.Minecraft.getInstance().font.width("Preview")+26>control("Preview").getWidth())
-            throw new IllegalStateException("Preview needs a wider button");
-        press("Find"); enter("cone"); press("Choose cone"); frame.run();
-        capture.accept("inspector-shapes.png");
-        press("Cone"); press("Hollow"); editsEnabled(true);
-        press("Modes");
+        checkCards("Find","Undo","Redo","Controls","Modes");
+        press("Controls");
         var mc=net.minecraft.client.Minecraft.getInstance();
         if (!(mc.screen instanceof com.nstut.buildinggadgetsextra.client.MultitoolRadialScreen radial))
-            throw new IllegalStateException("Modes did not restore the native controls");
+            throw new IllegalStateException("Missing native controls");
         radial.uiRuntime().root().layoutTree(mc.font,0,0,radial.width,radial.height);
-        var shapes=find(radial.uiRuntime().root(),"Shapes");
-        if (shapes==null || !radial.uiRuntime().mouseClicked(shapes.getX()+6,shapes.getY()+6,0))
-            throw new IllegalStateException("Cannot return to Shapes from Modes");
-        if (mc.screen!=screen) throw new IllegalStateException("Lost draft screen");
+        var modes=find(radial.uiRuntime().root(),"Modes");
+        if (modes==null || !radial.uiRuntime().mouseClicked(modes.getX()+6,modes.getY()+6,0) || mc.screen!=screen)
+            throw new IllegalStateException("Cannot return to mode grid");
+        press("Find"); enter("cone"); press("Choose cone"); frame.run();
+        capture.accept("inspector-shapes.png");
+        press("Cone"); press("Hollow"); automatic();
         expect("shape=cone"); expect("shell=1");
         // A resumed integration world can retain a previous inspector size.
         raw("shape=cone size=5,3,5 shell=1");
@@ -163,7 +155,7 @@ public final class WorkshopScreenChecks {
         press("+"); expect("size=7,3,5");
         raw("shape=cone size=7,5,7 shell=1");
         capture.accept("workshop-build.png");
-        press("Discard"); press("Material");
+        press("Material");
         frame.run();
         if (find(screen.uiRuntime().root(),"Custom palette")!=null || find(screen.uiRuntime().root(),"Mix 3:1")!=null)
             throw new IllegalStateException("Duplicate palette navigation");
@@ -180,17 +172,17 @@ public final class WorkshopScreenChecks {
         if (control("Stone").childCount()==0) throw new IllegalStateException("Missing palette icon");
         press("+"); expect("stone*4"); capture.accept("palette-weights.png");
         press("Add block"); enter("block of gold"); control("Block of Gold"); enter("minecraft:gold_block"); control("Block of Gold"); enter("oak planks"); control("Oak Planks"); enter("minecraft:oak_planks"); press("Oak Planks"); expect("minecraft:oak_planks*1");
-        press("Shapes"); press("Discard"); press("Bezier"); expect("points=");
+        press("Modes"); press("Bezier"); expect("points=");
         press("Add point"); expect(";6,0,0;0,0,0"); press("Remove point 4");
         capture.accept("workshop-bezier.png");
-        press("Shapes"); press("Cone"); press("Settings"); expect("shape=cone");
+        press("Modes"); press("Cone"); press("Settings"); expect("shape=cone");
         frame.run(); capture.accept("settings-index.png");
         press("Raw configuration"); enter("grid=0"); press("Done"); expect("shape=cone");
         enter("grid=3 offset=0,1,0"); capture.accept("raw-options.png"); press("Cancel"); expect("shape=cone");
-        press("Align"); press("Discard"); press("+"); press("Lock Y"); expect("grid="); expect("lock=");
+        press("Align"); press("+"); press("Lock Y"); expect("grid="); expect("lock=");
         checkCards("Reset XYZ","Air +5","Pin hit","Unpin","Relative");
         capture.accept("workshop-align.png");
-        press("Discard"); press("Settings"); press("Filters"); press("Clear all");
+        press("Settings"); press("Filters"); press("Clear all");
         press("Add condition"); frame.run(); capture.accept("condition-picker.png");
         press("Logs"); press("Include"); press("Add condition"); enter("non-air"); press("Non-air");
         expect("mask=!#logs&solid"); checkCards("Add condition","Clear all","Exclude","Include");
@@ -208,18 +200,18 @@ public final class WorkshopScreenChecks {
         capture.accept("filter-area.png");
         press("All matches"); expect("connected=0");
         press("Output"); frame.run(); checkCards("Remap","Variant");
-        press("Discard"); press("Variant"); press("Choose variant"); press("stairs"); expect("variant=stairs");
+        press("Variant"); press("Choose variant"); press("stairs"); expect("variant=stairs");
         press("facing   Default"); press("south"); press("half   Default"); press("bottom"); expect("properties=facing:south,half:bottom");
         capture.accept("workshop-stairs.png");
-        press("Discard"); press("Find"); enter("remap"); press("Output blocks"); press("Remap");
+        raw("shape=cone"); press("Find"); enter("remap"); press("Output blocks"); press("Remap");
         press("Add pair"); enter("oak_planks"); press("Oak Planks"); enter("spruce_planks"); press("Spruce Planks");
         expect("remap=minecraft:oak_planks>minecraft:spruce_planks");
         if (net.minecraft.client.Minecraft.getInstance().font.width("Remap")+8>control("Remap").getWidth())
             throw new IllegalStateException("Remap caption truncated");
         capture.accept("workshop-wood.png");
-        press("Discard"); press("Settings"); press("Presets"); press("2"); frame.run(); checkCards("Save","Load");
+        press("Settings"); press("Presets"); press("2"); frame.run(); checkCards("Save","Load");
         capture.accept("workshop-tools.png");
-        press("Shapes"); press("Cone"); expect("shape=cone");
+        press("Modes"); press("Cone"); expect("shape=cone");
         press("Settings"); press("Geometry"); screen.onClose(); frame.run(); control("Filters");
         screen.onClose(); frame.run(); control("Cone"); expect("shape=cone");
     }
@@ -230,9 +222,7 @@ public final class WorkshopScreenChecks {
 
     public void preview() {
         raw("shape=line size=2,1,1 palette=stone mask=air offset=0,0,0");
-        press("Preview");
-        frame.run();
-        if (find(screen.uiRuntime().root(),"Edit")==null) throw new IllegalStateException("Missing review bar");
+        automatic();
     }
 
     public boolean openPagedLibrary() {
@@ -246,18 +236,18 @@ public final class WorkshopScreenChecks {
         if(find(screen.uiRuntime().root(),"Shapes")!=null) throw new IllegalStateException("Shapes on template profile");
         if (!screen.pendingOptions().isEmpty()) throw new IllegalStateException("Crop shortcut staged an example");
         press("+"); expect("crop=");
-        checkCards("Crop","Trim","Stamp","Rotate","Settings","Preview");
+        checkCards("Crop","Trim","Stamp","Rotate","Settings");
         if (net.minecraft.client.Minecraft.getInstance().font.width("Remapped")+8>control("Remapped").getWidth())
             throw new IllegalStateException("Export label exceeds button");
         capture.accept("workshop-crop.png");
-        press("Discard"); press("Stamp"); press("+"); expect("repeat=");
+        press("Stamp"); press("+"); expect("repeat=");
         press("Copies 2"); enter("3"); press("Done"); expect("repeat=3");
         press("X 1"); enter("5"); press("Done"); expect("step=5,0,0");
         capture.accept("workshop-repeat.png");
-        press("Library"); frame.run(); control("Discard"); press("Transform"); expect("repeat=");
-        press("Discard"); press("Settings"); press("Filters"); press("Source"); press("Exclude logs"); expect("source=!#logs"); checkConditionIcon("Logs");
+        press("Library"); frame.run(); control("Access"); press("Transform"); expect("repeat=");
+        press("Settings"); press("Filters"); press("Source"); press("Exclude logs"); expect("source=!#logs"); checkConditionIcon("Logs");
         press("Destination"); press("Only empty spaces"); expect("mask=air"); expect("source=!#logs"); press("Transform");
-        press("Discard"); press("Library"); frame.run(); control("Access"); control("Go");
+        press("Library"); frame.run(); control("Access"); control("Go");
         TextField lookup=(TextField)control(null);
         UIComponent hint=lookup.parent().child(1);
         if (!hint.isVisible() || hint.getX()!=lookup.getX()+4 || hint.getWidth()!=lookup.getWidth()-8)
