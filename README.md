@@ -64,7 +64,7 @@ The server config option `multitoolRangeMultiplier` defaults to **2.0** (allowed
 
 Destruction sliders/depth increase from **16 to 32** by default. Combined left+right and up+down limits increase from **16 to 32** on 1.16.5/1.20.1, and from **32 to 64** on 1.21.1/26.1.2, matching each upstream version's geometry. These spans exclude the center block. The GUI, server validation, and restored item values use the configured limits.
 
-Native BG2 Build and Exchange gadgets default to 15. Set `nativeMaxRange` from 1 to 64 to change their range. Copy/Paste and Cut/Paste receive the longer targeting reach; template dimensions, block-count limits, and structure-file transfer limits are separate and are not multiplied. See [the range audit](docs/multitool-range-audit.md) for the mode-by-mode comparison.
+Native BG2 Build and Exchange gadgets default to 15. Set `nativeMaxRange` from 1 to 64 to change their range. Copy/Paste and Cut/Paste receive the longer targeting reach; template dimensions, block-count limits, and structure-file transfer limits are separate and are not multiplied.
 
 For diagnosing multitool range/state synchronization, set the server config option `debugInstrumentation=true`. It is **disabled by default**. When enabled, the mod logs structured range-request outcomes such as packet source, active profile, current/requested/resolved range, configured cap, rejection reason, and authoritative publication/state. Logging uses a shared per-category token bucket with a burst of **4** and refill of **2 messages/second**; throttled entries are counted and the next emitted entry reports `suppressedSinceLastLog` so repeated slider/key input cannot flood the server log.
 
