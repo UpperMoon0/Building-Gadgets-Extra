@@ -39,6 +39,8 @@ public final class StructureUploadPolicy {
     public static StructureUploadPolicy current() { return server; }
     public static void stop() { server = CLOSED; configPath = null; }
 
+    public boolean loaded() { return this != CLOSED; }
+
     public static String reload() {
         server = configPath == null ? CLOSED : load(configPath, true);
         return server.summary();

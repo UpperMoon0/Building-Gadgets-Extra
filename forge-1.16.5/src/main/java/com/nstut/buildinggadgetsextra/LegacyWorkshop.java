@@ -26,7 +26,10 @@ public final class LegacyWorkshop {
                         player.getUUID(), NativeStructureBridge.isUploadOperator(player))), false);
                 return 1;
             }).then(Commands.literal("reload").requires(source -> source.hasPermission(2)).executes(context -> {
-                context.getSource().sendSuccess(new StringTextComponent(StructureUploadPolicy.reload()), false);
+                String result = StructureUploadPolicy.reload();
+                if (!StructureUploadPolicy.current().loaded()) throw new com.mojang.brigadier.exceptions.SimpleCommandExceptionType(
+                        new StringTextComponent(result)).create();
+                context.getSource().sendSuccess(new StringTextComponent(result), false);
                 return 1;
             })).then(Commands.literal("check").requires(source -> source.hasPermission(2))
                     .then(Commands.argument("player", net.minecraft.command.arguments.EntityArgument.player()).executes(context -> {

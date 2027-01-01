@@ -183,6 +183,8 @@ public final class Workshop {
             return 1;
         }).then(Commands.literal("reload").requires(NativeStructureBridge::canManageUploads).executes(context -> {
             String result = StructureUploadPolicy.reload();
+            if (!StructureUploadPolicy.current().loaded()) throw new com.mojang.brigadier.exceptions.SimpleCommandExceptionType(
+                    Component.literal(result)).create();
             context.getSource().sendSuccess(() -> Component.literal(result), false);
             return 1;
         })).then(Commands.literal("check").requires(NativeStructureBridge::canManageUploads)

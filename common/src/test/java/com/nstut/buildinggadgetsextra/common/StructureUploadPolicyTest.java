@@ -45,8 +45,12 @@ class StructureUploadPolicyTest {
             StructureUploadPolicy.reload();
             assertFalse(StructureUploadPolicy.current().allows(staff, true));
             assertTrue(StructureUploadPolicy.current().allows(user, false));
+            Files.write(file, "uploadPolicy=DISABLED".getBytes(StandardCharsets.UTF_8));
+            StructureUploadPolicy.reload();
+            assertTrue(StructureUploadPolicy.current().loaded());
             Files.delete(file);
             StructureUploadPolicy.reload();
+            assertFalse(StructureUploadPolicy.current().loaded());
             assertFalse(StructureUploadPolicy.current().allows(user, true));
         } finally { StructureUploadPolicy.stop(); }
     }
