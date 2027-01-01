@@ -20,13 +20,24 @@ public final class LegacyWorkshop {
 
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("bge").then(
+            Commands.literal("uploads").executes(context -> {
+                net.minecraft.entity.player.ServerPlayerEntity player = context.getSource().getPlayerOrException();
+                player.displayClientMessage(new StringTextComponent(StructureUploadPolicy.current().status(
+                        player.getUUID(), NativeStructureBridge.isUploadOperator(player))), false);
+                return 1;
+            }).then(Commands.literal("reload").requires(source -> source.hasPermission(2)).executes(context -> {
+                context.getSource().sendSuccess(new StringTextComponent(StructureUploadPolicy.reload()), false);
+                return 1;
+            })).then(Commands.literal("check").requires(source -> source.hasPermission(2))
+                    .then(Commands.argument("player", net.minecraft.command.arguments.EntityArgument.player()).executes(context -> {
+                        net.minecraft.entity.player.ServerPlayerEntity target =
+                                net.minecraft.command.arguments.EntityArgument.getPlayer(context, "player");
+                        context.getSource().sendSuccess(new StringTextComponent(target.getScoreboardName() + " " +
+                                StructureUploadPolicy.current().status(target.getUUID(), NativeStructureBridge.isUploadOperator(target))), false);
+                        return 1;
+                    })))).then(
             Commands.argument("settings",StringArgumentType.greedyString()).executes(context->{
                 net.minecraft.entity.player.ServerPlayerEntity player=context.getSource().getPlayerOrException();
-                if ("uploads".equals(StringArgumentType.getString(context,"settings"))) {
-                    player.displayClientMessage(new StringTextComponent(StructureUploadPolicy.current().status(
-                            player.getUUID(), NativeStructureBridge.isUploadOperator(player))), false);
-                    return 1;
-                }
                 ItemStack stack=player.getMainHandItem();
                 if (!(stack.getItem() instanceof BuildersMultitool)) return 0;
                 MultitoolMode mode=MultitoolState.getActiveMode(stack);

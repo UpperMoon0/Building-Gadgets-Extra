@@ -15,10 +15,12 @@ import java.util.logging.Logger;
 
 /** Server-owned policy. Only the mode and staff list are cached, never a player's permissions. */
 public final class StructureUploadPolicy {
-    private enum Access { EVERYONE, OPERATORS, DISABLED }
+    private enum Access { EVERYONE, OPERATORS, ALLOWLIST, DISABLED }
     private static final Logger LOG = Logger.getLogger(ExtraConstants.MOD_ID);
     private static final StructureUploadPolicy CLOSED = new StructureUploadPolicy(Access.DISABLED, new HashSet<>());
     private static volatile StructureUploadPolicy server = CLOSED;
+    private static Path configPath;
+    private final Set<UUID> denied = new HashSet<>();
 
     private final Access access;
     private final Set<UUID> staff;
@@ -29,16 +31,29 @@ public final class StructureUploadPolicy {
     }
 
     public static void start(Path configDir) {
-        server = load(configDir.resolve("buildinggadgetsextra-uploads.properties"));
+        configPath = configDir.resolve("buildinggadgetsextra-uploads.properties");
+        server = load(configPath);
         LOG.info("Building Gadgets Extra structure upload policy = " + server.access);
     }
 
     public static StructureUploadPolicy current() { return server; }
-    public static void stop() { server = CLOSED; }
+    public static void stop() { server = CLOSED; configPath = null; }
 
-    static StructureUploadPolicy load(Path path) {
+    public static String reload() {
+        server = configPath == null ? CLOSED : load(configPath, true);
+        return server.summary();
+    }
+
+    public String summary() {
+        if (this == CLOSED) return "Structure uploads disabled. Check the upload policy file.";
+        return "Structure uploads = " + access + " (allow " + staff.size() + ", deny " + denied.size() + ")";
+    }
+
+    static StructureUploadPolicy load(Path path) { return load(path, false); }
+
+    private static StructureUploadPolicy load(Path path, boolean reload) {
         try {
-            if (Files.notExists(path, LinkOption.NOFOLLOW_LINKS)) {
+            if (!reload && Files.notExists(path, LinkOption.NOFOLLOW_LINKS)) {
                 return new StructureUploadPolicy(Access.EVERYONE, new HashSet<>());
             }
             Properties properties = new Properties();
@@ -47,24 +62,31 @@ public final class StructureUploadPolicy {
             }
             Access mode = Access.valueOf(properties.getProperty("uploadPolicy", "").trim().toUpperCase(Locale.ROOT));
             Set<UUID> staff = new HashSet<>();
-            String list = properties.getProperty("staffUuids", "").trim();
-            if (!list.isEmpty()) {
-                for (String entry : list.split(",", -1)) {
-                    String text = entry.trim();
-                    UUID id = UUID.fromString(text);
-                    if (!id.toString().equalsIgnoreCase(text)) throw new IllegalArgumentException();
-                    staff.add(id);
-                }
-            }
-            return new StructureUploadPolicy(mode, staff);
+            read(properties, "staffUuids", staff);
+            read(properties, "uploadAllowedUuids", staff);
+            StructureUploadPolicy policy = new StructureUploadPolicy(mode, staff);
+            read(properties, "uploadDeniedUuids", policy.denied);
+            return policy;
         } catch (IOException | IllegalArgumentException | SecurityException failure) {
-            LOG.warning("Invalid or unreadable " + path + ". Structure uploads disabled until restart.");
+            LOG.warning("Invalid or unreadable " + path + ". Structure uploads disabled until a valid reload or restart.");
             return CLOSED;
         }
     }
 
+    private static void read(Properties values, String key, Set<UUID> result) {
+        String list = values.getProperty(key, "").trim();
+        if (list.isEmpty()) return;
+        for (String entry : list.split(",", -1)) {
+            String text = entry.trim();
+            UUID id = UUID.fromString(text);
+            if (!id.toString().equalsIgnoreCase(text)) throw new IllegalArgumentException();
+            result.add(id);
+        }
+    }
+
     public boolean allows(UUID sender, boolean operator) {
-        return sender != null && (access == Access.EVERYONE
+        return sender != null && !denied.contains(sender) && (access == Access.EVERYONE
+                || (access == Access.ALLOWLIST && staff.contains(sender))
                 || (access == Access.OPERATORS && (operator || staff.contains(sender))));
     }
 

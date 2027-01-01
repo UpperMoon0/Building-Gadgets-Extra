@@ -56,7 +56,9 @@ The dependency ranges have no arbitrary upper bound. Use the artifact for the ma
 
 ### Server upload permissions
 
-Set `uploadPolicy=OPERATORS` in `config/buildinggadgetsextra-uploads.properties` on the server and restart to restrict .nbt imports to operators and optional moderator UUIDs. Use `DISABLED` to block all uploads. Without the file, uploads remain open. Check your access with `/bge uploads`. Exports remain available.
+Structure uploads stay open when the server has no policy file. In `config/buildinggadgetsextra-uploads.properties`, set `uploadPolicy=OPERATORS` for operators and listed moderators, `ALLOWLIST` for listed players only, or `DISABLED` to block all uploads. Use `uploadAllowedUuids` and `uploadDeniedUuids` for comma-separated UUIDs. Denials win. Exports remain available.
+
+Players can check their own access with `/bge uploads`. Admins can apply file edits with `/bge uploads reload` and check an online player with `/bge uploads check <player>`.
 
 ### Multitool controls
 

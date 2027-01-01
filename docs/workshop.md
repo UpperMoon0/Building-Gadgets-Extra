@@ -79,7 +79,7 @@ BG2 means Forge 1.20.1, NeoForge 1.21.1 and NeoForge 26.1.2 in this guide. Forge
 
 ## Server upload permissions
 
-To restrict structure imports to server staff on any supported port, copy [the sample file](buildinggadgetsextra-uploads.properties) to `config/buildinggadgetsextra-uploads.properties` in the **server instance** and restart the server. On an integrated server this is the game instance's config directory. The policy applies to all worlds in that instance. It is separate from the per-world TOML.
+To restrict structure imports to server staff on any supported port, copy [the sample file](buildinggadgetsextra-uploads.properties) to `config/buildinggadgetsextra-uploads.properties` in the **server instance** and run `/bge uploads reload`. On an integrated server this is the game instance's config directory. The policy applies to all worlds in that instance. It is separate from the per-world TOML.
 
 ```properties
 uploadPolicy=OPERATORS
@@ -90,11 +90,12 @@ staffUuids=
 |---|---|
 | EVERYONE | Any player who passes the usual gadget and template checks. This is the fallback when the file is absent. |
 | OPERATORS | Operators and explicitly listed moderators. Forge 1.16.5, Forge 1.20.1 and NeoForge 1.21.1 require vanilla level 2 or higher for operators. NeoForge 26.1.2 uses the server player list's isOp check. |
+| ALLOWLIST | Only listed UUIDs, including operators only when listed. |
 | DISABLED | Nobody, including operators and listed moderators. |
 
-For moderators without operator privileges, set `staffUuids` to a comma-separated list of full, hyphenated player UUIDs from your authenticated server. Leave it empty for operators only. This does not grant other permissions. External staff role names and creative mode do not grant access by themselves. The server must authenticate identities for a UUID list to be trustworthy.
+For moderators without operator privileges, set `uploadAllowedUuids` to a comma-separated list of full, hyphenated player UUIDs from your authenticated server. Existing `staffUuids` entries count alongside this list. Leave both empty for operators only in OPERATORS mode. Use `uploadDeniedUuids` to exclude individual players under any policy, including operators. Denials take priority. This does not grant other permissions. External staff role names and creative mode do not grant access by themselves. The server must authenticate identities for a UUID list to be trustworthy.
 
-Use **F6 → Library → Access** or `/bge uploads` to check your own access. The server logs the mode at startup. An unreadable file, an existing file with no valid uploadPolicy, or a malformed UUID disables uploads until the file is fixed and the server restarted. Operator changes take effect on the next chunk or import check without restarting. File edits require a restart.
+Use **F6 → Library → Access** or `/bge uploads` to check your own access. The server logs the mode at startup. An unreadable file, an existing file with no valid uploadPolicy, or a malformed UUID disables uploads until a successful reload or restart. Operator changes take effect on the next chunk or import check without restarting. Admins can use `/bge uploads check <player>` for an online player and `/bge uploads reload` to apply changes. A missing file on manual reload disables imports. Set EVERYONE explicitly to reopen uploads.
 
 Both the OS picker and library send data through the same server check. A denied client can still send network packets. Extra rejects their contents before buffering the transfer, checks permission again before parsing and before replacing the template, and cancels an unauthorized sender's pending transfers. Existing templates, world copying, pasting, server-to-client exports and other mods' transfer systems are unaffected.
 

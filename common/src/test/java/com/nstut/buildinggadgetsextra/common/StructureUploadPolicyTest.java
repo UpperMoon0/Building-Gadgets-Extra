@@ -32,6 +32,25 @@ class StructureUploadPolicyTest {
         }
     }
 
+    @Test void reloadSupportsExplicitStaffDenialsAndNeverOpensOnReadFailure() throws IOException {
+        Path file = dir.resolve("buildinggadgetsextra-uploads.properties");
+        Files.write(file, ("uploadPolicy=ALLOWLIST\nstaffUuids=" + staff +
+                "\nuploadAllowedUuids=" + user + "\nuploadDeniedUuids=" + user).getBytes(StandardCharsets.UTF_8));
+        try {
+            StructureUploadPolicy.start(dir);
+            assertTrue(StructureUploadPolicy.current().allows(staff, false));
+            assertFalse(StructureUploadPolicy.current().allows(user, true));
+            assertFalse(StructureUploadPolicy.current().allows(UUID.randomUUID(), true));
+            Files.write(file, ("uploadPolicy=EVERYONE\nuploadDeniedUuids=" + staff).getBytes(StandardCharsets.UTF_8));
+            StructureUploadPolicy.reload();
+            assertFalse(StructureUploadPolicy.current().allows(staff, true));
+            assertTrue(StructureUploadPolicy.current().allows(user, false));
+            Files.delete(file);
+            StructureUploadPolicy.reload();
+            assertFalse(StructureUploadPolicy.current().allows(user, true));
+        } finally { StructureUploadPolicy.stop(); }
+    }
+
     @Test void revokedSenderLosesPartialTransfersWithoutAffectingOtherStaff() throws IOException {
         StructureUploadPolicy restricted = policy("uploadPolicy= operators \nstaffUuids=" + staff);
         ContextualTransferRegistry<String> transfers =
