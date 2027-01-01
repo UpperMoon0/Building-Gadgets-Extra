@@ -62,18 +62,10 @@ public final class ModifierScreenRoundTrip {
                 var mc=Minecraft.getInstance();
                 var integrated=mc.getSingleplayerServer();
                 if (integrated!=null) {
-                    var id=mc.player.getUUID();
                     integrated.execute(()->{
-                        var player=integrated.getPlayerList().getPlayer(id);
                         var level=integrated.overworld();
                         level.setDayTime(6000L);
                         level.setWeatherParameters(6000,0,false,false);
-                        if (player!=null) {
-                            player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
-                            player.getAbilities().flying=true;
-                            player.onUpdateAbilities();
-                            player.connection.teleport(0.5,125,-10.5,0,22);
-                        }
                     });
                 }
                 workshop.resize(Minecraft.getInstance(),Minecraft.getInstance().getWindow().getGuiScaledWidth(),

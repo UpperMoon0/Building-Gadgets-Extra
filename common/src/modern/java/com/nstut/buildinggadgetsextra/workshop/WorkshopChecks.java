@@ -51,6 +51,20 @@ public final class WorkshopChecks {
                 helper.assertTrue(Blueprint.sketch(player,stack,options,start,blocks).equals(
                         plan.stream().map(c->new PlanPreview.Cell(c.pos(),c.after())).toList()),"Paste preview differs from plan");
             }
+            var pin=start.west();
+            String key="BGEWorkshop1_"+MultitoolMode.COPY_PASTE.serializedName()+"_anchor";
+            Platform.write(stack,key,helper.getLevel().dimension()+";base:"+pin.getX()+","+pin.getY()+","+pin.getZ());
+            var before=Workshop.PasteState.read(stack);
+            for(int dx:new int[]{1,0}) {
+                GadgetNBT.setRelativePaste(stack,new BlockPos(dx,0,0));
+                var origin=Workshop.placementOrigin(pin,options,stack);
+                helper.assertTrue(origin.equals(pin.east(dx)) && before.equals(Workshop.PasteState.read(stack))==(dx==0),
+                        "Pinned paste must track changes and reset");
+                var shifted=new Blueprint(player,stack,options).plan(origin,false);
+                helper.assertTrue(!shifted.isEmpty() && Workshop.sketch(player,stack,"remap=stone>oak_planks",blocks).equals(
+                        shifted.stream().map(c->new PlanPreview.Cell(c.pos(),c.after())).toList()),"Pinned paste preview diverged");
+            }
+            Platform.write(stack,key,"");
             // The first target is empty. A build-only queue would silently skip the second one.
             var actor=Platform.creativePlayer(helper);
             actor.setItemInHand(InteractionHand.MAIN_HAND,stack);

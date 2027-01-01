@@ -128,6 +128,13 @@ public final class ModernServerRangeObserver {
     }
 
     private static void provision(ServerPlayer player) {
+        // Both dedicated and integrated clients exercise the same creative preview and placement.
+        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        player.getAbilities().flying=true;
+        player.onUpdateAbilities();
+        player.connection.teleport(0.5,125,-10.5,0,22);
+        for(int x=-3;x<=3;x++) for(int y=119;y<=130;y++) for(int z=-12;z<=2;z++)
+            player.level().setBlock(new BlockPos(x,y,z),net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),3);
         ItemStack stack = new ItemStack(ExtraRegistration.BUILDERS_MULTITOOL.get());
         BuildersMultitool multitool = (BuildersMultitool) stack.getItem();
 

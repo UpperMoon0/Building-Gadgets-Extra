@@ -45,7 +45,7 @@ public final class Forge1165ClientRangeIntegrationTest {
         if (minecraft.player == null) {
             if (!connectionRequested && minecraft.screen != null) {
                 connectionRequested = true;
-                minecraft.setScreen(new ConnectingScreen(minecraft.screen, minecraft, "127.0.0.1", 25565));
+                minecraft.setScreen(new ConnectingScreen(minecraft.screen, minecraft, "127.0.0.1", Integer.getInteger("bge.testPort",25565)));
             }
             if (System.nanoTime() - BOOT_STARTED_NANOS > BOOT_TIMEOUT_NANOS) {
                 ADAPTER.fail("timeout waiting for dedicated server connection", null);

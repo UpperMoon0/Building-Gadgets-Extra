@@ -36,6 +36,7 @@ public final class WorkshopPreview {
     private Object lastFace;
     private UUID owner,revision;
     private Object dimension;
+    private Workshop.PasteState paste;
     private long expires;
     private String request="";
     private List<Cell> cells=List.of();
@@ -59,6 +60,7 @@ public final class WorkshopPreview {
             target=screen.preview;
         }
         target.owner=packet.gadget();
+        target.paste=Workshop.PasteState.read(mc.player.getMainHandItem());
         target.request=packet.request();
         target.dimension=mc.level.dimension();
         target.expires=System.nanoTime()+20_000_000_000L;
@@ -87,7 +89,8 @@ public final class WorkshopPreview {
 
     private boolean valid(ItemStack held) {
         return System.nanoTime()<expires && Minecraft.getInstance().level.dimension()==dimension
-                && owner.equals(GadgetNBT.getUUID(held.copy()));
+                && owner.equals(GadgetNBT.getUUID(held.copy()))
+                && Objects.equals(paste,Workshop.PasteState.read(held));
     }
 
     void edit(ItemStack tool,String draft) {
@@ -104,8 +107,8 @@ public final class WorkshopPreview {
         nativeDelay=0;
         var hit=com.direwolf20.buildinggadgets2.util.VectorHelper.getLookingAt(mc.player,tool);
         String key=MultitoolState.getActiveMode(tool)+" "+Workshop.configured(tool)+" "+draft;
-        if (MultitoolState.getActiveMode(tool)==MultitoolMode.COPY_PASTE)
-            key+=" "+GadgetNBT.getPasteReplace(tool)+" "+GadgetNBT.getRelativePaste(tool).asLong();
+        var currentPaste=Workshop.PasteState.read(tool);
+        if (currentPaste!=null) key+=" "+currentPaste;
         if (lastTool==tool && key.equals(lastDraft) && hit.getBlockPos().equals(lastTarget)
                 && lastFace==hit.getDirection() && ++ticks<(cells.size()>4096?20:4)) return;
         lastTool=tool;

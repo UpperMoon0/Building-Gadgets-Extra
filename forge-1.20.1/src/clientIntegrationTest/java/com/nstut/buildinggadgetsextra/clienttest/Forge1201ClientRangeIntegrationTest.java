@@ -13,7 +13,7 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = ExtraConstants.MOD_ID, value = Dist.CLIENT)
 public final class Forge1201ClientRangeIntegrationTest {
     private static final long BOOT_TIMEOUT_NANOS = 120_000_000_000L;
-    private static final String DEDICATED_ADDRESS = "127.0.0.1:25565";
+    private static final String DEDICATED_ADDRESS = "127.0.0.1:"+Integer.getInteger("bge.testPort",25565);
     private static final boolean ENABLED = Boolean.getBoolean(ClientRangeRoundTripScenario.ENABLE_PROPERTY);
     private static final boolean DEDICATED = Boolean.getBoolean("bge.clientIntegrationDedicated");
     private static final ModernClientRangeAdapter ADAPTER = new ModernClientRangeAdapter(

@@ -31,7 +31,15 @@ import java.util.*;
 
 public final class Workshop {
     private record Key(UUID tool,MultitoolMode mode,String dimension) {}
-    private record Preview(String action,List<Change> changes,long expiry,Item offhand,String settings,String receipt) {}
+    public record PasteState(BlockPos offset,boolean replace,UUID copy) {
+        public static PasteState read(ItemStack stack) {
+            if (!(stack.getItem() instanceof BuildersMultitool)
+                    || MultitoolState.getActiveMode(stack)!=MultitoolMode.COPY_PASTE) return null;
+            return new PasteState(GadgetNBT.getRelativePaste(stack),GadgetNBT.getPasteReplace(stack),
+                    GadgetNBT.hasCopyUUID(stack)?GadgetNBT.getCopyUUID(stack):null);
+        }
+    }
+    private record Preview(PasteState paste,String action,List<Change> changes,long expiry,Item offhand,String settings,String receipt) {}
     private String receipt="";
     private final List<Cell> markers=new ArrayList<>();
     private void show(List<Change> changes,boolean finish) {
@@ -270,7 +278,7 @@ public final class Workshop {
                 BlockPos pos=args.isEmpty()?target():BlockPos.containing(player.getEyePosition().add(
                         player.getLookAngle().scale(WorkshopOptions.bounded(args,1,128))));
                 if(!blueprint.available(pos)) throw new IllegalArgumentException("Anchor unavailable");
-                write("anchor",dimension+";"+pos.getX()+","+pos.getY()+","+pos.getZ());
+                write("anchor",dimension+";"+(mode==MultitoolMode.COPY_PASTE?"base:":"")+pos.getX()+","+pos.getY()+","+pos.getZ());
                 say("Anchor "+pos);
             }
             case "clear" -> { write("anchor",""); say("Anchor cleared"); }
@@ -312,7 +320,7 @@ public final class Workshop {
             if(hit.getType()!=HitResult.Type.BLOCK) throw new IllegalArgumentException("Aim at a block or pin a target");
             anchor=hit.getBlockPos();
         }
-        if(mode==MultitoolMode.COPY_PASTE) return anchor.above().offset(GadgetNBT.getRelativePaste(tool));
+        if(mode==MultitoolMode.COPY_PASTE) return anchor.above();
         if(mode==MultitoolMode.BUILD && !settings.get("shape","").isEmpty())
             return anchor.relative(GadgetNBT.getAnchorPos(tool).equals(GadgetNBT.nullPos) || GadgetNBT.getAnchorSide(tool)==null
                     ?hit.getDirection():GadgetNBT.getAnchorSide(tool));
@@ -332,12 +340,29 @@ public final class Workshop {
             } else anchor=target();
         }
         else {
-            if (!saved.startsWith(dimension+";")) throw new IllegalArgumentException("Different dimension. Clear anchor.");
-            anchor=Blueprint.block(WorkshopOptions.vector(saved.substring(dimension.length()+1),-30000000,30000000));
+            anchor=pin(saved,dimension,tool);
         }
-        BlockPos result=align(anchor,options);
+        BlockPos result=finish?align(anchor,options):placementOrigin(anchor,options,tool);
         if(!blueprint.available(result)) throw new IllegalArgumentException("Origin unavailable or outside reach");
         return result;
+    }
+
+    private static BlockPos pin(String saved,String dimension,ItemStack tool) {
+        if (!saved.startsWith(dimension+";")) throw new IllegalArgumentException("Different dimension. Clear anchor.");
+        String coordinates=saved.substring(dimension.length()+1);
+        if (coordinates.startsWith("base:")) coordinates=coordinates.substring(5);
+        else if (MultitoolState.getActiveMode(tool)==MultitoolMode.COPY_PASTE
+                && !GadgetNBT.getRelativePaste(tool).equals(BlockPos.ZERO))
+            // Old Pin hit included an unknown offset, while Air +5 did not. Never silently double it.
+            throw new IllegalArgumentException("Pin the paste anchor again to use offsets");
+        return Blueprint.block(WorkshopOptions.vector(coordinates,-30000000,30000000));
+    }
+
+    // Pins store the base point. Resolve the current paste vector once, for both ray hits and pins.
+    static BlockPos placementOrigin(BlockPos anchor,WorkshopOptions options,ItemStack tool) {
+        BlockPos aligned=align(anchor,options);
+        return MultitoolState.getActiveMode(tool)==MultitoolMode.COPY_PASTE
+                ?aligned.offset(GadgetNBT.getRelativePaste(tool)):aligned;
     }
 
     private static BlockPos align(BlockPos anchor,WorkshopOptions options) {
@@ -361,11 +386,9 @@ public final class Workshop {
         if (saved.isEmpty()) {
             anchor=target(player,tool,mode,settings);
         } else {
-            String prefix=player.level().dimension()+";";
-            if (!saved.startsWith(prefix)) throw new IllegalArgumentException("Clear anchor from other dimension");
-            anchor=Blueprint.block(WorkshopOptions.vector(saved.substring(prefix.length()),-30000000,30000000));
+            anchor=pin(saved,player.level().dimension().toString(),tool);
         }
-        BlockPos origin=align(anchor,settings);
+        BlockPos origin=placementOrigin(anchor,settings,tool);
         return Blueprint.sketch(player,tool,settings,origin,template);
     }
 
@@ -390,7 +413,7 @@ public final class Workshop {
         } else changes=blueprint.plan(origin(finish),finish);
         if (changes.size()>ExtraConfig.PLAN_LIMIT.get() || (finish && changes.size()>ExtraConfig.BULK_LIMIT.get()))
             throw new IllegalArgumentException("Reduce selection to fit server limit");
-        if (pending!=null && !changes.equals(pending.changes())) throw new IllegalArgumentException("Plan changed. Preview again.");
+        if (pending!=null && (!Objects.equals(pending.paste(),PasteState.read(tool)) || !changes.equals(pending.changes()))) throw new IllegalArgumentException("Plan changed. Preview again.");
         boolean guarded=live && (mode==MultitoolMode.DESTRUCTION || changes.size()>ExtraConfig.CONFIRM_LIMIT.get());
         boolean reviewing=pending==null && (!live || guarded);
         if (reviewing) {
@@ -403,7 +426,7 @@ public final class Workshop {
         if (changes.isEmpty()) throw new IllegalArgumentException("No targets. Check material, profile and mask.");
         if (!stocked) throw new IllegalArgumentException("Missing materials or FE");
         if (reviewing) {
-            session.pending=new Preview(action,changes,world.getGameTime()+400,player.getOffhandItem().getItem(),options.encode(),receipt);
+            session.pending=new Preview(PasteState.read(tool),action,changes,world.getGameTime()+400,player.getOffhandItem().getItem(),options.encode(),receipt);
             if (receipt.isEmpty()) say("Confirm within 20 seconds with /bge confirm");
             else respond("ready",changes.size()+" blocks  /  "+(finish?"Offhand tool":previewEnergy+" FE")
                     +"  /  "+blueprint.conflicts.size()+" conflicts");

@@ -74,6 +74,8 @@ When the multitool opens Adjust Selection, use the **Select** panel. Enter both 
 
 On BG2, **Replace blocks** shows the current setting for Select or Move. **On** lets a paste overwrite existing blocks and destroys their drops. Workshop templates skip air in the source. Destination filters and server restrictions still apply. Ordinary Building Gadgets items retain their own screens.
 
+Workshop pastes apply the X, Y and Z paste offsets after aligning the target to the grid, including on pinned targets. If you pinned a paste before 0.0.11, pin it again before using a nonzero offset. Changing offsets or replacement invalidates the previous preview. Review again before confirming.
+
 Changes save automatically after a short pause. If the server rejects a change, the editor shows the error and restores the last accepted settings. Close the editor with **X** to aim. Changing a setting never places blocks.
 
 On BG2, **Material** opens the palette directly. An empty palette uses the gadget selection. Choose **Add block** once for a single material or repeat to mix blocks. Select a row to replace just that entry. Removing the last entry restores the gadget selection. Search by the name in your Minecraft language or by registry ID, such as `Block of Gold` or `minecraft:gold_block`. Hover to see the ID. The same search works for filters and remap choices. Saved settings always use IDs.
