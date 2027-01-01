@@ -145,6 +145,7 @@ sourceSets.main.resources.srcDir generateModMetadata
 neoForge.ideSyncTask generateModMetadata
 
 tasks.named('jar', Jar).configure {
+    from(rootProject.file('LICENSE'))
     exclude 'com/nstut/buildinggadgetsextra/gametest/**'
     exclude 'data/buildinggadgetsextra/structure/bge_empty.nbt'
 }

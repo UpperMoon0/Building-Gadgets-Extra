@@ -177,6 +177,7 @@ tasks.named('processResources', ProcessResources).configure {
 }
 
 tasks.named('jar', Jar).configure {
+    from(rootProject.file('LICENSE'))
     exclude 'com/nstut/buildinggadgetsextra/gametest/**'
     exclude 'data/buildinggadgetsextra/structures/bge_empty.nbt'
     manifest {

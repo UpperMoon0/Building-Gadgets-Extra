@@ -15,6 +15,10 @@ file('../gradle.properties').withInputStream { sharedProperties.load(it) }
 version = mod_version
 group = mod_group_id
 
+tasks.named('jar', Jar).configure {
+    from(file('../LICENSE'))
+}
+
 repositories {
     mavenCentral()
     maven { url = 'https://www.cursemaven.com' }

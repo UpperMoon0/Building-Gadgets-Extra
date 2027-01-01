@@ -124,3 +124,7 @@ Array repeats with signed X/Y/Z spacing in blocks. Radial repeats around the ver
 Valid numeric edits save on Enter or leaving the field. Toggles save immediately. The server confirms the active profile's settings; there is no extra Apply/Cancel screen. Invalid fields show a specific error. Scrolling and resizing preserve edits; settings do not overlap the mode grid at smaller GUI sizes. Build and Exchange settings are independent. Copy/Paste, Cut/Paste, Destruction and native gadgets keep their existing workflows.
 
 Radial geometry rounds to blocks and directional states rotate to the nearest supported quarter turn. Overlaps keep the first candidate and are charged once. Preview and placement share the common planner. Plans above 65,536 positions or coordinate overflow are rejected with feedback; normal inventory, FE, world and protection rules still apply. All four versions support live modifiers; update clients and servers together.
+
+## License
+
+Building Gadgets Extra, including its code and assets, is licensed under the [GNU General Public License, version 3 only](https://github.com/UpperMoon0/Building-Gadgets-Extra/blob/main/LICENSE) (GPL-3.0-only). Third-party components retain their own licenses.
