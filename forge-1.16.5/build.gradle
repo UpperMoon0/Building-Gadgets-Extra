@@ -133,6 +133,7 @@ tasks.named('processResources', ProcessResources).configure {
 }
 
 tasks.named('jar', Jar).configure {
+    from(rootProject.file('LICENSE'))
     manifest {
         attributes(
                 'MixinConfigs': 'buildinggadgetsextra.mixins.json',

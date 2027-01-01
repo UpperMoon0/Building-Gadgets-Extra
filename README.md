@@ -148,9 +148,7 @@ Before publishing:
 
 No manual tag creation is required for a normal release. If a release job is retried, an existing tag for the same commit is reused and duplicate CurseForge uploads are treated as already published instead of creating another release file. An unchanged version with an existing tag exits at the cheap gate without rebuilding or publishing anything.
 
-## License
-
-All Rights Reserved.
+## Configuration and controls
 
 ### Server upload permissions
 
@@ -248,3 +246,7 @@ identity, active-profile checks, response correlation and local save paths remai
 application policy.
 
 Workflow coverage, required CI evidence, and local test commands are documented in the [native UI regression suite](docs/ui-regression-tests.md).
+
+## License
+
+Building Gadgets Extra, including its code and assets, is licensed under the [GNU General Public License, version 3 only](LICENSE) (GPL-3.0-only). Third-party components retain their own licenses.
