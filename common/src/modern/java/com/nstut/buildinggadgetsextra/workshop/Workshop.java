@@ -181,7 +181,20 @@ public final class Workshop {
             player.sendSystemMessage(Component.literal(StructureUploadPolicy.current().status(
                     player.getUUID(), NativeStructureBridge.isUploadOperator(player))));
             return 1;
-        }));
+        }).then(Commands.literal("reload").requires(NativeStructureBridge::canManageUploads).executes(context -> {
+            String result = StructureUploadPolicy.reload();
+            if (!StructureUploadPolicy.current().loaded()) throw new com.mojang.brigadier.exceptions.SimpleCommandExceptionType(
+                    Component.literal(result)).create();
+            context.getSource().sendSuccess(() -> Component.literal(result), false);
+            return 1;
+        })).then(Commands.literal("check").requires(NativeStructureBridge::canManageUploads)
+                .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player()).executes(context -> {
+                    var target = net.minecraft.commands.arguments.EntityArgument.getPlayer(context, "player");
+                    String result = target.getScoreboardName() + " " + StructureUploadPolicy.current().status(
+                            target.getUUID(), NativeStructureBridge.isUploadOperator(target));
+                    context.getSource().sendSuccess(() -> Component.literal(result), false);
+                    return 1;
+                }))));
         dispatcher.register(root);
     }
 

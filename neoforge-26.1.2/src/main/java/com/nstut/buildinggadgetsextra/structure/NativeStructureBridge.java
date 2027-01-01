@@ -115,6 +115,10 @@ public final class NativeStructureBridge {
         }
     }
 
+    public static boolean canManageUploads(net.minecraft.commands.CommandSourceStack source) {
+        return source.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER);
+    }
+
     public static boolean isUploadOperator(ServerPlayer player) {
         return player.level().getServer() != null && player.level().getServer().getPlayerList().isOp(player.nameAndId());
     }
