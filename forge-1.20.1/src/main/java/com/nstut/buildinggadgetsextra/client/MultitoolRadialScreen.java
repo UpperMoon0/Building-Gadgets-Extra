@@ -317,6 +317,7 @@ public final class MultitoolRadialScreen extends com.nstut.openui.minecraft.UiSc
                 if (setting != null) PacketHandler.sendToServer(new PacketToggleSetting(setting));
                 if (action != null) action.run();
             }
+            if ("pastereplace".equals(setting)) return GadgetNBT.getPasteReplace(authoritativeStack());
             if (setting != null) return GadgetNBT.getSetting(authoritativeStack(), setting);
             if ("anchor".equals(icon)) return !GadgetNBT.getAnchorPos(authoritativeStack()).equals(GadgetNBT.nullPos);
             return false;

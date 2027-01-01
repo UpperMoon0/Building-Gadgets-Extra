@@ -10,7 +10,9 @@ Tap the gadget menu key (G by default) for the wheel. Hold for at least 180 ms, 
 | Move | Review a Cut selection and place it once. |
 | Remove | Adjust the Destruction profile. |
 
-When the multitool opens Adjust Selection, use the **Select** panel. Enter both corners or use **+** and **-** to change a coordinate by one. **World** edits absolute block positions. In **Relative**, Start moves the whole region and End measures from the new Start. Press Enter to save. **Clear selection** forgets the corners and leaves the world intact. The same OpenUI panel handles paste offsets and removal dimensions in their respective modes. Ordinary Building Gadgets items retain their own screens.
+When the multitool opens Adjust Selection, use the **Select** panel. Enter both corners or use **+** and **-** to change a coordinate by one. **World** edits absolute block positions. In **Relative**, Start moves the whole region and End measures from the new Start. Press Enter to save. **Clear selection** forgets the corners and leaves the world intact. In Paste, type an offset or use **+** and **-** on X, Y or Z to move the preview one block at a time (-16 to 16). **Reset offset** returns all three to zero. The same panel handles removal dimensions.
+
+On BG2, **Replace blocks** shows the current setting for Select or Move. **On** lets a paste overwrite existing blocks and destroys their drops. Workshop templates skip air in the source. Destination filters and server restrictions still apply. Ordinary Building Gadgets items retain their own screens.
 
 Changes save automatically after a short pause. If the server rejects a change, the editor shows the error and restores the last accepted settings. Close the editor with **X** to aim. Changing a setting never places blocks.
 

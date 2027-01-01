@@ -20,6 +20,63 @@ import net.minecraft.world.phys.AABB;
 import java.util.function.BiFunction;
 
 public final class WorkshopChecks {
+    private static void loadedPaste(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player,
+                                    BlockPos start, BuildersMultitool tool) {
+        ItemStack stack=new ItemStack(tool);
+        tool.selectTool(stack,MultitoolMode.COPY_PASTE);
+        GadgetNBT.setMode(stack,new com.direwolf20.buildinggadgets2.util.modes.Paste());
+        var blocks=new java.util.ArrayList<StatePos>();
+        blocks.add(new StatePos(Blocks.STONE.defaultBlockState(),BlockPos.ZERO));
+        blocks.add(new StatePos(Blocks.STONE.defaultBlockState(),BlockPos.ZERO.east()));
+        blocks.add(new StatePos(Blocks.AIR.defaultBlockState(),BlockPos.ZERO.east(2)));
+        var data=com.direwolf20.buildinggadgets2.common.worlddata.BG2Data.get(helper.getLevel().getServer().overworld());
+        var id=GadgetNBT.getUUID(stack);
+        data.addToCopyPaste(id,blocks);
+        GadgetNBT.setCopyUUID(stack);
+        var copy=GadgetNBT.getCopyUUID(stack);
+        var options=new com.nstut.buildinggadgetsextra.common.planner.WorkshopOptions("remap=stone>oak_planks");
+        helper.getLevel().setBlockAndUpdate(start.east(),Blocks.DIRT.defaultBlockState());
+        helper.getLevel().setBlockAndUpdate(start.east(2),Blocks.DIRT.defaultBlockState());
+        try {
+            for(boolean replace:new boolean[]{false,true,false,true}) {
+                if(GadgetNBT.getPasteReplace(stack)!=replace) GadgetNBT.toggleSetting(stack,Platform.PASTE_REPLACE);
+                tool.selectTool(stack,MultitoolMode.BUILD);
+                stack=stack.copy();
+                tool.selectTool(stack,MultitoolMode.COPY_PASTE);
+                helper.assertTrue(copy.equals(GadgetNBT.getCopyUUID(stack)) && id.equals(GadgetNBT.getUUID(stack))
+                        && GadgetNBT.getPasteReplace(stack)==replace,"Loaded template lost its replacement setting");
+                var plan=new Blueprint(player,stack,options).plan(start,false);
+                helper.assertTrue(plan.size()==(replace?2:1) && plan.stream().allMatch(c->c.after().is(Blocks.OAK_PLANKS)
+                        && (c.pos().equals(start) || replace && c.pos().equals(start.east()))),"Wrong replacement targets");
+                helper.assertTrue(Blueprint.sketch(player,stack,options,start,blocks).equals(
+                        plan.stream().map(c->new PlanPreview.Cell(c.pos(),c.after())).toList()),"Paste preview differs from plan");
+            }
+            // The first target is empty. A build-only queue would silently skip the second one.
+            var actor=Platform.creativePlayer(helper);
+            actor.setItemInHand(InteractionHand.MAIN_HAND,stack);
+            actor.setPos(player.getX(),player.getY(),player.getZ());
+            var changes=new Blueprint(player,stack,options).plan(start,false);
+            var jobId=Workshop.submit(helper.getLevel(),actor,stack,changes);
+            var written=new java.util.ArrayList<Blueprint.Change>();
+            try {
+                WorkshopQueue.track(jobId,changes,written::addAll);
+                var job=ServerTickHandler.buildMap.get(jobId);
+                helper.assertTrue(job.buildType==ServerBuildList.BuildType.EXCHANGE,"Mixed paste needs a replacement queue");
+                for(int i=0;i<changes.size() && !job.statePosList.isEmpty();i++) ServerTickHandler.exchange(job,actor);
+                helper.assertTrue(written.size()==2 && written.containsAll(changes)
+                        && helper.getLevel().getBlockState(start.east(2)).is(Blocks.DIRT),
+                        "Mixed paste must write both solid entries and leave source air alone");
+            } finally {
+                ServerTickHandler.buildMap.remove(jobId);
+            }
+        } finally {
+            data.getCopyPasteList(id,true);
+            helper.getLevel().setBlockAndUpdate(start,Blocks.AIR.defaultBlockState());
+            helper.getLevel().setBlockAndUpdate(start.east(),Blocks.AIR.defaultBlockState());
+            helper.getLevel().setBlockAndUpdate(start.east(2),Blocks.AIR.defaultBlockState());
+        }
+    }
+
     public static void plan(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player) {
         ItemStack stack=new ItemStack(ExtraRegistration.BUILDERS_MULTITOOL.get());
         BuildersMultitool tool=(BuildersMultitool)stack.getItem();
@@ -28,6 +85,7 @@ public final class WorkshopChecks {
         BlockPos start=helper.absolutePos(new BlockPos(1,3,1));
         player.setPos(start.getX()+0.5,start.getY()+1,start.getZ()+0.5);
         for(int i=0;i<4;i++) helper.getLevel().setBlockAndUpdate(start.offset(i,0,0),Blocks.AIR.defaultBlockState());
+        loadedPaste(helper,player,start,tool);
         String defaults=ExtraConfig.WORKSHOP_DEFAULTS.get();
         try {
             ItemStack fresh=new ItemStack(ExtraRegistration.BUILDERS_MULTITOOL.get());

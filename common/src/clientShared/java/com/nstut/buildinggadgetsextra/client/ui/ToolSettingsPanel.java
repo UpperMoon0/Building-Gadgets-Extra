@@ -83,25 +83,29 @@ public final class ToolSettingsPanel {
             if(!relativeOnly) content.child(coordinates);
             for(int group=0;group<2;group++) {
                 content.child(new TextWidget(group==0?"Start corner":"End corner"));
-                HStack row=new HStack().gap(4);
-                for(int axis=0;axis<3;axis++) {
-                    int index=group*3+axis;
-                    HStack step=Ui.row(nudge(index,-1),new TextWidget("XYZ".substring(axis,axis+1)).centered().flex(),
-                            nudge(index,1)).align(com.nstut.openui.layout.Alignment.CENTER);
-                    row.child(Ui.column(step,fields[index]).gap(2).flex());
-                }
-                content.child(row);
+                content.child(coordinatesRow(group*3));
             }
         } else if(kind.equals("destruction")) {
             content.child(Ui.row(new Spacer().flex(),axis(2,"Up"),new Spacer().flex()).gap(4));
             content.child(Ui.row(axis(0,"Left"),axis(4,"Depth"),axis(1,"Right")).gap(4));
             content.child(Ui.row(new Spacer().flex(),axis(3,"Down"),new Spacer().flex()).gap(4));
         } else {
-            content.child(Ui.row(axis(0,"X"),axis(1,"Y"),axis(2,"Z")).gap(4));
+            content.child(coordinatesRow(0));
         }
         content.child(ModifierPanel.button(kind.equals("destruction")?"Revert dimensions":kind.equals("copy")?"Clear selection":"Reset offset",this::reset));
         tick();
     }
+    private UIComponent coordinatesRow(int first) {
+        HStack row=new HStack().gap(4);
+        for(int axis=0;axis<3;axis++) {
+            int index=first+axis;
+            HStack step=Ui.row(nudge(index,-1),new TextWidget("XYZ".substring(axis,axis+1)).centered().flex(),
+                    nudge(index,1)).align(com.nstut.openui.layout.Alignment.CENTER);
+            row.child(Ui.column(step,fields[index]).gap(2).flex());
+        }
+        return row;
+    }
+
     private UIComponent nudge(int index,int delta) {
         ButtonWidget step=ModifierPanel.button(delta<0?"-":"+",()->{
             int current;

@@ -35,6 +35,18 @@ public final class ToolSettingsPanelChecks {
         empty.field(0).setValue("1");require(!empty.flush(),"partially entered selection accepted");
         ToolSettingsPanel paste=new ToolSettingsPanel("paste",new int[3],-16,16,v->true,v->{sent[0]=v;sends[0]++;});
         runtime.setRoot(paste.content());
+        for(int axis=0;axis<3;axis++) {
+            UIComponent controls=paste.content().child(1).child(axis);
+            paste.field(axis).setValue("15");
+            press(controls,"+");
+            int[] expected=new int[3];expected[axis]=16;
+            require(Arrays.equals(sent[0],expected),"nudge ignored typed axis");
+            before=sends[0];press(controls,"+");require(sends[0]==before,"upper bound sent a packet");
+            paste.field(axis).setValue("-15");press(controls,"-");expected[axis]=-16;
+            require(Arrays.equals(sent[0],expected),"negative nudge changed another axis");
+            before=sends[0];press(controls,"-");require(sends[0]==before,"lower bound sent a packet");
+            press(paste.content(),"Reset offset");
+        }
         paste.field(0).setValue("17");require(!paste.flush(),"paste bounds bypassed");
         paste.field(0).setValue("-16");require(paste.flush(),"valid paste offset rejected");press(paste.content(),"Reset offset");
         require(Arrays.equals(sent[0],new int[3]),"paste reset");

@@ -169,8 +169,23 @@ public final class ModifierScreenRoundTrip {
             }
             if(phase==28) {
                 if(!com.direwolf20.buildinggadgets2.util.GadgetNBT.getMode(stack).getId().getPath().equals("paste")) return false;
-                screen.toolSettings().field(0).setValue("3");
-                if(!screen.toolSettings().flush()) throw new IllegalStateException("paste offset rejected");
+                press(findButton(screen.uiRuntime().root(),"Replace blocks: Off"));
+                screen.onClose();
+                phase=51;return false;
+            }
+            if(phase==51) {
+                if(!com.direwolf20.buildinggadgets2.util.GadgetNBT.getPasteReplace(stack)) return false;
+                screen=new MultitoolRadialScreen(stack);
+                Minecraft.getInstance().setScreen(screen);
+                screen.openActiveProfile();
+                if(findButton(screen.uiRuntime().root(),"Replace blocks: On")==null)
+                    throw new IllegalStateException("Menu lost Paste Replace after closing");
+                var increase=findButton(screen.toolSettings().content(),"+");
+                increase.requestFocus();
+                renderFrame();
+                capture("paste-replace.png");
+                screen.toolSettings().field(0).setValue("2");
+                press(increase);
                 phase=29;return false;
             }
             if(phase==29) {
@@ -182,7 +197,11 @@ public final class ModifierScreenRoundTrip {
                 screen=new MultitoolRadialScreen(stack);
                 Minecraft.getInstance().setScreen(screen);
                 screen.openActiveProfile();
-                capture("paste-settings.png");screen.toolSettings().field(0).setValue("0");screen.toolSettings().flush();
+                var reset=findButton(screen.toolSettings().content(),"Reset offset");
+                reset.requestFocus();
+                renderFrame();
+                capture("paste-settings.png");
+                press(reset);
                 press(findButton(screen.uiRuntime().root(),"Copy"));phase=30;return false;
             }
             if(phase==30) {

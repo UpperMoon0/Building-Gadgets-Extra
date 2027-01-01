@@ -90,7 +90,6 @@ public final class ProfileControls {
             case "raytrace_fluid.png": return "Allow aiming at fluids as well as solid blocks.";
             case "fuzzy.png": return "Match the block type while ignoring state differences.";
             case "connected_area.png": return "Limit the action to connected matching blocks.";
-            case "paste_replace.png": return "Allow pasted blocks to replace existing blocks.";
             case "rotate.png": return "Rotate the copied structure by a quarter turn.";
             case "copypaste_materiallist.png": return "Show materials required for this copy.";
             default: return help(label);
@@ -183,8 +182,25 @@ public final class ProfileControls {
     public void revealSettings() { revealSettings=true; }
     private double savedScroll;
     private int lastProfile=-1;
-    public void clear() { if(scroll!=null) savedScroll=scroll.scrollOffset(); context.clear(); refresh.clear(); undo=null; workflow=null; cutAction=null; }
+    private ButtonWidget replacement;
+    public void clear() { replacement=null; if(scroll!=null) savedScroll=scroll.scrollOffset(); context.clear(); refresh.clear(); undo=null; workflow=null; cutAction=null; }
     public void icon(String namespace,String path,int source,String label,BooleanSupplier selected,Runnable action) {
+        if(path.endsWith("/paste_replace.png")) {
+            ButtonWidget toggle=ModifierPanel.button(label,action);
+            toggle.tooltip(label+" / Replacing blocks destroys their drops.");
+            Runnable sync=()->{
+                boolean enabled=selected.getAsBoolean();
+                String caption=enabled?"Replace blocks: On":"Replace blocks: Off";
+                if(!caption.equals(toggle.getLabel().getString())) {
+                    toggle.setLabel(caption);
+                    toggle.setActive(enabled);
+                }
+            };
+            replacement=toggle;
+            sync.run();
+            refresh.add(sync);
+            return;
+        }
         String art;
         switch(path.substring(path.lastIndexOf('/')+1)) {
             case "anchor.png": art="pin"; break;
@@ -192,7 +208,6 @@ public final class ProfileControls {
             case "rotate.png": art="rotate"; break;
             case "copypaste_materiallist.png": art="palette"; break;
             case "connected_area.png": art="chain"; break;
-            case "paste_replace.png": art="swap"; break;
             case "fuzzy.png": art="filter"; break;
             default: art=null;
         }
@@ -226,6 +241,7 @@ public final class ProfileControls {
             for(int count=0;count<columns && index<context.size();count++) row.child(context.get(index++));
             settings.child(row);
         }
+        if(replacement!=null) settings.child(replacement);
         if(range!=null) settings.child(range);
         if(extra!=null) settings.child(extra.content());
         if(modifiers!=null) settings.child(modifiers.content());

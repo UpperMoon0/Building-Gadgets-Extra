@@ -104,6 +104,8 @@ public final class WorkshopPreview {
         nativeDelay=0;
         var hit=com.direwolf20.buildinggadgets2.util.VectorHelper.getLookingAt(mc.player,tool);
         String key=MultitoolState.getActiveMode(tool)+" "+Workshop.configured(tool)+" "+draft;
+        if (MultitoolState.getActiveMode(tool)==MultitoolMode.COPY_PASTE)
+            key+=" "+GadgetNBT.getPasteReplace(tool)+" "+GadgetNBT.getRelativePaste(tool).asLong();
         if (lastTool==tool && key.equals(lastDraft) && hit.getBlockPos().equals(lastTarget)
                 && lastFace==hit.getDirection() && ++ticks<(cells.size()>4096?20:4)) return;
         lastTool=tool;

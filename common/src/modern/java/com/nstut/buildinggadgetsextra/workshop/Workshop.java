@@ -414,7 +414,7 @@ public final class Workshop {
             return;
         }
         Session owner=session;
-        UUID id=submit(changes);
+        UUID id=submit(world,player,tool,changes);
         if (live) GadgetNBT.clearAnchorPos(tool);
         WorkshopQueue.track(id,changes,completed->record(owner,undo,redo,completed));
         if (!live) say("Queued "+action+" - "+changes.size()+" positions");
@@ -495,14 +495,16 @@ public final class Workshop {
         return stocked;
     }
 
-    private UUID submit(List<Change> changes) {
+    static UUID submit(ServerLevel world,net.minecraft.world.entity.player.Player player,
+                       ItemStack tool,List<Change> changes) {
         // Absolute positions and zero origin keep both protection queries and the tick queue on the same cell.
         ArrayList<StatePos> states=new ArrayList<>();
         for(Change c:changes) states.add(new StatePos(c.after(),c.pos()));
-        Change first=changes.get(0);
-        if(first.after().isAir()) return BuildingUtils.removeTickHandler(world,player,
+        // A replacement paste (and its inverse) can mix occupied and empty cells.
+        if(changes.stream().allMatch(c->c.after().isAir())) return BuildingUtils.removeTickHandler(world,player,
                 changes.stream().map(Change::pos).toList(),!player.isCreative(),false,tool);
-        if(first.before().isAir()) return BuildingUtils.build(world,player,states,BlockPos.ZERO,tool,true);
-        return BuildingUtils.exchange(world,player,states,BlockPos.ZERO,tool,true,true);
+        if(changes.stream().allMatch(c->c.before().isAir())) return BuildingUtils.build(world,player,states,BlockPos.ZERO,tool,true);
+        return BuildingUtils.exchange(world,player,states,BlockPos.ZERO,tool,true,
+                MultitoolState.getActiveMode(tool)!=MultitoolMode.COPY_PASTE);
     }
 }

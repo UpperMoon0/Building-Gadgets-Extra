@@ -14,6 +14,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 
 final class Platform {
+    static net.minecraft.world.entity.player.Player creativePlayer(net.minecraft.gametest.framework.GameTestHelper helper) {
+        return helper.makeMockPlayer();
+    }
+    static final String PASTE_REPLACE = "pastereplace";
     static final String CONFIG_PATH = "world/serverconfig/buildinggadgetsextra-server.toml";
     static FriendlyByteBuf wire(net.minecraft.gametest.framework.GameTestHelper helper) {
         return new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
