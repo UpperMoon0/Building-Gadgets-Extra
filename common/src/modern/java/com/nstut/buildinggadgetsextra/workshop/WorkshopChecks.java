@@ -64,6 +64,14 @@ public final class WorkshopChecks {
                 helper.assertTrue(!shifted.isEmpty() && Workshop.sketch(player,stack,"remap=stone>oak_planks",blocks).equals(
                         shifted.stream().map(c->new PlanPreview.Cell(c.pos(),c.after())).toList()),"Pinned paste preview diverged");
             }
+            var distant=start.east(10000);
+            var backInRange=java.util.List.of(new StatePos(Blocks.STONE.defaultBlockState(),start.subtract(distant)));
+            try {
+                Blueprint.sketch(player,stack,options,distant,backInRange);
+                throw new IllegalStateException("Unreachable origin produced a partial preview");
+            } catch (IllegalArgumentException rejected) {
+                helper.assertTrue(rejected.getMessage().contains("Origin unavailable"),"Check origin before relative cells");
+            }
             Platform.write(stack,key,"");
             // The first target is empty. A build-only queue would silently skip the second one.
             var actor=Platform.creativePlayer(helper);

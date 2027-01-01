@@ -169,6 +169,7 @@ final class Blueprint {
                                         WorkshopOptions options,BlockPos anchor,List<StatePos> template) {
         int budget=Math.min(65536,ExtraConfig.PLAN_LIMIT.get());
         if (budget==0) return List.of();
+        if (!reachable(player,anchor)) throw new IllegalArgumentException("Origin unavailable or outside reach");
         var mode=MultitoolState.getActiveMode(tool);
         var selected=GadgetNBT.getGadgetBlockState(tool);
         List<StatePos> raw;
