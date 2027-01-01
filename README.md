@@ -144,7 +144,7 @@ Before publishing:
 1. Update `mod_version` in `gradle.properties` and add or update the matching versioned changelog at `changelog/<mod_version>.md`.
 2. Merge the version bump to `main`.
 3. The Release workflow detects the version change, runs the dedicated client E2E gate, reruns unit/contract tests, rebuilds all four supported JARs, and verifies the expected artifacts.
-4. The workflow publishes all four builds to CurseForge, creates or reuses the matching `v<mod_version>` tag, and publishes the GitHub release using the version changelog.
+4. The workflow publishes all four builds to CurseForge project 1614988, creates or reuses the matching `v<mod_version>` tag, and publishes the GitHub release using the version changelog.
 
 No manual tag creation is required for a normal release. If a release job is retried, an existing tag for the same commit is reused and duplicate CurseForge uploads are treated as already published instead of creating another release file. An unchanged version with an existing tag exits at the cheap gate without rebuilding or publishing anything.
 

@@ -16,7 +16,7 @@ public final class PreviewChecks {
             // A failed run may have left an array enabled in the reusable test save.
             var server=client.getSingleplayerServer();
             var id=client.player.getUUID();
-            server.execute(()->{
+            if(server!=null) server.execute(()->{
                 var player=server.getPlayerList().getPlayer(id);
                 if (player!=null) MultitoolState.setLiveModifiers(player.getMainHandItem(),LiveModifiers.NONE);
             });
@@ -61,7 +61,7 @@ public final class PreviewChecks {
         if (expected.stream().anyMatch(pos->!mc.level.getBlockState(pos).is(Blocks.STONE))) return false;
         var server=mc.getSingleplayerServer();
         var done=expected;
-        server.execute(()->done.forEach(pos->server.overworld().setBlockAndUpdate(pos,Blocks.AIR.defaultBlockState())));
+        if(server!=null) server.execute(()->done.forEach(pos->server.overworld().setBlockAndUpdate(pos,Blocks.AIR.defaultBlockState())));
         System.out.println("[BGE client integration] Right-click matched both BG2 model cells");
         return true;
     }

@@ -134,11 +134,11 @@ final class Blueprint {
     }
 
     private static boolean usable(net.minecraft.world.level.Level world,BlockPos p,BlockState before,
-                                  BlockState after,MultitoolMode mode) {
+                                  BlockState after,MultitoolMode mode,boolean replace) {
         if (before==after || before.hasBlockEntity() || !before.getFluidState().isEmpty()
                 || !GadgetUtils.isValidBlockState(before,world,p)) return false;
         if (mode==MultitoolMode.DESTRUCTION) return after.isAir();
-        return (mode==MultitoolMode.EXCHANGING?!before.isAir():before.isAir())
+        return (mode==MultitoolMode.EXCHANGING?!before.isAir():replace || before.isAir())
                 && !after.isAir() && !after.hasBlockEntity() && GadgetUtils.isValidBlockState(after,world,p)
                 && after.getBlock().asItem()!=net.minecraft.world.item.Items.AIR
                 && after.canSurvive(world,p) && after.getFluidState().isEmpty();
@@ -169,6 +169,7 @@ final class Blueprint {
                                         WorkshopOptions options,BlockPos anchor,List<StatePos> template) {
         int budget=Math.min(65536,ExtraConfig.PLAN_LIMIT.get());
         if (budget==0) return List.of();
+        if (!reachable(player,anchor)) throw new IllegalArgumentException("Origin unavailable or outside reach");
         var mode=MultitoolState.getActiveMode(tool);
         var selected=GadgetNBT.getGadgetBlockState(tool);
         List<StatePos> raw;
@@ -178,6 +179,7 @@ final class Blueprint {
         var cells=repeat(raw,options);
         var expanded=expand(player,tool,cells,budget);
         var materials=new Materials(options,player,tool);
+        boolean replace=mode==MultitoolMode.COPY_PASTE && GadgetNBT.getPasteReplace(tool);
         Map<BlockPos,PlanPreview.Cell> visible=new LinkedHashMap<>();
         for (var entry:expanded) {
             var p=anchor.offset(block(entry.position()));
@@ -186,12 +188,12 @@ final class Blueprint {
             var before=player.level().getBlockState(p);
             if (!materials.accepts(input,before)) continue;
             if (mode==MultitoolMode.DESTRUCTION) {
-                if (usable(player.level(),p,before,Blocks.AIR.defaultBlockState(),mode)) visible.put(p,new PlanPreview.Cell(p,PlanPreview.REMOVE));
+                if (usable(player.level(),p,before,Blocks.AIR.defaultBlockState(),mode,replace)) visible.put(p,new PlanPreview.Cell(p,PlanPreview.REMOVE));
             } else if (input.isAir() && options.get("palette","").isEmpty()) {
                 visible.put(p,new PlanPreview.Cell(p,PlanPreview.UNASSIGNED));
             } else {
                 var after=transform(materials.resolve(input,p),entry);
-                if (usable(player.level(),p,before,after,mode)) visible.put(p,new PlanPreview.Cell(p,after));
+                if (usable(player.level(),p,before,after,mode,replace)) visible.put(p,new PlanPreview.Cell(p,after));
             }
         }
         if (options.number("connected",0,0,1)==1) retainConnected(anchor,visible,null);
@@ -202,6 +204,7 @@ final class Blueprint {
         Materials materials=new Materials(options,player,tool);
         List<StatePos> cells=source(finish,anchor);
         var expanded=expand(player,tool,cells,limit);
+        boolean replace=mode==MultitoolMode.COPY_PASTE && GadgetNBT.getPasteReplace(tool);
         Map<BlockPos,Change> chosen=new LinkedHashMap<>();
         for(PlannedPosition e:expanded) {
             BlockPos p=anchor.offset(block(e.position()));
@@ -213,7 +216,7 @@ final class Blueprint {
             if (!finish && mode!=MultitoolMode.DESTRUCTION && after.isAir()) { filtered.add(p); continue; }
             if (finish ? before.hasBlockEntity() || !before.getFluidState().isEmpty()
                     || !GadgetUtils.isValidBlockState(before,world,p) || !Finishing.allowed(player,before)
-                    || !world.getBlockState(p.above()).isAir() : !usable(world,p,before,after,mode)) {
+                    || !world.getBlockState(p.above()).isAir() : !usable(world,p,before,after,mode,replace)) {
                 conflicts.add(p);
                 continue;
             }

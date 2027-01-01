@@ -16,6 +16,10 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.component.CustomData;
 
 final class Platform {
+    static net.minecraft.world.entity.player.Player creativePlayer(net.minecraft.gametest.framework.GameTestHelper helper) {
+        return helper.makeMockPlayer(net.minecraft.world.level.GameType.CREATIVE);
+    }
+    static final String PASTE_REPLACE = com.direwolf20.buildinggadgets2.util.GadgetNBT.ToggleableSettings.PASTE_REPLACE.getName();
     static final String CONFIG_PATH = "config/buildinggadgetsextra-server.toml";
     static RegistryFriendlyByteBuf wire(net.minecraft.gametest.framework.GameTestHelper helper) {
         return new RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), helper.getLevel().registryAccess());

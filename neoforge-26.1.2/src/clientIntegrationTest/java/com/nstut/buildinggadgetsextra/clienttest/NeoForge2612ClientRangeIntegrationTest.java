@@ -15,7 +15,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 @EventBusSubscriber(modid = BuildingGadgetsExtra.MODID, value = Dist.CLIENT)
 public final class NeoForge2612ClientRangeIntegrationTest {
     private static final long BOOT_TIMEOUT_NANOS = 120_000_000_000L;
-    private static final String DEDICATED_ADDRESS = "127.0.0.1:25565";
+    private static final String DEDICATED_ADDRESS = "127.0.0.1:"+Integer.getInteger("bge.testPort",25565);
     private static final String INTEGRATION_WORLD = "bge-client-integration";
     private static final boolean ENABLED = Boolean.getBoolean(ClientRangeRoundTripScenario.ENABLE_PROPERTY);
     private static final boolean DEDICATED = Boolean.getBoolean("bge.clientIntegrationDedicated");
