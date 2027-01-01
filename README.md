@@ -2,6 +2,10 @@
 
 Building Gadgets Extra is a Forge and NeoForge addon for [Building Gadgets](https://www.curseforge.com/minecraft/mc-mods/building-gadgets). It adds builder-focused tools and quality-of-life features while keeping Building Gadgets' familiar workflow.
 
+![A translucent gold pyramid above a forest beside the Patterns panel showing dimensions of 5 × 3 × 5 and a count of 43 blocks](docs/screenshots/pyramid-preview.png)
+
+*Choose **Build → Patterns → Pyramid** on the Builder’s Multitool. Adjust the dimensions and check the preview in your world before placing the blocks. Shown on Forge 1.20.1.*
+
 ## Current Features
 
 - Mirror Copy Paste Gadget templates horizontally or vertically.
@@ -44,6 +48,10 @@ The mod and [PacketWeave 0.1.3+](https://github.com/UpperMoon0/PacketWeave) must
    - **Mirror Horizontal** reflects the structure left-to-right relative to the direction the player is facing.
    - **Mirror Vertical** reflects the structure up-to-down.
 4. Preview and paste the transformed structure normally.
+
+On the Builder’s Multitool, open **Select → Paste**. Use the horizontal or vertical arrows to mirror the build, then adjust **Paste offset** to line it up.
+
+![Paste controls with horizontal and vertical mirror buttons, Replace blocks enabled and X, Y and Z offsets](docs/screenshots/paste-controls.png)
 
 ### Builder's Multitool
 
@@ -160,6 +168,8 @@ Players can check their own access with `/bge uploads`. Admins can apply file ed
 
 Tap the gadget menu key (G by default) for the wheel. Hold for at least 180 ms, point beyond the center and release to switch directly. A tap or a release near the center leaves the wheel open. The top-left HUD follows your held Multitool.
 
+![Builder’s Multitool wheel with Build selected and Replace, Select, Move and Remove around the center](docs/screenshots/multitool-wheel.png)
+
 | Wheel | Use |
 |---|---|
 | Build | Place blocks with ordinary right-click controls or plan a shape. |
@@ -173,6 +183,10 @@ When the multitool opens Adjust Selection, use the **Select** panel. Enter both 
 Changes save automatically after a short pause. If the server rejects a change, the editor shows the error and restores the last accepted settings. Close the editor with **X** to aim. Changing a setting never places blocks.
 
 On BG2, **Material** opens the palette directly. An empty palette uses the gadget selection. Choose **Add block** once for a single material or repeat to mix blocks. Select a row to replace just that entry. Removing the last entry restores the gadget selection. Search by the name in your Minecraft language or by registry ID, such as `Block of Gold` or `minecraft:gold_block`. Hover to see the ID. The same search works for filters and remap choices. Saved settings always use IDs.
+
+![Material palette with Stone weighted 3 and Andesite weighted 1](docs/screenshots/material-palette.png)
+
+*Set Stone to 3 and Andesite to 1 to make stone three times as likely as andesite.*
 
 The wheel center summarizes the current tool. Choose an outer tool, then **Patterns** to see **Basic** and **Shapes** together. Selecting a basic mode restores the gadget’s geometry and range while keeping the palette, filters and alignment. Selecting a shape replaces the native pattern. Use **Controls** to return to the tool panel and **Tools** for the wheel. **Find** searches shapes and settings. F6 opens the current editor.
 

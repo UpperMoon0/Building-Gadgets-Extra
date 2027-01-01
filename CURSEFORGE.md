@@ -4,6 +4,10 @@ Building Gadgets Extra is an addon for **Building Gadgets** and **Building Gadge
 
 Everything fits into the familiar Building Gadgets workflow, so the extra controls stay close to the tools you already use.
 
+![A translucent gold pyramid above a forest beside the Patterns panel showing dimensions of 5 × 3 × 5 and a count of 43 blocks](https://raw.githubusercontent.com/UpperMoon0/Building-Gadgets-Extra/main/docs/screenshots/pyramid-preview.png)
+
+*Choose **Build → Patterns → Pyramid** on the Builder’s Multitool. Adjust the dimensions and check the preview in your world before placing the blocks. Shown on Forge 1.20.1.*
+
 ## Current Features
 
 ### Template Mirroring
@@ -13,6 +17,10 @@ Everything fits into the familiar Building Gadgets workflow, so the extra contro
 - Use mirroring with the **Copy Paste Gadget** and, where available, the **Cut Paste Gadget**.
 - Find the mirror buttons directly in the radial menu whenever the gadget is ready to paste.
 - Stairs, doors, chests, and other directional blocks turn with the mirrored build.
+
+On the Builder’s Multitool, open **Select → Paste**. Use the horizontal or vertical arrows to mirror the build, then adjust **Paste offset** to line it up.
+
+![Paste controls with horizontal and vertical mirror buttons, Replace blocks enabled and X, Y and Z offsets](https://raw.githubusercontent.com/UpperMoon0/Building-Gadgets-Extra/main/docs/screenshots/paste-controls.png)
 
 ### Save and Reuse Your Builds
 
@@ -64,6 +72,8 @@ Players can check their own access with `/bge uploads`. Admins can apply file ed
 
 Tap the gadget menu key (G by default) for the wheel. Hold for at least 180 ms, point beyond the center and release to switch directly. A tap or a release near the center leaves the wheel open. The top-left HUD follows your held Multitool.
 
+![Builder’s Multitool wheel with Build selected and Replace, Select, Move and Remove around the center](https://raw.githubusercontent.com/UpperMoon0/Building-Gadgets-Extra/main/docs/screenshots/multitool-wheel.png)
+
 | Wheel | Use |
 |---|---|
 | Build | Place blocks with ordinary right-click controls or plan a shape. |
@@ -81,6 +91,10 @@ Workshop pastes apply the X, Y and Z paste offsets after aligning the target to 
 Changes save automatically after a short pause. If the server rejects a change, the editor shows the error and restores the last accepted settings. Close the editor with **X** to aim. Changing a setting never places blocks.
 
 On BG2, **Material** opens the palette directly. An empty palette uses the gadget selection. Choose **Add block** once for a single material or repeat to mix blocks. Select a row to replace just that entry. Removing the last entry restores the gadget selection. Search by the name in your Minecraft language or by registry ID, such as `Block of Gold` or `minecraft:gold_block`. Hover to see the ID. The same search works for filters and remap choices. Saved settings always use IDs.
+
+![Material palette with Stone weighted 3 and Andesite weighted 1](https://raw.githubusercontent.com/UpperMoon0/Building-Gadgets-Extra/main/docs/screenshots/material-palette.png)
+
+*Set Stone to 3 and Andesite to 1 to make stone three times as likely as andesite.*
 
 The wheel center summarizes the current tool. Choose an outer tool, then **Patterns** to see **Basic** and **Shapes** together. Selecting a basic mode restores the gadget’s geometry and range while keeping the palette, filters and alignment. Selecting a shape replaces the native pattern. Use **Controls** to return to the tool panel and **Tools** for the wheel. **Find** searches shapes and settings. F6 opens the current editor.
 
