@@ -27,6 +27,8 @@ public final class Forge1201ServerRangeIntegrationTest {
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (!Boolean.getBoolean(ClientRangeRoundTripScenario.ENABLE_PROPERTY)
                 || event.phase != TickEvent.Phase.END) return;
-        ModernServerRangeObserver.tick();
+        // Only this loader captures the full workshop and cut/paste PNG series.
+        // Its server keeps ticking independently during software-rendered frames.
+        ModernServerRangeObserver.tick(12 * 60 * 20);
     }
 }

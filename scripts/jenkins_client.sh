@@ -37,6 +37,16 @@ mkdir -p "$result"
 native_dir=$(mktemp -d "$module/build/bge-natives.XXXXXXXX")
 export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Dorg.lwjgl.system.SharedLibraryExtractPath=$native_dir -Dio.netty.native.workdir=$native_dir -Djna.tmpdir=$native_dir"
 if [[ -n "$(ls -A "$result")" ]]; then echo "Stale client evidence: $result" >&2; exit 1; fi
+client_timeout=10m
+if [[ "$target" == forge-1.20.1 ]]; then
+    # Keep every full-size screenshot but avoid simulating a 12-chunk radius
+    # behind the workshop. Only seed brand-new, disposable client directories.
+    game="$module/run-client-integration"
+    if [[ "$mode" == dedicated ]]; then game+=-dedicated; fi
+    mkdir -p "$game"
+    (set -C; printf '%s\n' version:3465 renderDistance:3 simulationDistance:5 graphicsMode:0 enableVsync:false > "$game/options.txt")
+    client_timeout=15m
+fi
 if [[ "$mode" == integrated ]]; then
     level=$(find "$module/run" -maxdepth 4 -type f -name level.dat -print -quit)
     [[ -n "$level" ]] || { echo 'No GameTest world' >&2; exit 1; }
@@ -70,7 +80,7 @@ PROPS
     done
     grep -Fq 'Done (' "$result/server.log"
 fi
-LIBGL_ALWAYS_SOFTWARE=1 timeout -k 30s 10m xvfb-run -a -s '-screen 0 1920x1080x24' \
+LIBGL_ALWAYS_SOFTWARE=1 timeout -k 30s "$client_timeout" xvfb-run -a -s '-screen 0 1920x1080x24' \
     ./gradlew "${prefix}${client}" -PuiScreenshots "${flags[@]}" > "$result/client.log" 2>&1
 for _ in {1..40}; do
     if [[ -s "$result/server-pass.txt" || -e "$result/server-fail.txt" ]]; then break; fi

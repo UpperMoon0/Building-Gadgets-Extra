@@ -116,6 +116,24 @@ class ReleaseBuildIsolationTests(unittest.TestCase):
                 for prop in ['org.lwjgl.system.SharedLibraryExtractPath', 'io.netty.native.workdir', 'jna.tmpdir']:
                     self.assertIn(f'-D{prop}={path}', options)
 
+    @unittest.skipUnless(os.name == 'posix', 'Linux client fixture')
+    def test_software_render_settings_are_isolated_to_fresh_forge_clients(self):
+        script = (ROOT / 'scripts/jenkins_client.sh').read_text(encoding='utf-8')
+        setup = script[script.index('client_timeout=10m'):script.index('    level=$(find')]
+        setup = setup[:setup.rindex('if [[')] + 'echo "$client_timeout"'
+        with tempfile.TemporaryDirectory() as module:
+            for mode, suffix in [('integrated', ''), ('dedicated', '-dedicated')]:
+                env = dict(os.environ, module=module, target='forge-1.20.1', mode=mode)
+                command = ['bash', '-eu', '-c', setup]
+                self.assertEqual(subprocess.check_output(command, env=env, text=True).strip(), '15m')
+                options = pathlib.Path(module) / ('run-client-integration' + suffix) / 'options.txt'
+                self.assertIn('renderDistance:3', options.read_text().splitlines())
+                options.write_text('untouched')
+                self.assertNotEqual(subprocess.run(command, env=env, capture_output=True).returncode, 0)
+                self.assertEqual(options.read_text(), 'untouched')
+                env['target'] = 'neoforge-1.21.1'
+                self.assertEqual(subprocess.check_output(command, env=env, text=True).strip(), '10m')
+
     def test_readme_keeps_supported_minimums_and_valid_packetweave_link(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("Building Gadgets 2 1.0.8+", readme)

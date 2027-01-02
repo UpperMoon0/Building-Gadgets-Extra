@@ -61,6 +61,10 @@ public final class ModernServerRangeObserver {
 
     /** Must be called from the loader's normal post-server-tick event. */
     public static void tick() {
+        tick(ClientRangeRoundTripScenario.TIMEOUT_TICKS);
+    }
+
+    public static void tick(int observationLimit) {
         if (finished || watchedPlayer == null) return;
 
         if (!provisioned) {
@@ -112,7 +116,7 @@ public final class ModernServerRangeObserver {
             return;
         }
 
-        if (observationTicks > ClientRangeRoundTripScenario.TIMEOUT_TICKS) {
+        if (observationTicks > observationLimit) {
             finished = true;
             write("server-fail.txt", "server did not observe all UI mutations; build=" + buildRangeObserved
                     + " exchange=" + exchangeRangeObserved
