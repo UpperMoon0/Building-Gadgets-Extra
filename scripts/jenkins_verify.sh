@@ -19,8 +19,11 @@ python3 scripts/verify_bg2_dependency_contract.py
 for target in "${targets[@]}"; do
     python3 scripts/prepare_dependencies.py --target "$target"
 done
-# Serialize aggregate tasks: Gradle 8 and the nested Gradle 9 build share inputs.
-./gradlew test build "${flags[@]}"
+# Run each Gradle generation once. A nested wrapper keeps the outer JVM,
+# compiler workers and daemon alive while the second suite forks its JVMs.
+# Every Java subproject's build includes check/test and packaging.
+./gradlew :common:build :packetweave-api:build :forge-1.16.5:build :forge-1.20.1:build :neoforge-1.21.1:build "${flags[@]}"
+(cd neoforge-26.1.2 && JAVA_HOME="$JAVA_HOME_25" ./gradlew test build "${flags[@]}")
 for target in "${targets[@]}"; do
     python3 scripts/verify_copy_gui_mixin.py "$target"
     if [[ "$target" == neoforge-26.1.2 ]]; then

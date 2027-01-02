@@ -21,7 +21,16 @@ class ReleaseBuildIsolationTests(unittest.TestCase):
     def test_release_aggregate_runs_do_not_parallelize_gradle_projects(self):
         release = (ROOT / "scripts/jenkins_verify.sh").read_text(encoding="utf-8")
         self.assertIn("flags=(--no-parallel --no-daemon --no-configuration-cache)", release)
-        self.assertIn('./gradlew test build "${flags[@]}"', release)
+        root = [line for line in release.splitlines() if line.startswith('./gradlew ')]
+        self.assertEqual(len(root), 1)
+        self.assertEqual(root[0].split()[1:-1], [
+            ':common:build', ':packetweave-api:build', ':forge-1.16.5:build',
+            ':forge-1.20.1:build', ':neoforge-1.21.1:build'])
+        self.assertTrue(root[0].endswith('"${flags[@]}"'))
+        independent = '(cd neoforge-26.1.2 && JAVA_HOME="$JAVA_HOME_25" ./gradlew test build "${flags[@]}")'
+        self.assertEqual(release.count(independent), 1)
+        self.assertLess(release.index(root[0]), release.index(independent))
+        self.assertLess(release.index(independent), release.index('verify_copy_gui_mixin.py'))
 
     def test_pinned_builds_resolve_plugin_libraries_before_loader_proxies(self):
         from unittest.mock import patch
