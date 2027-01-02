@@ -32,6 +32,10 @@ elif [[ "$mode" != integrated || "$target" == forge-1.16.5 ]]; then
     exit 2
 fi
 mkdir -p "$result"
+# Jenkins mounts /tmp noexec. Use private per-fixture native extraction like
+# OpenUI's consumer tests. Keep the libraries out of the archived proof tree.
+native_dir=$(mktemp -d "$module/build/bge-natives.XXXXXXXX")
+export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Dorg.lwjgl.system.SharedLibraryExtractPath=$native_dir -Dio.netty.native.workdir=$native_dir -Djna.tmpdir=$native_dir"
 if [[ -n "$(ls -A "$result")" ]]; then echo "Stale client evidence: $result" >&2; exit 1; fi
 if [[ "$mode" == integrated ]]; then
     level=$(find "$module/run" -maxdepth 4 -type f -name level.dat -print -quit)

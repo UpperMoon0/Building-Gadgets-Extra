@@ -91,6 +91,31 @@ class ReleaseBuildIsolationTests(unittest.TestCase):
                 ['bash', '-eu', '-c', exports[0] + '; printenv JAVA_TOOL_OPTIONS'], env=env, text=True)
             self.assertEqual(actual.strip(), (inherited + ' ' + pool).strip())
 
+    @unittest.skipUnless(os.name == 'posix', 'Linux client fixture')
+    def test_client_native_libraries_do_not_unpack_to_noexec_tmp_or_evidence(self):
+        script = (ROOT / 'scripts/jenkins_client.sh').read_text(encoding='utf-8')
+        prefix = script.split('    setsid bash', 1)[0]
+        setup = [s for s in prefix.splitlines() if s.startswith(('native_dir=', 'export JAVA_TOOL_OPTIONS='))]
+        self.assertEqual(len(setup), 2)
+        with tempfile.TemporaryDirectory() as root:
+            (pathlib.Path(root) / 'build').mkdir()
+            env = dict(os.environ, JAVA_TOOL_OPTIONS='-Dmaven.repo.local=/isolated', module=root)
+            seen = set()
+            for _ in range(2):
+                output = subprocess.check_output(['bash', '-eu', '-c',
+                    '\n'.join(setup + ['echo "$native_dir"', 'printenv JAVA_TOOL_OPTIONS'])],
+                    env=env, text=True)
+                path, options = output.strip().splitlines()
+                folder = pathlib.Path(path)
+                self.assertEqual(folder.parent, pathlib.Path(root) / 'build')
+                self.assertTrue(folder.name.startswith('bge-natives.'))
+                self.assertEqual(folder.stat().st_mode & 0o777, 0o700)
+                self.assertNotIn(path, seen)
+                seen.add(path)
+                self.assertIn(env['JAVA_TOOL_OPTIONS'], options)
+                for prop in ['org.lwjgl.system.SharedLibraryExtractPath', 'io.netty.native.workdir', 'jna.tmpdir']:
+                    self.assertIn(f'-D{prop}={path}', options)
+
     def test_readme_keeps_supported_minimums_and_valid_packetweave_link(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("Building Gadgets 2 1.0.8+", readme)
