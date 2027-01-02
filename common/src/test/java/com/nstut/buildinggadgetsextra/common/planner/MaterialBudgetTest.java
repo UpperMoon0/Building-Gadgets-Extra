@@ -53,6 +53,19 @@ class MaterialBudgetTest {
         assertThrows(IllegalArgumentException.class, () -> stock(1).take(-1,0));
     }
 
+    @Test void retainingTheLastItemLimitsRepeatedEqualRequests() {
+        MaterialBudget budget = new MaterialBudget(true);
+        int[] visible = {2};
+        budget.addSlot(2, amount -> {
+            if (visible[0] - amount < 1) return false;
+            visible[0] -= amount;
+            return true;
+        });
+        assertTrue(budget.take(1, 0));
+        assertFalse(budget.take(1, 1));
+        assertEquals(1, visible[0]);
+    }
+
     @Test void perOperationLimitIsNotAStockLimit() {
         MaterialBudget budget = new MaterialBudget(true);
         budget.addSlot(64, amount -> amount == 1);

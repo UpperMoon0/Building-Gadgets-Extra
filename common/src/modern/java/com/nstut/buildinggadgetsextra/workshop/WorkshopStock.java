@@ -18,15 +18,11 @@ import java.util.function.Consumer;
 
 /** Fresh read-only plan per review or confirmation. Only the BG2 queue may debit inventory. */
 final class WorkshopStock {
-    private record Payment(int amount, int placement) {}
-
-    private static final class Demand {
-        final ArrayList<Payment> placements = new ArrayList<>();
-        int total;
-    }
+    private record Payment(Item item, int amount, int placement) {}
 
     private final Player player;
-    private final Map<Item, Demand> costs = new LinkedHashMap<>();
+    private final Map<Item, Integer> costs = new LinkedHashMap<>();
+    private final ArrayList<Payment> payments = new ArrayList<>();
 
     WorkshopStock(Player player) {
         this.player = player;
@@ -46,9 +42,8 @@ final class WorkshopStock {
 
     private void add(ItemStack cost) {
         if (cost.isEmpty()) throw new IllegalArgumentException("Invalid material cost");
-        var demand = costs.computeIfAbsent(cost.getItem(), ignored -> new Demand());
-        demand.total = Math.addExact(demand.total, cost.getCount());
-        demand.placements.add(new Payment(cost.getCount(), placement));
+        costs.merge(cost.getItem(), cost.getCount(), Math::addExact);
+        payments.add(new Payment(cost.getItem(), cost.getCount(), placement));
     }
 
     /** Return the first unpaid item, not just a misleading aggregate inventory shortfall. */
@@ -65,7 +60,7 @@ final class WorkshopStock {
         var bound = GadgetNBT.getBoundPos(tool);
         if (bound != null) {
             if (AE2Integration.isLoaded()) {
-                costs.forEach((item, demand) -> budgets.get(item).addNetwork(demand.total, count -> {
+                costs.forEach((item, demand) -> budgets.get(item).addNetwork(demand, count -> {
                             var request = new ArrayList<ItemStack>(1);
                             request.add(new ItemStack(item, count));
                             AE2Methods.checkAE2ForItems(bound, player, request, true);
@@ -77,13 +72,14 @@ final class WorkshopStock {
         if (CuriosIntegration.isLoaded()) Equipped.visit(player, slots::bag);
         var inventory = player.getInventory();
         for (int i = 0; i < inventory.getContainerSize(); i++) slots.playerSlot(inventory.getItem(i));
-        for (var entry : costs.entrySet()) {
-            var budget = budgets.get(entry.getKey());
-            for (Payment cost : entry.getValue().placements) {
-                if (!budget.take(cost.amount(), cost.placement())) return entry.getKey();
+        // Enumerate capabilities before opening a transaction. Different materials
+        // can share a handler, so replay the queue rather than grouping by item.
+        return slots.simulate(() -> {
+            for (Payment cost : payments) {
+                if (!budgets.get(cost.item()).take(cost.amount(), cost.placement())) return cost.item();
             }
-        }
-        return null;
+            return null;
+        });
     }
 
     static String shortage(Item missing, long required, int stored) {

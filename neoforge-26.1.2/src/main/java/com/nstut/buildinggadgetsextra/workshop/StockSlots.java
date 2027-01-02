@@ -12,6 +12,7 @@ import java.util.IdentityHashMap;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.IntPredicate;
+import java.util.function.Supplier;
 
 /** Enumerate nested storage using the same capability context as this BG2 version. */
 final class StockSlots {
@@ -33,6 +34,18 @@ final class StockSlots {
 
     static void bindFixture(ItemStack tool, net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos pos) {
         com.direwolf20.buildinggadgets2.util.GadgetNBT.setBoundPos(tool, net.minecraft.core.GlobalPos.of(level.dimension(), pos));
+    }
+
+    private Transaction simulation;
+
+    <T> T simulate(Supplier<T> plan) {
+        // Exact debits are visible to later placements, but never reach the world.
+        try (var root = Transaction.openRoot()) {
+            simulation = root;
+            return plan.get();
+        } finally {
+            simulation = null;
+        }
     }
 
     void playerSlot(ItemStack stack) {
@@ -58,8 +71,10 @@ final class StockSlots {
             } else {
                 int index = i;
                 accept.accept(resource.toStack(storage.getAmountAsInt(i)), amount -> {
-                    try (var tx = Transaction.openRoot()) {
-                        return storage.extract(index, resource, amount, tx) == amount;
+                    try (var tx = Transaction.open(java.util.Objects.requireNonNull(simulation))) {
+                        if (storage.extract(index, resource, amount, tx) != amount) return false;
+                        tx.commit();
+                        return true;
                     }
                 });
             }

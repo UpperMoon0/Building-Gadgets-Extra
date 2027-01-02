@@ -11,8 +11,6 @@ public final class MaterialBudget {
         int lastPlacement = -1;
         final IntPredicate extractable;
         final boolean network;
-        int lastAmount;
-        boolean lastResult;
 
         Slot(int count, IntPredicate extractable, boolean network) {
             this.remaining = count;
@@ -24,12 +22,8 @@ public final class MaterialBudget {
             // BG2 visits a physical slot only once per placement. Once a drop
             // fits its visible count, even a refused extraction spends that visit.
             if (!network) lastPlacement = placement;
-            if (extractable == null) return true;
-            if (amount != lastAmount) {
-                lastAmount = amount;
-                lastResult = extractable.test(amount);
-            }
-            return lastResult;
+            // Even equal requests may see different availability after a prior debit.
+            return extractable == null || extractable.test(amount);
         }
     }
 

@@ -63,6 +63,7 @@ public final class BgeGameTests {
         test("multitool_cut_queues_real_server_work", 40, BgeGameTests::cutQueuesRealServerWork);
         test("multitool_creative_zero_energy", 40, BgeGameTests::creativeZeroEnergy);
         test("workshop_planning", 60, BgeGameTests::workshopPlanning);
+        test("transactional_stock", 40, com.nstut.buildinggadgetsextra.workshop.TransactionalStockChecks::verify);
         test("configurable_copy_volume", 40, BgeGameTests::configurableCopyVolume);
         test("million_block_copy_network_round_trip", 100, BgeGameTests::millionBlockCopyNetworkRoundTrip);
         test("copy_network_rejects_malformed_data", 40, BgeGameTests::copyNetworkRejectsMalformedData);
