@@ -13,7 +13,7 @@ public final class ClientRangeRoundTripScenario {
     public static final int COPY_START_X_TARGET = 1;
     public static final int DESTRUCTION_LEFT_TARGET = 20;
     public static final int DESTRUCTION_DEPTH_TARGET = 20;
-    // Includes the fullscreen/render and five-profile editor prelude before the round trip.
+    // Separate bounded windows for the visual prelude and the full network round trip.
     public static final int TIMEOUT_TICKS = 2400;
 
     public interface Adapter {
@@ -364,6 +364,9 @@ public final class ClientRangeRoundTripScenario {
     }
 
     private void advance(Phase next, int delay) {
+        // Slow full-frame captures must not spend the network acknowledgement
+        // budget. Reset just once, never while waiting for an individual edit.
+        if (phase == Phase.WAIT_FOR_ITEM && next == Phase.OPEN_SCREEN) ticks = 0;
         phase = next;
         phaseDelay = delay;
     }
