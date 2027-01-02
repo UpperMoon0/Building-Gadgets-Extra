@@ -12,6 +12,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ReleaseDocumentationContractTest {
     @Test
+    void gplV3OnlyIsDeclaredAndPackagedOnEveryLoader() throws IOException {
+        Path root = repositoryRoot();
+        contains(read(root.resolve("LICENSE")), "Version 3, 29 June 2007");
+        contains(read(root.resolve("gradle.properties")), "mod_license=GPL-3.0-only");
+        for (String target : new String[]{"forge-1.16.5", "forge-1.20.1", "neoforge-1.21.1", "neoforge-26.1.2"}) {
+            Path module = root.resolve(target);
+            String metadata = target.startsWith("neo")
+                    ? "src/main/templates/META-INF/neoforge.mods.toml" : "src/main/resources/META-INF/mods.toml";
+            contains(read(module.resolve(metadata)), "license=\"${mod_license}\"");
+            String build = read(module.resolve("build.gradle"));
+            assertTrue(build.contains("from(rootProject.file('LICENSE'))") || build.contains("from(file('../LICENSE'))"),
+                    target + " must include the root license in its JAR");
+        }
+    }
+
+    @Test
     void releaseRunsOnVersionBumpsAndPublishesEveryTarget() throws Exception {
         String workflow = read(repositoryRoot().resolve(".github/workflows/release.yml"));
         contains(workflow, "branches: [main]");

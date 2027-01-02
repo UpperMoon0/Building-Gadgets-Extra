@@ -107,6 +107,7 @@ public final class WorkshopChecks {
         BlockPos start=helper.absolutePos(new BlockPos(1,3,1));
         player.setPos(start.getX()+0.5,start.getY()+1,start.getZ()+0.5);
         for(int i=0;i<4;i++) helper.getLevel().setBlockAndUpdate(start.offset(i,0,0),Blocks.AIR.defaultBlockState());
+        WorkshopStockChecks.run(helper,player,stack);
         loadedPaste(helper,player,start,tool);
         String defaults=ExtraConfig.WORKSHOP_DEFAULTS.get();
         try {
