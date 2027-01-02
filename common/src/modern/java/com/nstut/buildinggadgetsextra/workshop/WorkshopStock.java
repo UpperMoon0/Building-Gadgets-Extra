@@ -55,7 +55,7 @@ final class WorkshopStock {
     Item missing(ItemStack tool, Direction side) {
         if (costs.isEmpty()) return null;
         Map<Item, MaterialBudget> budgets = new LinkedHashMap<>();
-        costs.keySet().forEach(item -> budgets.put(item, new MaterialBudget()));
+        costs.keySet().forEach(item -> budgets.put(item, new MaterialBudget(StockSlots.SKIPS_REFUSED_EXTRACTION)));
         var slots = new StockSlots((stack, extractable) -> {
             var budget = budgets.get(stack.getItem());
             if (budget != null) budget.addSlot(stack.getCount(), extractable);

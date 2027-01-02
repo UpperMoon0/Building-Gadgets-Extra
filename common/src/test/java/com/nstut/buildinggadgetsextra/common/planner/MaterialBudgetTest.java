@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class MaterialBudgetTest {
     private static MaterialBudget stock(int... sizes) {
-        MaterialBudget result = new MaterialBudget();
+        MaterialBudget result = new MaterialBudget(true);
         for (int n : sizes) result.addSlot(n, null);
         return result;
     }
@@ -40,7 +40,7 @@ class MaterialBudgetTest {
         }
         assertEquals(Integer.MAX_VALUE,MaterialBudget.networkStock(Integer.MAX_VALUE,n -> true));
         int id = 0;
-        MaterialBudget budget = new MaterialBudget();
+        MaterialBudget budget = new MaterialBudget(true);
         budget.addNetwork(4,n -> n<=2);
         budget.addSlot(1,null);
         assertTrue(budget.take(2, id++));
@@ -54,7 +54,7 @@ class MaterialBudgetTest {
     }
 
     @Test void perOperationLimitIsNotAStockLimit() {
-        MaterialBudget budget = new MaterialBudget();
+        MaterialBudget budget = new MaterialBudget(true);
         budget.addSlot(64, amount -> amount == 1);
         assertFalse(budget.take(2, 0));
         for (int i=1; i<=64; i++) assertTrue(budget.take(1, i));
@@ -69,7 +69,7 @@ class MaterialBudgetTest {
         MaterialBudget two = stock(1,1);
         assertTrue(two.take(1, 0));
         assertTrue(two.take(1, 0));
-        MaterialBudget virtual = new MaterialBudget();
+        MaterialBudget virtual = new MaterialBudget(true);
         virtual.addNetwork(3, amount -> amount <= 2);
         assertTrue(virtual.take(1, 0));
         assertTrue(virtual.take(1, 0));
@@ -77,12 +77,28 @@ class MaterialBudgetTest {
     }
 
     @Test void failedExtractionCannotRetryASmallerDropInTheSamePlacement() {
-        MaterialBudget budget = new MaterialBudget();
+        MaterialBudget budget = new MaterialBudget(true);
         budget.addSlot(64, amount -> amount == 1);
         budget.addSlot(2, null);
         assertTrue(budget.take(2, 0));
         assertFalse(budget.take(1, 0));
         assertTrue(budget.take(1, 1));
+    }
+
+    @Test void onlyTransactionalHandlersCanSkipRefusedAndPartialExtractions() {
+        for (boolean skip : new boolean[]{false, true}) {
+            for (int cap : new int[]{0, 1}) {
+                MaterialBudget budget = new MaterialBudget(skip);
+                budget.addSlot(64, amount -> amount <= cap);
+                budget.addSlot(2, null);
+                assertEquals(skip, budget.take(2, 0));
+                if (skip) assertFalse(budget.take(2, 1));
+            }
+            MaterialBudget undersized = new MaterialBudget(skip);
+            undersized.addSlot(1, amount -> false);
+            undersized.addSlot(2, null);
+            assertTrue(undersized.take(2, 0));
+        }
     }
 
     @Test void randomPlacementSequencesAgreeWithRepeatedFirstFit() {

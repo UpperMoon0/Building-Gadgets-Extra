@@ -15,6 +15,7 @@ import java.util.function.IntPredicate;
 
 /** Enumerate nested storage using the same capability context as this BG2 version. */
 final class StockSlots {
+    static final boolean SKIPS_REFUSED_EXTRACTION = true;
     private final Set<ResourceHandler<ItemResource>> seen = Collections.newSetFromMap(new IdentityHashMap<>());
     private final BiConsumer<ItemStack, IntPredicate> accept;
 

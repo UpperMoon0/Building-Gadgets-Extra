@@ -20,8 +20,7 @@ public final class MaterialBudget {
             this.network = network;
         }
 
-        boolean canPay(int amount, int placement) {
-            if (amount > remaining || (!network && placement == lastPlacement)) return false;
+        boolean extract(int amount, int placement) {
             // BG2 visits a physical slot only once per placement. Once a drop
             // fits its visible count, even a refused extraction spends that visit.
             if (!network) lastPlacement = placement;
@@ -36,6 +35,11 @@ public final class MaterialBudget {
 
     private final List<Slot> slots = new ArrayList<>();
     private int first;
+    private final boolean skipsRefusedExtraction;
+
+    public MaterialBudget(boolean skipsRefusedExtraction) {
+        this.skipsRefusedExtraction = skipsRefusedExtraction;
+    }
 
     public void addSlot(int count, IntPredicate extractable) {
         if (count > 0) slots.add(new Slot(count, extractable, false));
@@ -51,7 +55,13 @@ public final class MaterialBudget {
         if (count <= 0 || placement < 0) throw new IllegalArgumentException("Invalid material cost");
         for (int i = first; i < slots.size(); i++) {
             Slot slot = slots.get(i);
-            if (!slot.canPay(count, placement)) continue;
+            if (count > slot.remaining || (!slot.network && placement == slot.lastPlacement)) continue;
+            if (!slot.extract(count, placement)) {
+                // Older BG2 consumes the request even if the handler returned nothing.
+                // A later slot cannot actually pay it, so reject the whole preview.
+                if (!skipsRefusedExtraction) return false;
+                continue;
+            }
             slot.remaining -= count;
             while (first < slots.size() && slots.get(first).remaining == 0) first++;
             return true;

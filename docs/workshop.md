@@ -194,6 +194,8 @@ The optional server review reports affected positions, FE and item types. BG2 ch
 The server prices the planned changes, not every block in the saved template. Air skipped by the paste, unchanged blocks and filtered positions do not cost materials. A remap uses the replacement material. Inventory checks and FE checks are separate: a full battery can still be too small for a large plan.
 
 - **Missing materials:** Check the item ID. The Multitool can use several stacks for the plan, including stacks in a linked inventory. BG2 takes items from linked storage before equipped storage and player slots. Two separate one-slab stacks cannot pay for one double slab. If you have exactly enough slabs, put single slabs before full pairs in the order BG2 will use them, or keep the slabs in one stack.
+
+On Forge 1.20.1 and NeoForge 1.21.1 a linked slot that displays enough items but refuses extraction blocks the paste, even if you carry spare items. Unlink it or enable extraction. On NeoForge 26.1.2 the native gadget can try the next source instead.
 - **Insufficient charge:** Compare required and stored FE. Recharge the tool or reduce the paste area. The server reports both problems if both checks fail.
 - **Red boxes:** These mark shortages in the carried inventory before linked storage is considered. Previewing does not reserve or consume anything. If somebody takes items from a shared chest, confirmation checks the available stock again.
 
