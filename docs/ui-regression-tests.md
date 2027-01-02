@@ -36,16 +36,19 @@ Test Paste and Remove entry points with the matching tool mode. Verify that offs
 
 `scripts/verify_client_evidence.py` requires nonempty client/server pass markers, absence of failure markers, and matching `cut-flow-client.json` / `cut-flow-server.json` proofs. Every required transition and both operation UUIDs must match. Dedicated proof cannot stand in for integrated proof, or vice versa. The verifier's negative tests remove every required transition in turn, remove the whole scenario, mismatch UUIDs, add failures beside passes, and remove screenshots; all must be rejected.
 
-Forge 1.20.1 additionally requires screenshots of typed-coordinate selection, first-corner selection, ready-to-cut, automatic Paste, and the return to selection. CI uploads PNGs, JSON proofs, pass/failure markers, and available logs even when a run fails. Other modern ports assert native layout geometry but do not claim pixel comparison coverage. Pixel appearance still needs inspection; these checks catch missing, overlapping, unlaid, or clipped primary controls rather than judging icon aesthetics.
+Forge 1.20.1 additionally requires screenshots of typed-coordinate selection, first-corner selection, ready-to-cut, automatic Paste, and the return to selection. The Jenkins job archives the available logs, PNGs, JSON proofs and pass/failure markers even on failure. Other modern ports assert native layout geometry but do not claim pixel comparison coverage. Pixel appearance still needs inspection; these checks catch missing, overlapping, unlaid, or clipped primary controls rather than judging icon aesthetics.
 
 Forge 1.16.5 retains its dedicated UI/range/modifier suite and runs native server state probes for fresh Cut mode, stale actions, repeated Cut requests, profile restoration, and empty-buffer actions. CI requires `legacy-cut-state-pass.txt`. This is explicitly state coverage, not the modern full world-move scenario; its upstream selection/template APIs differ.
 
 ## Running locally
 
+The full Linux entry point is `bash scripts/jenkins_verify.sh`. Use a fresh isolated checkout, managed JDKs (set `JAVA_HOME_21` and `JAVA_HOME_25`, with 8 and 17 also discoverable), Python 3.10+, Mesa, Xvfb, xauth, and free loopback port 25565. It accepts the Minecraft EULA for disposable fixtures; run only with prior acceptance. It checks all four packaged mixins, three modern GameTest servers, integrated clients on Forge 1.20.1 and NeoForge 26.1.2, and dedicated pairs on all four targets. Never reuse old pass markers. The output manifest is evidence only, not publication authority.
+
+
 - Evidence verifier self-tests: `python -m unittest discover -s scripts -p test_verify_client_evidence.py`.
 - Forge integrated client: `./gradlew :forge-1.20.1:runClientIntegrationTest -PuiScreenshots`.
 - Forge dedicated pair: `:forge-1.20.1:runClientIntegrationTestServer` and `:forge-1.20.1:runDedicatedClientIntegrationTest` in separate terminals. Use the isolated `run-client-integration-server` directory with offline mode and port 25565.
-- Verify integrated results: `python scripts/verify_client_evidence.py --result-dir forge-1.20.1/build/client-integration --mode integrated --require-cut --require-screenshots`.
+- Verify integrated results: `python scripts/verify_client_evidence.py --result-dir forge-1.20.1/build/client-integration --mode integrated --require-cut --require-copy-gui --require-screenshots`.
 - Dedicated results use `build/client-integration-dedicated` and `--mode dedicated`.
 - NeoForge uses the corresponding target tasks; 26.1.2 uses its own Java 25 / Gradle 9 wrapper.
 

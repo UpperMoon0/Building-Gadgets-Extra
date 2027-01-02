@@ -1,56 +1,106 @@
 package com.nstut.buildinggadgetsextra.common.planner;
 
 import org.junit.jupiter.api.Test;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-
+import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MaterialBudgetTest {
-    private static List<Integer> quote(MaterialBudget budget) {
-        List<Integer> asks = new ArrayList<>();
-        budget.requests(asks::add);
-        return asks;
+    private static MaterialBudget stock(int... sizes) {
+        MaterialBudget result = new MaterialBudget();
+        for (int n : sizes) result.addSlot(n, null);
+        return result;
     }
 
     @Test void fullAndPartialStacksMakeOnePlan() {
-        MaterialBudget b = new MaterialBudget();
-        b.addSlot(64);
-        b.addSlot(1);
-        for (int i = 0; i < 65; i++) b.require(1);
-        assertEquals(Arrays.asList(64, 1), quote(b));
-        assertEquals(Arrays.asList(64, 1), quote(b));
-        b.require(1);
-        assertEquals(Arrays.asList(1, 64, 1), quote(b)); // one missing, not another free placement
+        for (int[] layout : new int[][]{{64,1},{1,64},{13,13,13,13,13},{16,16,16,16,1}}) {
+            MaterialBudget budget = stock(layout);
+            for (int i=0;i<65;i++) assertTrue(budget.take(1, i));
+            assertFalse(budget.take(1, 65));
+        }
     }
 
-    @Test void partialStacksDoNotNeedToReachTheItemLimit() {
-        MaterialBudget b = new MaterialBudget();
-        b.addSlot(3);
-        b.addSlot(4);
-        b.addSlot(16);
-        for (int i = 0; i < 6; i++) b.require(1);
-        assertEquals(Arrays.asList(3, 3), quote(b));
+    @Test void placementOrderMattersForSingleAndDoubleSlabs() {
+        int id = 0;
+        MaterialBudget budget = stock(2,3);
+        assertTrue(budget.take(1, id++));
+        assertTrue(budget.take(2, id++));
+        assertFalse(budget.take(2, id++)); // two half piles cannot fund one double slab
+        assertTrue(budget.take(1, id++));
+        assertTrue(budget.take(1, id++));
+        assertFalse(budget.take(1, id++));
+        budget = stock(3,2);
+        assertTrue(budget.take(1, id++));
+        assertTrue(budget.take(2, id++));
+        assertTrue(budget.take(2, id++));
     }
 
-    @Test void preserveIndividualMultiItemCostsAndSourceOrder() {
-        MaterialBudget b = new MaterialBudget();
-        b.addSlot(1);
-        b.addSlot(3);
-        b.require(2);
-        b.require(1);
-        b.require(2); // remaining slot has one, not enough for a double slab
-        assertEquals(Arrays.asList(2, 1, 2), quote(b));
+    @Test void networkBalanceIsQuotedOnceNotReusedBetweenPlacements() {
+        for (int n : new int[]{0,1,2,63,64,65,66,1000,Integer.MAX_VALUE}) {
+            assertEquals(Math.min(n,65),MaterialBudget.networkStock(65,amount -> amount<=n));
+        }
+        assertEquals(Integer.MAX_VALUE,MaterialBudget.networkStock(Integer.MAX_VALUE,n -> true));
+        int id = 0;
+        MaterialBudget budget = new MaterialBudget();
+        budget.addNetwork(4,n -> n<=2);
+        budget.addSlot(1,null);
+        assertTrue(budget.take(2, id++));
+        assertFalse(budget.take(2, id++));
     }
 
-    @Test void noStockDoesNotSilentlyEraseDemand() {
-        MaterialBudget b = new MaterialBudget();
-        assertTrue(quote(b).isEmpty());
-        assertThrows(IllegalArgumentException.class, () -> b.require(0));
-        b.require(4);
-        b.require(3);
-        assertEquals(Arrays.asList(7), quote(b));
-        assertThrows(ArithmeticException.class, () -> b.require(Integer.MAX_VALUE));
+    @Test void emptyAndInvalidRequests() {
+        assertFalse(stock().take(1,0));
+        assertThrows(IllegalArgumentException.class, () -> stock(1).take(0,0));
+        assertThrows(IllegalArgumentException.class, () -> stock(1).take(-1,0));
+    }
+
+    @Test void perOperationLimitIsNotAStockLimit() {
+        MaterialBudget budget = new MaterialBudget();
+        budget.addSlot(64, amount -> amount == 1);
+        assertFalse(budget.take(2, 0));
+        for (int i=1; i<=64; i++) assertTrue(budget.take(1, i));
+        assertFalse(budget.take(1, 65));
+    }
+
+    @Test void separateDropsWithinOnePlacementNeedSeparatePhysicalSlots() {
+        MaterialBudget one = stock(2);
+        assertTrue(one.take(1, 0));
+        assertFalse(one.take(1, 0));
+        assertTrue(one.take(1, 1));
+        MaterialBudget two = stock(1,1);
+        assertTrue(two.take(1, 0));
+        assertTrue(two.take(1, 0));
+        MaterialBudget virtual = new MaterialBudget();
+        virtual.addNetwork(3, amount -> amount <= 2);
+        assertTrue(virtual.take(1, 0));
+        assertTrue(virtual.take(1, 0));
+        assertFalse(virtual.take(1, 1));
+    }
+
+    @Test void failedExtractionCannotRetryASmallerDropInTheSamePlacement() {
+        MaterialBudget budget = new MaterialBudget();
+        budget.addSlot(64, amount -> amount == 1);
+        budget.addSlot(2, null);
+        assertTrue(budget.take(2, 0));
+        assertFalse(budget.take(1, 0));
+        assertTrue(budget.take(1, 1));
+    }
+
+    @Test void randomPlacementSequencesAgreeWithRepeatedFirstFit() {
+        Random random = new Random(32);
+        for (int sample=0;sample<1000;sample++) {
+            int[] slots = random.ints(10,0,65).toArray();
+            MaterialBudget budget = stock(slots);
+            for (int step=0;step<100;step++) {
+                int cost = 1 + random.nextInt(8);
+                boolean funded = false;
+                for (int i=0;i<slots.length;i++) {
+                    if (slots[i]<cost) continue;
+                    slots[i]-=cost;
+                    funded=true;
+                    break;
+                }
+                assertEquals(funded,budget.take(cost, step));
+            }
+        }
     }
 }

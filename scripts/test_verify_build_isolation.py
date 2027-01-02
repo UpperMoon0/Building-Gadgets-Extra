@@ -15,9 +15,9 @@ class ReleaseBuildIsolationTests(unittest.TestCase):
         self.assertIn("layout.buildDirectory = rootProject.layout.buildDirectory.dir('packetweave-api')", api_build)
 
     def test_release_aggregate_runs_do_not_parallelize_gradle_projects(self):
-        release = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
-        self.assertIn("run: ./gradlew test --no-parallel --no-daemon --no-configuration-cache", release)
-        self.assertIn("run: ./gradlew build --no-parallel --no-daemon --no-configuration-cache", release)
+        release = (ROOT / "scripts/jenkins_verify.sh").read_text(encoding="utf-8")
+        self.assertIn("flags=(--no-parallel --no-daemon --no-configuration-cache)", release)
+        self.assertIn('./gradlew test build "${flags[@]}"', release)
 
     def test_readme_keeps_supported_minimums_and_valid_packetweave_link(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")

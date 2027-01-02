@@ -20,6 +20,10 @@ tasks.named('jar', Jar).configure {
 }
 
 repositories {
+    maven {
+        url = uri("https://maven.theillusivec4.top/")
+        content { includeGroup "top.theillusivec4.curios" }
+    }
     mavenCentral()
     maven { url = 'https://www.cursemaven.com' }
 }
@@ -99,6 +103,7 @@ neoForge {
 }
 
 dependencies {
+    compileOnly "top.theillusivec4.curios:curios-neoforge:15.0.0+26.1.2:api"
     implementation 'curse.maven:building-gadgets-298187:9364350'
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'

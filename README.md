@@ -112,7 +112,7 @@ Run shared and module unit/contract tests with:
 ./gradlew test
 ```
 
-The maintained BG2 ports also have in-game GameTest coverage. CI runs Forge 1.20.1, NeoForge 1.21.1, and NeoForge 26.1.2 GameTest servers in addition to normal builds. These runtime tests cover multitool profile defaults, range clamping, creative zero-FE behavior, and version-specific gadget operations.
+The maintained BG2 ports also have in-game GameTest coverage. The Jenkins verification script runs Forge 1.20.1, NeoForge 1.21.1, and NeoForge 26.1.2 GameTest servers in addition to normal builds. These runtime tests cover multitool profile defaults, range clamping, creative zero-FE behavior, and version-specific gadget operations.
 
 To build one module:
 
@@ -143,18 +143,12 @@ cd neoforge-26.1.2 && ./gradlew runClient
 
 ## Releases
 
-Pull requests and ordinary pushes to `main` still run CI. The Release workflow also performs a cheap version gate on each `main` push, but the expensive build/publish path runs only when a release is actually needed.
+Jenkins is the build entry point. The central [NsTut-CICD](https://github.com/UpperMoon0/NsTut-CICD) configuration must register the main and trusted owner-PR jobs before automatic validation is available. A draft or a fork is not a trusted build. No repository workflow publishes releases.
 
-A release is needed when `mod_version` differs from the previous `main` revision. If a version bump was merged but never published, a later `main` push also recovers it when the matching `v<mod_version>` tag is still missing. The Release workflow can be dispatched manually from `main` as a final recovery path.
-
-Before publishing:
-
-1. Update `mod_version` in `gradle.properties` and add or update the matching versioned changelog at `changelog/<mod_version>.md`.
-2. Merge the version bump to `main`.
-3. The Release workflow detects the version change, runs the dedicated client E2E gate, reruns unit/contract tests, rebuilds all four supported JARs, and verifies the expected artifacts.
-4. The workflow publishes all four builds to CurseForge project 1614988, creates or reuses the matching `v<mod_version>` tag, and publishes the GitHub release using the version changelog.
-
-No manual tag creation is required for a normal release. If a release job is retried, an existing tag for the same commit is reused and duplicate CurseForge uploads are treated as already published instead of creating another release file. An unchanged version with an existing tag exits at the cheap gate without rebuilding or publishing anything.
+1. Update `mod_version` in `gradle.properties` and the matching `changelog/<mod_version>.md`.
+2. In a fresh isolated Linux checkout with the pinned JDKs, Mesa and Xvfb, run `bash scripts/jenkins_verify.sh`. The script starts disposable Minecraft servers. Only run it if you accept the Minecraft EULA. See the [regression guide](docs/ui-regression-tests.md).
+3. Verify the exact main revision, all four packages, their SHA-256 hashes and the release notes in `build/release.json`. A passing build is **not** a publication.
+4. Publication requires a separately authorized publisher. Check the GitHub tag and CurseForge project 1614988 for existing files before publishing. Use the verified packages with Building Gadgets, PacketWeave and OpenUI MC marked as required. Do not publish duplicate files or move a tag to another commit.
 
 ## Configuration and controls
 
@@ -195,6 +189,8 @@ If Build shows **No matching blocks**, aim at a surface with free space. Open **
 The volume setting counts positions, including air. The maximum config value is not a recommended operating size. Dense templates allocate memory per position. Existing transfer, NBT and axis limits still apply. Test larger values gradually and keep a separate Cut limit on shared servers.
 
 On BG2, hover over the block count above Undo and Redo for a material breakdown. Scroll for longer palettes. The footer shows the estimated cost. When charge is low it shows stored / required energy in red, for example `3k FE / 3.88k FE`. The suffixes k, m, b and t mean thousand, million, billion and trillion. Creative mode shows a star. Copy and Move show the selection dimensions before paste. The server checks placement and inventory when you use the tool.
+
+**Survival paste on BG2:** You can use multiple stacks of the same block. For example, 64 stone in one slot and 1 in another can pay for 65 placements. A single placement still needs its whole cost from one slot, so keep two slabs together for a double slab. If a paste is blocked, check the named item or compare the required FE with the charge left in the tool.
 
 Esc exits to the world. The inventory key (E by default) goes back one level and closes the top-level wheel. Text fields and blocking overlays keep the inventory key while focused. Scroll over the tabs or drag the horizontal bar to reveal more sections. Scroll over the content to move down the page. Under **Settings**, click the panel position to switch between right and center. The preference stays on this client. Removing `config/buildinggadgetsextra-centered.flag` while the game is closed restores right docking.
 

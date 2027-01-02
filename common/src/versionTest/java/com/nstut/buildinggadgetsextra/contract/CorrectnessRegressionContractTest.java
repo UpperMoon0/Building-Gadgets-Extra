@@ -146,8 +146,8 @@ class CorrectnessRegressionContractTest {
             contains(observer, "authoritative server range", "independent authoritative-server observation");
         }
 
-        String workflow = read(root.resolve(".github/workflows/ci.yml"));
-        contains(workflow, "Verify real client UI-server round trip", "CI real-client execution");
+        String workflow = read(root.resolve("scripts/jenkins_client.sh"));
+        contains(workflow, "verify_client_evidence.py", "CI real-client execution");
         contains(workflow, "server-pass.txt", "CI authoritative-server pass marker");
         contains(workflow, "client-pass.txt", "CI client pass marker");
     }

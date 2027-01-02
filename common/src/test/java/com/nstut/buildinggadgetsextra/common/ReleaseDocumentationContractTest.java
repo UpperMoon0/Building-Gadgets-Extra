@@ -28,22 +28,21 @@ class ReleaseDocumentationContractTest {
     }
 
     @Test
-    void releaseRunsOnVersionBumpsAndPublishesEveryTarget() throws Exception {
-        String workflow = read(repositoryRoot().resolve(".github/workflows/release.yml"));
-        contains(workflow, "branches: [main]");
-        contains(workflow, "github.event.before");
-        contains(workflow, "git show-ref --tags --verify --quiet");
-        contains(workflow, "recovering the unpublished release");
-        contains(workflow, "needs.version-change.outputs.changed == 'true'");
-        contains(workflow, "mod_version");
-        contains(workflow, "test -s \"changelog/$MOD_VERSION.md\"");
-        contains(workflow, "CURSEFORGE_API_TOKEN");
-        contains(workflow, "CURSEFORGE_PROJECT_ID: '1614988'");
-        contains(workflow, "\"slug\":\"building-gadgets\",\"type\":\"requiredDependency\"");
-        contains(workflow, "\"slug\":\"packetweave\",\"type\":\"requiredDependency\"");
-        contains(workflow, "\"slug\":\"openui-mc\",\"type\":\"requiredDependency\"");
-        contains(workflow, "body_path: changelog/${{ steps.version.outputs.value }}.md");
-        contains(workflow, "duplicate");
+    void jenkinsVerifiesPackagesWithoutRepositoryPublishCredentials() throws IOException {
+        Path root = repositoryRoot();
+        contains(read(root.resolve("Jenkinsfile")), "nstutBuildingGadgetsExtra()");
+        String verify = read(root.resolve("scripts/jenkins_verify.sh"));
+        contains(verify, "scripts/verify_copy_gui_mixin.py");
+        contains(verify, "runGameTestServer");
+        contains(verify, "scripts/jenkins_client.sh");
+        contains(verify, "scripts/release_bundle.py");
+        Path workflows = root.resolve(".github/workflows");
+        if (Files.isDirectory(workflows)) {
+            try (java.util.stream.Stream<Path> entries = Files.list(workflows)) {
+                assertTrue(entries.noneMatch(p -> p.toString().matches("(?i).*\\.ya?ml$")),
+                        "CI must not depend on repository GitHub Actions");
+            }
+        }
     }
 
     @Test
@@ -66,17 +65,17 @@ class ReleaseDocumentationContractTest {
                         || changelog.contains("# Building Gadgets Extra " + version),
                 "Missing changelog release heading for " + version);
         contains(readme, "mod_version");
-        contains(readme, "publishes all four builds to CurseForge");
-        contains(readme, "No manual tag creation is required");
+        contains(readme, "build/release.json");
+        contains(readme, "scripts/jenkins_verify.sh");
         contains(curseforge, "64 MiB decoded-NBT budget");
-        contains(readme, "A release is needed when `mod_version` differs from the previous `main` revision");
+        contains(readme, "separately authorized publisher");
         contains(readme, "CurseForge project 1614988");
     }
 
     private static Path repositoryRoot() {
         Path current = Paths.get("").toAbsolutePath().normalize();
         for (int i = 0; i < 5 && current != null; i++, current = current.getParent()) {
-            if (Files.isRegularFile(current.resolve(".github/workflows/release.yml"))) return current;
+            if (Files.isRegularFile(current.resolve("Jenkinsfile")) && Files.isDirectory(current.resolve("common"))) return current;
         }
         throw new IllegalStateException("Could not locate repository root");
     }

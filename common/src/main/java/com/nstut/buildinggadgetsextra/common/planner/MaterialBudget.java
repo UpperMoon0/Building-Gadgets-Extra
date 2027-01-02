@@ -2,41 +2,72 @@ package com.nstut.buildinggadgetsextra.common.planner;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.IntConsumer;
+import java.util.function.IntPredicate;
 
-/** Read-only simulation for one material. Never split the cost of a single placement. */
+/** Shadow counts for a single material, in BG2's actual extraction order. */
 public final class MaterialBudget {
-    private final List<Slot> slots = new ArrayList<>();
-    private int external;
-
     private static final class Slot {
-        final int count;
-        int used;
+        int remaining;
+        int lastPlacement = -1;
+        final IntPredicate extractable;
+        final boolean network;
+        int lastAmount;
+        boolean lastResult;
 
-        Slot(int count) {
-            this.count = count;
+        Slot(int count, IntPredicate extractable, boolean network) {
+            this.remaining = count;
+            this.extractable = extractable;
+            this.network = network;
         }
-    }
 
-    public void addSlot(int count) {
-        if (count > 0) slots.add(new Slot(count));
-    }
-
-    /** Match the native per-placement, first-sufficient-slot order without touching the inventory. */
-    public void require(int count) {
-        if (count <= 0) throw new IllegalArgumentException("Invalid material cost");
-        for (Slot slot : slots) {
-            if (slot.count - slot.used >= count) {
-                slot.used += count;
-                return;
+        boolean canPay(int amount, int placement) {
+            if (amount > remaining || (!network && placement == lastPlacement)) return false;
+            // BG2 visits a physical slot only once per placement. Once a drop
+            // fits its visible count, even a refused extraction spends that visit.
+            if (!network) lastPlacement = placement;
+            if (extractable == null) return true;
+            if (amount != lastAmount) {
+                lastAmount = amount;
+                lastResult = extractable.test(amount);
             }
+            return lastResult;
         }
-        external = Math.addExact(external, count);
     }
 
-    /** BG2 matches one request per slot. Keep uncovered demand for its linked-storage checks. */
-    public void requests(IntConsumer output) {
-        if (external > 0) output.accept(external);
-        for (Slot slot : slots) if (slot.used > 0) output.accept(slot.used);
+    private final List<Slot> slots = new ArrayList<>();
+    private int first;
+
+    public void addSlot(int count, IntPredicate extractable) {
+        if (count > 0) slots.add(new Slot(count, extractable, false));
+    }
+
+    public void addNetwork(int requested, IntPredicate canSupply) {
+        int available = networkStock(requested, canSupply);
+        if (available > 0) slots.add(new Slot(available, null, true));
+    }
+
+    /** A placement must fit one slot, even if the entire structure spans many slots. */
+    public boolean take(int count, int placement) {
+        if (count <= 0 || placement < 0) throw new IllegalArgumentException("Invalid material cost");
+        for (int i = first; i < slots.size(); i++) {
+            Slot slot = slots.get(i);
+            if (!slot.canPay(count, placement)) continue;
+            slot.remaining -= count;
+            while (first < slots.size() && slots.get(first).remaining == 0) first++;
+            return true;
+        }
+        return false;
+    }
+
+    /** A simulated network extraction doesn't reserve items. Quote one cumulative pool. */
+    public static int networkStock(int requested, IntPredicate canSupply) {
+        if (requested <= 0 || !canSupply.test(1)) return 0;
+        int low = 1, high = requested;
+        while (low < high) {
+            int mid = low + (int) (((long) high - low + 1) / 2);
+            if (canSupply.test(mid)) low = mid;
+            else high = mid - 1;
+        }
+        return low;
     }
 }

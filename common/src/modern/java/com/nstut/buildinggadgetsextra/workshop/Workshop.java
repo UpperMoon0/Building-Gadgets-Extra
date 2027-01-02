@@ -481,8 +481,8 @@ public final class Workshop {
             List<ItemStack> cost=GadgetUtils.getDropsForBlockState(world,c.pos(),c.after(),player);
             if(!player.isCreative() && (cost.isEmpty() || cost.stream().anyMatch(ItemStack::isEmpty)))
                 throw new IllegalArgumentException("Unsupported survival material at "+c.pos());
+            if (stock!=null) stock.require(cost);
             for(ItemStack item:cost) {
-                if (stock!=null) stock.require(item);
                 Item type=item.getItem();
                 int required=counts.merge(type,item.getCount(),Math::addExact);
                 if (show && !player.isCreative() && shortfall.size()<32
@@ -518,16 +518,12 @@ public final class Workshop {
         var bound=GadgetNBT.getBoundPos(tool);
         int side=bound==null?-1:Platform.boundSide(tool);
         if(side < -1 || side>=Direction.values().length) throw new IllegalArgumentException("Invalid inventory binding");
-        boolean stocked=stock.available(tool,side<0?null:Direction.values()[side]);
-        if (show && !stocked) {
+        Item missing=stock.missing(tool,side<0?null:Direction.values()[side]);
+        if (show && missing!=null && !shortfall.isEmpty()) {
             shortfall.forEach(pos->markers.add(new Cell(pos,SHORT)));
             say("Red boxes mark inventory shortfalls before linked storage");
         }
-        int stored=BuildingUtils.getEnergyStored(tool);
-        if (energy>stored)
-            return (stocked?"Insufficient charge":"Missing materials and insufficient charge")
-                    +": need "+energy+" FE, have "+stored+" FE";
-        return stocked?null:"Missing materials. Check the material list and linked storage.";
+        return WorkshopStock.shortage(missing,energy,BuildingUtils.getEnergyStored(tool));
     }
 
     static UUID submit(ServerLevel world,net.minecraft.world.entity.player.Player player,
