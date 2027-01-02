@@ -42,7 +42,10 @@ class ReleaseBuildIsolationTests(unittest.TestCase):
         self.assertIn("['--init-script', routing.absolutePath]", aggregate)
         init = script.read_text(encoding='utf-8')
         self.assertIn('centralLibraries(settings.pluginManagement.repositories)', init)
-        self.assertIn('centralLibraries(project.repositories)', init)
+        self.assertLess(init.index("url = 'https://maven.minecraftforge.net/releases/'"),
+                        init.index('centralLibraries(project.repositories)'))
+        self.assertIn("project.projectDir.name.startsWith('forge-')", init)
+        self.assertIn("excludeVersionByRegex 'net[.]minecraftforge', 'forge', '.*_mapped_.*'", init)
 
     @unittest.skipUnless(os.name == 'posix', 'Linux worker interpreter alias')
     def test_legacy_openui_python_is_private_and_cleaned_on_failure(self):
