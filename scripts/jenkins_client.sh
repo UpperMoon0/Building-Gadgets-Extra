@@ -16,6 +16,7 @@ if [[ "$target" == neoforge-26.1.2 ]]; then
     export JAVA_HOME="${JAVA_HOME_25:?}"
 fi
 flags=(--no-parallel --no-daemon --no-configuration-cache)
+flags+=(--init-script "$root/scripts/ci-libraries.gradle")
 result="$module/build/client-integration"
 client=runClientIntegrationTest
 proof=(--require-cut --require-copy-gui)

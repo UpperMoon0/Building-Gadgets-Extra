@@ -17,6 +17,7 @@ def run_gradle(folder,tasks,target,offline):
     home=env.get('JAVA_HOME_'+version+'_X64') or env.get('JAVA'+version+'_HOME')
     if home: env['JAVA_HOME']=home
     command=([str(wrapper)] if os.name=='nt' else ['sh',str(wrapper)])+tasks+['--no-daemon']
+    command.extend(['--init-script', str(ROOT/'scripts/ci-libraries.gradle')])
     if offline: command.append('--offline')
     subprocess.run(command,cwd=folder,env=env,check=True)
 

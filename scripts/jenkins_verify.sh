@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 targets=(forge-1.16.5 forge-1.20.1 neoforge-1.21.1 neoforge-26.1.2)
 flags=(--no-parallel --no-daemon --no-configuration-cache)
+flags+=(--init-script "$PWD/scripts/ci-libraries.gradle")
 export LIBGL_ALWAYS_SOFTWARE=1
 export JAVA_HOME="${JAVA_HOME_21:?}" JAVA_HOME_21_X64="$JAVA_HOME_21" JAVA_HOME_25_X64="${JAVA_HOME_25:?}"
 export PATH="$JAVA_HOME/bin:$PATH"

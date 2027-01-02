@@ -19,6 +19,27 @@ class ReleaseBuildIsolationTests(unittest.TestCase):
         self.assertIn("flags=(--no-parallel --no-daemon --no-configuration-cache)", release)
         self.assertIn('./gradlew test build "${flags[@]}"', release)
 
+    def test_pinned_builds_resolve_plugin_libraries_before_loader_proxies(self):
+        from unittest.mock import patch
+        import prepare_dependencies as deps
+
+        script = ROOT / 'scripts/ci-libraries.gradle'
+        for target in deps.TARGETS:
+            with self.subTest(target=target), patch.object(deps.subprocess, 'run') as run:
+                deps.run_gradle(ROOT / 'vendor/PacketWeave/targets' / target, ['build'], target, False)
+                command = run.call_args.args[0]
+                self.assertEqual(command[command.index('--init-script') + 1], str(script))
+        for entry in ('jenkins_verify.sh', 'jenkins_client.sh'):
+            shell = (ROOT / 'scripts' / entry).read_text(encoding='utf-8')
+            self.assertIn('flags+=(--init-script ', shell)
+            self.assertIn('/scripts/ci-libraries.gradle"', shell)
+        aggregate = (ROOT / 'build.gradle').read_text(encoding='utf-8')
+        self.assertIn('gradle.startParameter.initScripts.any', aggregate)
+        self.assertIn("['--init-script', routing.absolutePath]", aggregate)
+        init = script.read_text(encoding='utf-8')
+        self.assertIn('centralLibraries(settings.pluginManagement.repositories)', init)
+        self.assertIn('centralLibraries(project.repositories)', init)
+
     def test_readme_keeps_supported_minimums_and_valid_packetweave_link(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("Building Gadgets 2 1.0.8+", readme)
