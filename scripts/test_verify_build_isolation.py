@@ -1,5 +1,9 @@
 """Regression tests for release-only PacketWeave Gradle output collisions."""
+import os
 import pathlib
+import subprocess
+import sys
+import tempfile
 import unittest
 
 
@@ -39,6 +43,28 @@ class ReleaseBuildIsolationTests(unittest.TestCase):
         init = script.read_text(encoding='utf-8')
         self.assertIn('centralLibraries(settings.pluginManagement.repositories)', init)
         self.assertIn('centralLibraries(project.repositories)', init)
+
+    @unittest.skipUnless(os.name == 'posix', 'Linux worker interpreter alias')
+    def test_legacy_openui_python_is_private_and_cleaned_on_failure(self):
+        from unittest.mock import patch
+        import prepare_dependencies as deps
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(deps, 'ROOT', pathlib.Path(tmp)):
+            ui = deps.ROOT / 'vendor/OpenUI-MC/forge-1.16.5'
+            ui.mkdir(parents=True)
+            wrapper = ui / 'gradlew'
+            wrapper.write_text('echo "$(command -v python)" > selected\n'
+                               'python -c "import sys; print(sys.version_info.major)" > major || exit 2\n'
+                               'exit 9\n')
+            original = os.environ['PATH']
+            with self.assertRaises(subprocess.CalledProcessError) as err:
+                deps.run_gradle(ui, ['build'], 'forge-1.16.5', False)
+            self.assertEqual(err.exception.returncode, 9)
+            self.assertEqual((ui / 'major').read_text().strip(), str(sys.version_info.major))
+            selected = pathlib.Path((ui / 'selected').read_text().strip())
+            self.assertTrue(selected.parent.name.startswith('bge-python-'))
+            self.assertFalse(selected.parent.exists())
+            self.assertEqual(os.environ['PATH'], original)
 
     def test_readme_keeps_supported_minimums_and_valid_packetweave_link(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
