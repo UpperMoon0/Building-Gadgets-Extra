@@ -67,6 +67,9 @@ server-port=25565
 gamemode=creative
 level-name=bge-client-integration
 spawn-protection=0
+level-type=flat
+level-seed=320013
+generate-structures=false
 view-distance=2
 simulation-distance=2
 PROPS

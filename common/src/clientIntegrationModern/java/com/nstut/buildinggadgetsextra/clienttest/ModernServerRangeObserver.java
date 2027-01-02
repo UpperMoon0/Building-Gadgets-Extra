@@ -20,6 +20,8 @@ import java.util.function.Consumer;
 /** Shared authoritative-server observer for BG2-based ports (1.20.1+). */
 public final class ModernServerRangeObserver {
     private static final int PROVISION_DELAY_TICKS = 20;
+    // Same chunk as both preview cells, below the work area and off the aim line.
+    public static final BlockPos TERRAIN_MARKER = new BlockPos(3, 119, -6);
 
     private static ServerPlayer watchedPlayer;
     private static Consumer<ServerPlayer> copyTransportSender;
@@ -139,6 +141,7 @@ public final class ModernServerRangeObserver {
         player.connection.teleport(0.5,125,-10.5,0,22);
         for(int x=-3;x<=3;x++) for(int y=119;y<=130;y++) for(int z=-12;z<=2;z++)
             player.level().setBlock(new BlockPos(x,y,z),net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),3);
+        player.level().setBlock(TERRAIN_MARKER, net.minecraft.world.level.block.Blocks.DIAMOND_BLOCK.defaultBlockState(), 3);
         ItemStack stack = new ItemStack(ExtraRegistration.BUILDERS_MULTITOOL.get());
         BuildersMultitool multitool = (BuildersMultitool) stack.getItem();
 

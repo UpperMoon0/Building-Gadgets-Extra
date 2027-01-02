@@ -66,8 +66,7 @@ public final class ModifierScreenRoundTrip {
                 captureTicks=0; phase=45; return false;
             }
             if(phase==45) {
-                if (++captureTicks>160) throw new IllegalStateException("Right-click did not place the BG2 preview");
-                if (!com.nstut.buildinggadgetsextra.client.PreviewChecks.placed()) return false;
+                if (!com.nstut.buildinggadgetsextra.client.PreviewChecks.placed(++captureTicks)) return false;
                 Minecraft.getInstance().getConnection().sendCommand("bge reset");
                 captureTicks=0; phase=46; return false;
             }
