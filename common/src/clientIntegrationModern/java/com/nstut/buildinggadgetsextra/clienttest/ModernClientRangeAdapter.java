@@ -153,7 +153,7 @@ public final class ModernClientRangeAdapter implements ClientRangeRoundTripScena
     @Override
     public void clickRangePlus() {
         MultitoolRadialScreen screen=(MultitoolRadialScreen)radialScreen();
-        com.nstut.openui.api.ButtonWidget plus=findPlus(profileRoot());
+        com.nstut.openui.api.ButtonWidget plus=findButton(profileRoot(), "+");
         if(plus==null) throw new IllegalStateException("OpenUI range step missing");
         // Server echo can rebuild the screen during a tick before the next render on slow CI GPUs.
         screen.uiRuntime().root().layoutTree(minecraft().font,0,0,screen.width,screen.height);
@@ -310,13 +310,26 @@ public final class ModernClientRangeAdapter implements ClientRangeRoundTripScena
     }
 
     private void switchToTool(MultitoolMode tool) {
-        Screen screen = radialScreen();
-        // Center is Back in a submenu and harmless in the general page, so this normalizes navigation.
-        clicker.click(screen, ((MultitoolRadialScreen)screen).menuCenterX(), ((MultitoolRadialScreen)screen).menuCenterY());
-        double angle = -Math.PI / 2.0 + tool.ordinal() * (Math.PI * 2.0 / MultitoolMode.values().length);
-        clicker.click(screen,
-                screen.width / 2.0 + Math.cos(angle) * 68.0,
-                screen.height / 2.0 + Math.sin(angle) * 68.0);
+        // A server echo may have rebuilt the profile since the last rendered
+        // frame. Lay out the current Tools button before reading its bounds.
+        // Its click can replace the root or even the screen, so reacquire both.
+        if (findButton(profileRoot(), "Tools") != null) clickProfileButton("Tools");
+        clickProfileButton(com.nstut.buildinggadgetsextra.client.ui.ProfileControls.name(tool));
+    }
+
+    private void clickProfileButton(String name) {
+        MultitoolRadialScreen screen = (MultitoolRadialScreen) radialScreen();
+        var button = findButton(profileRoot(), name);
+        if (button == null) throw new IllegalStateException("Missing navigation button: " + name);
+        screen.uiRuntime().requestLayout();
+        screen.uiRuntime().mouseScrolled(-1, -1, 0);
+        if (button.getWidth() <= 0 || button.getHeight() <= 0)
+            throw new IllegalStateException("Navigation button has no bounds: " + name);
+        double x = button.getX() + button.getWidth() / 2.0;
+        double y = button.getY() + button.getHeight() / 2.0;
+        System.out.println("[BGE client integration] click=" + name + " at=" + x + "," + y
+                + " mode=" + MultitoolState.getActiveMode(held()) + " range=" + clientRange());
+        clicker.click(screen, x, y);
     }
 
     private com.nstut.openui.api.UIComponent profileRoot() {
@@ -329,10 +342,10 @@ public final class ModernClientRangeAdapter implements ClientRangeRoundTripScena
         for(com.nstut.openui.api.UIComponent child:root.children()) { com.nstut.openui.api.TextWidget found=findRange(child); if(found!=null) return found; }
         return null;
     }
-    private com.nstut.openui.api.ButtonWidget findPlus(com.nstut.openui.api.UIComponent root) {
+    private com.nstut.openui.api.ButtonWidget findButton(com.nstut.openui.api.UIComponent root, String label) {
         if(root==null) return null;
-        if(root instanceof com.nstut.openui.api.ButtonWidget button && button.getLabel().getString().equals("+")) return button;
-        for(com.nstut.openui.api.UIComponent child:root.children()) { com.nstut.openui.api.ButtonWidget found=findPlus(child); if(found!=null) return found; }
+        if(root instanceof com.nstut.openui.api.ButtonWidget button && button.getLabel().getString().equals(label)) return button;
+        for(com.nstut.openui.api.UIComponent child:root.children()) { com.nstut.openui.api.ButtonWidget found=findButton(child, label); if(found!=null) return found; }
         return null;
     }
 

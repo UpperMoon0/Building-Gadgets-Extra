@@ -3,6 +3,7 @@ package com.nstut.buildinggadgetsextra.client;
 import com.direwolf20.buildinggadgets2.client.renderer.VBORenderer;
 import com.direwolf20.buildinggadgets2.common.worlddata.BG2DataClient;
 import com.direwolf20.buildinggadgets2.util.GadgetNBT;
+import com.nstut.buildinggadgetsextra.clienttest.ModernServerRangeObserver;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.block.Blocks;
 
@@ -21,6 +22,12 @@ public final class PreviewChecks {
                 if (player!=null) MultitoolState.setLiveModifiers(player.getMainHandItem(),LiveModifiers.NONE);
             });
             client.getConnection().sendCommand("bge reset");
+        }
+        // A missing remote chunk reads as air. Require evidence that this
+        // connection received the server's cleared fixture before testing it.
+        if (!client.level.getBlockState(ModernServerRangeObserver.TERRAIN_MARKER).is(Blocks.DIAMOND_BLOCK)) {
+            if (ticks == 200) System.out.println("[BGE client integration] awaiting preview terrain at " + client.player.position());
+            return false;
         }
         return !(ticks<40 || client.getOverlay()!=null || MultitoolState.getLiveModifiers(stack).enabled()
                 || com.nstut.buildinggadgetsextra.workshop.Workshop.planned(stack,""));
@@ -51,14 +58,22 @@ public final class PreviewChecks {
         var origin=GadgetNBT.getAnchorPos(model).above();
         expected=BG2DataClient.getLookupFromUUID(GadgetNBT.getUUID(model)).stream()
                 .map(cell->origin.offset(cell.pos)).toList();
-        if (expected.stream().anyMatch(pos->!mc.level.getBlockState(pos).isAir()))
+        System.out.println("[BGE client integration] preview cells " + expected);
+        if (expected.stream().anyMatch(pos->!mc.level.hasChunkAt(pos) || !mc.level.getBlockState(pos).isAir()))
             throw new IllegalStateException("Preview placed blocks before use");
         mc.gameMode.useItem(mc.player,net.minecraft.world.InteractionHand.MAIN_HAND);
     }
 
-    public static boolean placed() {
+    public static boolean placed(int elapsedTicks) {
         var mc=Minecraft.getInstance();
-        if (expected.stream().anyMatch(pos->!mc.level.getBlockState(pos).is(Blocks.STONE))) return false;
+        // A dedicated server can trail the client by several hundred ticks
+        // while loading terrain. Observe the original click, never replay it.
+        if (expected.stream().anyMatch(pos->!mc.level.hasChunkAt(pos) || !mc.level.getBlockState(pos).is(Blocks.STONE))) {
+            if (elapsedTicks >= 30 * 20) throw new IllegalStateException("Right-click preview not synchronized: "
+                    + expected.stream().map(pos -> pos + "=" + (mc.level.hasChunkAt(pos)
+                        ? mc.level.getBlockState(pos).toString() : "unloaded")).toList());
+            return false;
+        }
         var server=mc.getSingleplayerServer();
         var done=expected;
         if(server!=null) server.execute(()->done.forEach(pos->server.overworld().setBlockAndUpdate(pos,Blocks.AIR.defaultBlockState())));

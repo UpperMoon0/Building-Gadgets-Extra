@@ -33,8 +33,25 @@ import java.util.UUID;
 @GameTestHolder(ExtraConstants.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class MultitoolReachGameTests {
+    // NightConfig autosaves each set. The file watcher can replay a temporary
+    // override after the fixture restores it. Keep synchronous changes off disk.
+    private static void withTemporaryConfig(Runnable check) {
+        var disk = net.minecraftforge.fml.config.ConfigTracker.INSTANCE.fileMap()
+                .get("buildinggadgetsextra-server.toml").getConfigData();
+        try {
+            ExtraConfig.SPEC.setConfig(com.electronwill.nightconfig.core.CommentedConfig.copy(disk));
+            check.run();
+        } finally {
+            ExtraConfig.SPEC.setConfig(disk);
+        }
+    }
+
     @GameTest(template = "bge_empty", timeoutTicks = 20)
     public static void allProfilesReachFurtherAndBuildToMeUsesTheExtendedReach(GameTestHelper helper) {
+        withTemporaryConfig(() -> checkReach(helper));
+    }
+
+    private static void checkReach(GameTestHelper helper) {
         Player player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "bge-reach"));
         ItemStack stack = new ItemStack(ExtraRegistration.BUILDERS_MULTITOOL.get());
         BuildersMultitool tool = (BuildersMultitool) stack.getItem();
@@ -89,30 +106,21 @@ public final class MultitoolReachGameTests {
     @GameTest(template = "bge_empty", timeoutTicks = 60)
     public static void workshopPlanning(GameTestHelper helper) {
         var player = FakePlayerFactory.get(helper.getLevel(),new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"bge-workshop"));
-        com.nstut.buildinggadgetsextra.workshop.WorkshopChecks.plan(helper, player);
+        withTemporaryConfig(() -> com.nstut.buildinggadgetsextra.workshop.WorkshopChecks.plan(helper, player));
         helper.succeed();
     }
 
     @GameTest(template = "bge_empty", timeoutTicks = 40)
     public static void configurableCopyVolumePreservesAirAndServerBounds(GameTestHelper helper) {
         Player player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "bge-copy-volume"));
-        // NightConfig autosaves each set. Exercise temporary caps on an in-memory
-        // copy of the loaded server file so the watcher cannot reload an earlier cap.
-        var disk = net.minecraftforge.fml.config.ConfigTracker.INSTANCE.fileMap()
-                .get("buildinggadgetsextra-server.toml").getConfigData();
-        try {
-            ExtraConfig.SPEC.setConfig(com.electronwill.nightconfig.core.CommentedConfig.copy(disk));
-            com.nstut.buildinggadgetsextra.workshop.WorkshopChecks.copyAndRange(helper, player,
-                    (start,end) -> new net.minecraft.world.phys.AABB(start, end));
-        } finally {
-            ExtraConfig.SPEC.setConfig(disk);
-        }
+        withTemporaryConfig(() -> com.nstut.buildinggadgetsextra.workshop.WorkshopChecks.copyAndRange(
+                helper, player, (start,end) -> new net.minecraft.world.phys.AABB(start, end)));
         helper.succeed();
     }
 
     @GameTest(template = "bge_empty", timeoutTicks = 100)
     public static void millionBlockCopyNetworkRoundTrip(GameTestHelper helper) {
-        com.nstut.buildinggadgetsextra.workshop.CopyChecks.millionBlockCopyNetworkRoundTrip(helper);
+        withTemporaryConfig(() -> com.nstut.buildinggadgetsextra.workshop.CopyChecks.millionBlockCopyNetworkRoundTrip(helper));
     }
 
     @GameTest(template = "bge_empty", timeoutTicks = 100)

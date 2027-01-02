@@ -434,10 +434,10 @@ public final class Workshop {
             blueprint.conflicts.stream().limit(32).filter(blueprint::available).forEach(p->markers.add(new Cell(p,CONFLICT)));
             if (receipt.isEmpty()) say(action+" • "+changes.size()+" affected • "+blueprint.filtered.size()+" filtered • "+blueprint.conflicts.size()+" conflicts");
         }
-        boolean stocked=changes.isEmpty() || finish || resources(changes,reviewing);
+        String shortage=changes.isEmpty() || finish ? null : resources(changes,reviewing);
         if (reviewing && !live) show(changes,finish);
         if (changes.isEmpty()) throw new IllegalArgumentException("No targets. Check material, profile and mask.");
-        if (!stocked) throw new IllegalArgumentException("Missing materials or FE");
+        if (shortage!=null) throw new IllegalArgumentException(shortage);
         if (reviewing) {
             session.pending=new Preview(PasteState.read(tool),action,changes,world.getGameTime()+400,player.getOffhandItem().getItem(),options.encode(),receipt);
             if (receipt.isEmpty()) say("Confirm within 20 seconds with /bge confirm");
@@ -471,7 +471,8 @@ public final class Workshop {
         while(to.size()>ExtraConfig.HISTORY_DEPTH.get() || cells>65536) cells-=to.removeLast().size();
     }
 
-    private boolean resources(List<Change> changes,boolean show) {
+    private String resources(List<Change> changes,boolean show) {
+        WorkshopStock stock=player.isCreative()?null:new WorkshopStock(player);
         long energy=player.isCreative()?0:(long)BuildingUtils.getEnergyCost(tool)*changes.size();
         Map<Item,Integer> counts=new LinkedHashMap<>();
         Map<Item,Integer> availableCounts=new HashMap<>();
@@ -480,6 +481,7 @@ public final class Workshop {
             List<ItemStack> cost=GadgetUtils.getDropsForBlockState(world,c.pos(),c.after(),player);
             if(!player.isCreative() && (cost.isEmpty() || cost.stream().anyMatch(ItemStack::isEmpty)))
                 throw new IllegalArgumentException("Unsupported survival material at "+c.pos());
+            if (stock!=null) stock.require(cost);
             for(ItemStack item:cost) {
                 Item type=item.getItem();
                 int required=counts.merge(type,item.getCount(),Math::addExact);
@@ -512,23 +514,16 @@ public final class Workshop {
             if (!blueprint.filtered.isEmpty()) cost.append("  /  "+blueprint.filtered.size()+" skipped");
             player.sendSystemMessage(cost.withStyle(s->s.withInsertion("bge.review."+receipt+".detail")));
         }
-        if (player.isCreative()) return true;
+        if (stock==null) return null;
         var bound=GadgetNBT.getBoundPos(tool);
         int side=bound==null?-1:Platform.boundSide(tool);
         if(side < -1 || side>=Direction.values().length) throw new IllegalArgumentException("Invalid inventory binding");
-        var needed=new ArrayList<ItemStack>();
-        counts.forEach((k,v)->needed.add(new ItemStack(k,v)));
-        boolean stocked=needed.isEmpty() ||
-                BuildingUtils.removeStacksFromInventory(player,needed,true,bound,side<0?null:Direction.values()[side]);
-        if (show && !stocked) {
+        Item missing=stock.missing(tool,side<0?null:Direction.values()[side]);
+        if (show && missing!=null && !shortfall.isEmpty()) {
             shortfall.forEach(pos->markers.add(new Cell(pos,SHORT)));
             say("Red boxes mark inventory shortfalls before linked storage");
         }
-        if (energy>BuildingUtils.getEnergyStored(tool)) {
-            say("Insufficient charge for "+energy+" FE");
-            return false;
-        }
-        return stocked;
+        return WorkshopStock.shortage(missing,energy,BuildingUtils.getEnergyStored(tool));
     }
 
     static UUID submit(ServerLevel world,net.minecraft.world.entity.player.Player player,

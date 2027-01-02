@@ -3,10 +3,15 @@ plugins {
 }
 
 def nestedGradle = { String module, String taskName ->
-    if (org.gradle.internal.os.OperatingSystem.current().isWindows()) {
-        return ['cmd', '/c', 'gradlew.bat', taskName, '--no-daemon', '--no-configuration-cache']
+    def wrapper = org.gradle.internal.os.OperatingSystem.current().isWindows() ?
+        ['cmd', '/c', 'gradlew.bat'] : ['./gradlew']
+    def args = wrapper + [taskName, '--no-daemon', '--no-configuration-cache']
+    // Exec starts a separate Gradle process; forward only our explicit CI routing.
+    def routing = rootProject.file('scripts/ci-libraries.gradle')
+    if (gradle.startParameter.initScripts.any { it.canonicalFile == routing.canonicalFile }) {
+        args += ['--init-script', routing.absolutePath]
     }
-    return ['./gradlew', taskName, '--no-daemon', '--no-configuration-cache']
+    return args
 }
 
 allprojects {

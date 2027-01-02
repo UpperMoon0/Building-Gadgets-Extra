@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
+from contextlib import ExitStack
 
 ROOT=Path(__file__).resolve().parents[1]
 TARGETS=('forge-1.16.5','forge-1.20.1','neoforge-1.21.1','neoforge-26.1.2')
@@ -17,8 +19,16 @@ def run_gradle(folder,tasks,target,offline):
     home=env.get('JAVA_HOME_'+version+'_X64') or env.get('JAVA'+version+'_HOME')
     if home: env['JAVA_HOME']=home
     command=([str(wrapper)] if os.name=='nt' else ['sh',str(wrapper)])+tasks+['--no-daemon']
+    command.extend(['--init-script', str(ROOT/'scripts/ci-libraries.gradle')])
     if offline: command.append('--offline')
-    subprocess.run(command,cwd=folder,env=env,check=True)
+    with ExitStack() as stack:
+        # Pinned OpenUI 1.16.5 invokes "python" in both its generator and test.
+        # Give only that subprocess our interpreter, even on python3-only agents.
+        if os.name == 'posix' and folder == ROOT/'vendor/OpenUI-MC/forge-1.16.5':
+            tools = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix='bge-python-')))
+            (tools/'python').symlink_to(sys.executable)
+            env['PATH'] = str(tools) + os.pathsep + env.get('PATH', os.defpath)
+        subprocess.run(command,cwd=folder,env=env,check=True)
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)

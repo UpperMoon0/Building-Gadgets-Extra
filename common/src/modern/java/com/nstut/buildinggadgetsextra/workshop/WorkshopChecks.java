@@ -20,6 +20,86 @@ import net.minecraft.world.phys.AABB;
 import java.util.function.BiFunction;
 
 public final class WorkshopChecks {
+    private static void survivalPaste(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player,
+                                      BlockPos start, BuildersMultitool tool, boolean removeBeforeConfirm) {
+        var level = helper.getLevel();
+        var mode = player.gameMode.getGameModeForPlayer();
+        var held = player.getMainHandItem();
+        var inv = player.getInventory();
+        var first = inv.getItem(9);
+        var second = inv.getItem(10);
+        var stack = new ItemStack(tool);
+        tool.selectTool(stack, MultitoolMode.COPY_PASTE);
+        GadgetNBT.setMode(stack, new com.direwolf20.buildinggadgets2.util.modes.Paste());
+        var data = com.direwolf20.buildinggadgets2.common.worlddata.BG2Data.get(level.getServer().overworld());
+        var id = GadgetNBT.getUUID(stack);
+        var blocks = new java.util.ArrayList<StatePos>();
+        for (int i=0;i<3;i++) blocks.add(new StatePos(Blocks.STONE.defaultBlockState(), BlockPos.ZERO.east(i)));
+        blocks.add(new StatePos(Blocks.AIR.defaultBlockState(), BlockPos.ZERO.east(3)));
+        data.addToCopyPaste(id, blocks);
+        GadgetNBT.setCopyUUID(stack);
+        if (!GadgetNBT.getPasteReplace(stack)) GadgetNBT.toggleSetting(stack, Platform.PASTE_REPLACE);
+        String prefix = "BGEWorkshop1_" + MultitoolMode.COPY_PASTE.serializedName() + "_";
+        Platform.write(stack, prefix + "settings", "remap=stone>oak_planks");
+        Platform.write(stack, prefix + "anchor", level.dimension()+";base:"+start.getX()+","+start.getY()+","+start.getZ());
+        try {
+            player.gameMode.changeGameModeForPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+            player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+            level.setBlockAndUpdate(start.east(2), Blocks.OAK_PLANKS.defaultBlockState());
+            inv.setItem(9, new ItemStack(Items.OAK_PLANKS));
+            inv.setItem(10, new ItemStack(Items.OAK_PLANKS));
+            String receipt = "1234567890abcdef1234567890abcdef";
+            int queueSize = ServerTickHandler.buildMap.size();
+            StockSlots.chargeFixture(stack);
+            int charge = com.direwolf20.buildinggadgets2.util.BuildingUtils.getEnergyStored(stack);
+            helper.assertTrue(!player.isCreative() && charge>0, "Need charged survival Multitool");
+            helper.assertTrue(Workshop.run(player, "review", receipt+" preview")==1,
+                    "Loaded paste must use two split planks, skipping air and the matching target");
+            if (!removeBeforeConfirm) {
+                var existing = new java.util.HashSet<>(ServerTickHandler.buildMap.keySet());
+                helper.assertTrue(Workshop.run(player, "accept", receipt)==1, "Funded survival paste must enqueue");
+                var jobs = ServerTickHandler.buildMap.keySet().stream().filter(key -> !existing.contains(key)).toList();
+                helper.assertTrue(jobs.size()==1, "Exactly one paste job");
+                var jobId = jobs.get(0);
+                try {
+                    var job = ServerTickHandler.buildMap.get(jobId);
+                    helper.assertTrue(job.statePosList.size()==2 && job.buildType==ServerBuildList.BuildType.BUILD,
+                            "Only the two changed positions should be queued");
+                    for (int i=0; i<2; i++) ServerTickHandler.build(job,player);
+                    int debit = charge - com.direwolf20.buildinggadgets2.util.BuildingUtils.getEnergyStored(stack);
+                    helper.assertTrue(job.statePosList.isEmpty() && inv.getItem(9).isEmpty() && inv.getItem(10).isEmpty()
+                            && debit==2*com.direwolf20.buildinggadgets2.util.BuildingUtils.getEnergyCost(stack),
+                            "Pay exactly two planks and two active-profile FE charges");
+                    for (int i=0; i<2; i++) {
+                        helper.assertTrue(level.getBlockEntity(start.east(i)) instanceof
+                                com.direwolf20.buildinggadgets2.common.blockentities.RenderBlockBE be
+                                && be.targetBlock.is(Blocks.OAK_PLANKS), "Real queue must place the remapped block");
+                    }
+                    helper.assertTrue(level.getBlockState(start.east(2)).is(Blocks.OAK_PLANKS)
+                            && level.getBlockState(start.east(3)).isAir(), "Matching block and air must remain untouched");
+                } finally {
+                    ServerTickHandler.buildMap.remove(jobId);
+                }
+                return;
+            }
+            inv.setItem(10, ItemStack.EMPTY);
+            helper.assertTrue(Workshop.run(player, "accept", receipt)==0, "Confirmation cannot reuse missing stock");
+            helper.assertTrue(inv.getItem(9).getCount()==1 && level.getBlockState(start).isAir()
+                    && level.getBlockState(start.east()).isAir() && ServerTickHandler.buildMap.size()==queueSize
+                    && com.direwolf20.buildinggadgets2.util.BuildingUtils.getEnergyStored(stack)==charge,
+                    "A refused paste may not spend FE, consume materials or enqueue changes");
+            inv.setItem(10, new ItemStack(Items.OAK_PLANKS));
+            helper.assertTrue(Workshop.run(player, "accept", receipt)==0, "Failed confirmation consumes the preview");
+        } finally {
+            data.getCopyPasteList(id,true);
+            for (int i=0;i<3;i++) level.setBlockAndUpdate(start.east(i),Blocks.AIR.defaultBlockState());
+            player.setItemInHand(InteractionHand.MAIN_HAND,held);
+            inv.setItem(9,first);
+            inv.setItem(10,second);
+            player.gameMode.changeGameModeForPlayer(mode);
+        }
+    }
+
     private static void loadedPaste(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player,
                                     BlockPos start, BuildersMultitool tool) {
         ItemStack stack=new ItemStack(tool);
@@ -107,6 +187,9 @@ public final class WorkshopChecks {
         BlockPos start=helper.absolutePos(new BlockPos(1,3,1));
         player.setPos(start.getX()+0.5,start.getY()+1,start.getZ()+0.5);
         for(int i=0;i<4;i++) helper.getLevel().setBlockAndUpdate(start.offset(i,0,0),Blocks.AIR.defaultBlockState());
+        WorkshopStockChecks.run(helper,player,stack);
+        survivalPaste(helper,player,start,tool,true);
+        survivalPaste(helper,player,start,tool,false);
         loadedPaste(helper,player,start,tool);
         String defaults=ExtraConfig.WORKSHOP_DEFAULTS.get();
         try {

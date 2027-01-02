@@ -1,0 +1,40 @@
+// Resolve standard libraries at their origin before loader Maven proxies.
+// Scope Central to public library groups, never mod, loader, mapped or plugin IDs.
+// beforeSettings is required for the pinned builds' plugin classpaths: project
+// repositories alone are too late for ForgeGradle's Apache Commons parents.
+def centralLibraries = { repos ->
+    repos.mavenCentral {
+        name = 'BgeLibraryCentral'
+        content {
+            includeGroupByRegex 'org[.](apache|codehaus|sonatype|ow2|checkerframework|junit|slf4j|jetbrains|antlr|jline|lwjgl)([.].*)?'
+            includeGroupByRegex 'com[.](google|fasterxml)([.].*)?'
+            includeGroupByRegex 'commons-(codec|logging|io|lang|compress)'
+            includeGroup 'de.siegmar'
+            includeGroup 'org.tukaani'
+            includeGroup 'org.opentest4j'
+            includeGroup 'org.apiguardian'
+            includeGroup 'it.unimi.dsi'
+            includeGroup 'net.sf.jopt-simple'
+        }
+    }
+}
+
+gradle.beforeSettings { settings ->
+    centralLibraries(settings.pluginManagement.repositories)
+}
+gradle.beforeProject { project ->
+    // The root Forge mirror serves a POM but can 404 its userdev classifier.
+    // ForgeGradle also walks repository URLs itself, so put releases first.
+    if (project.projectDir.name.startsWith('forge-')) {
+        project.repositories.maven {
+            name = 'BgeForgeReleases'
+            url = 'https://maven.minecraftforge.net/releases/'
+            content {
+                includeGroup 'net.minecraftforge'
+                includeGroup 'de.oceanlabs.mcp'
+                excludeVersionByRegex 'net[.]minecraftforge', 'forge', '.*_mapped_.*'
+            }
+        }
+    }
+    centralLibraries(project.repositories)
+}

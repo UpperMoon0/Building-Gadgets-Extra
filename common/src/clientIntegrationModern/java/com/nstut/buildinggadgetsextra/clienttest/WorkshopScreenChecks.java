@@ -84,15 +84,27 @@ public final class WorkshopScreenChecks {
         }
     }
 
+    // OpenUI resolves its dirty viewport and overlay geometry in inputTarget.
+    // Do not redraw the whole 1080p world for every intermediate field edit.
+    // Real paint probes (including the library EditBox) and captures still render.
+    private void layoutForInput() {
+        if (layoutOnly) {
+            frame.run();
+            return;
+        }
+        screen.uiRuntime().requestLayout();
+        screen.uiRuntime().mouseScrolled(-1, -1, 0);
+    }
+
     private void press(String label) {
-        frame.run();
+        layoutForInput();
         UIComponent b=control(label);
         if (b.parent() instanceof com.nstut.buildinggadgetsextra.client.ui.ToolTabs strip) {
             for (int i=0;i<6;i++) {
                 int direction=b.getX()<strip.getX()?1:b.getX()+b.getWidth()>strip.getX()+strip.getWidth()?-1:0;
                 if (direction==0) break;
                 screen.uiRuntime().mouseScrolled(strip.getX()+5,strip.getY()+5,direction);
-                frame.run();
+                layoutForInput();
             }
             if (b.getX()<strip.getX() || b.getX()+b.getWidth()>strip.getX()+strip.getWidth())
                 throw new IllegalStateException("Cannot reveal tab "+label);
@@ -105,7 +117,7 @@ public final class WorkshopScreenChecks {
                 int direction=b.getY()<p.getY()?1:b.getY()+b.getHeight()>p.getY()+p.getHeight()?-1:0;
                 if (direction==0) break;
                 screen.uiRuntime().mouseScrolled(p.getX()+p.getWidth()/2.0,p.getY()+p.getHeight()/2.0,direction);
-                frame.run();
+                layoutForInput();
             }
             if (b.getY()<p.getY() || b.getY()+b.getHeight()>p.getY()+p.getHeight())
                 throw new IllegalStateException("Cannot reveal "+label);
@@ -117,15 +129,15 @@ public final class WorkshopScreenChecks {
     }
 
     private void expect(String part) {
-        frame.run();
+        layoutForInput();
         if (!screen.pendingOptions().contains(part))
             throw new IllegalStateException("Workshop draft missing "+part);
     }
 
     private void enter(String value) {
-        frame.run();
+        layoutForInput();
         ((TextField)control(null)).setValue(value);
-        frame.run();
+        layoutForInput();
         if (!((TextField)control(null)).getValue().equals(value)) throw new IllegalStateException("Entry failed");
     }
 

@@ -189,6 +189,19 @@ The Library tab sorts file names alphabetically. Use Star or Unstar to toggle a 
 
 The optional server review reports affected positions, FE and item types. BG2 charges using the active profile. In creative, energy and material requirements are waived. Use `/bge undo` or `/bge redo` to preview the next reversal and `/bge confirm` to submit it. History stays with the current player, dimension, tool UUID and profile in memory, retaining eight recent combinations per player. Reconnecting or restarting can clear it.
 
+### Why a paste can be refused
+
+The server prices the planned changes, not every block in the saved template. Air skipped by the paste, unchanged blocks and filtered positions do not cost materials. A remap uses the replacement material. Inventory checks and FE checks are separate: a full battery can still be too small for a large plan.
+
+- **Missing materials:** Check the item ID. The Multitool can use several stacks for the plan, including stacks in a linked inventory. BG2 takes items from linked storage before equipped storage and player slots. Two separate one-slab stacks cannot pay for one double slab. If you have exactly enough slabs, put single slabs before full pairs in the order BG2 will use them, or keep the slabs in one stack.
+- **Storage that keeps a reserve:** On NeoForge 26.1.2 the preview simulates successive withdrawals together, then rolls them back. On Forge 1.20.1 and NeoForge 1.21.1, the older `IItemHandler` API can only simulate one withdrawal at a time. If a bag or linked inventory hides a minimum reserve, the preview may overestimate what it can supply. Move the required items into ordinary inventory slots before confirming.
+
+On Forge 1.20.1 and NeoForge 1.21.1 a linked slot that displays enough items but refuses extraction blocks the paste, even if you carry spare items. Unlink it or enable extraction. On NeoForge 26.1.2 the native gadget can try the next source instead.
+- **Insufficient charge:** Compare required and stored FE. Recharge the tool or reduce the paste area. The server reports both problems if both checks fail.
+- **Red boxes:** These mark shortages in the carried inventory before linked storage is considered. Previewing does not reserve or consume anything. If somebody takes items from a shared chest, confirmation checks the available stock again.
+
+### Undo and redo
+
 Survival reversals use BG2's placement, exchange or removal path again. They charge FE and materials and use upstream return rules. Changes after preview require another preview. A second check runs before each queued block. If a position changed, it is skipped. Only observed render transitions enter workshop history. BG2 can reject individual blocks or consume energy before an interruption. This is not an atomic rollback of inventory, FE or neighbor updates.
 
 For finishing, put an axe, hoe or shovel in the offhand. Aim at an exposed log or soil surface, choose **Settings → Presets → Finish** or `/bge finish`, then confirm with **Finish** on the review bar or `/bge confirm`. Vanilla use handles durability. Packs can opt in additional item/block pairs using the item tag `buildinggadgetsextra:finishing_tools` and block tag `buildinggadgetsextra:finishable`. Only opt in safe right-click actions. Finishing has no automatic undo.
