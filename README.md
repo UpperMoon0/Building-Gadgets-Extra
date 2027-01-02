@@ -147,8 +147,8 @@ Jenkins is the build entry point. The central [NsTut-CICD](https://github.com/Up
 
 1. Update `mod_version` in `gradle.properties` and the matching `changelog/<mod_version>.md`.
 2. In a fresh isolated Linux checkout with the pinned JDKs, Mesa and Xvfb, run `bash scripts/jenkins_verify.sh`. The script starts disposable Minecraft servers. Only run it if you accept the Minecraft EULA. See the [regression guide](docs/ui-regression-tests.md).
-3. Verify the exact main revision, all four packages, their SHA-256 hashes and the release notes in `build/release.json`. A passing build is **not** a publication.
-4. Publication requires a separately authorized publisher. Check the GitHub tag and CurseForge project 1614988 for existing files before publishing. Use the verified packages with Building Gadgets, PacketWeave and OpenUI MC marked as required. Do not publish duplicate files or move a tag to another commit.
+3. Verify the exact main revision, all four packages, their SHA-256 hashes and the release notes in `release-output/manifest.json`. A passing build is **not** a publication.
+4. Once enabled, the central publisher handles signed main version bumps after Jenkins and the artifact broker verify the same revision. It publishes all four JARs to CurseForge and a GitHub release with the changelog and checksums. For recovery, use the protected publication process. Check the GitHub tag and CurseForge project 1614988 for existing files before publishing. Use the verified packages with Building Gadgets, PacketWeave and OpenUI MC marked as required. Do not publish duplicate files or move a tag to another commit.
 
 ## Configuration and controls
 

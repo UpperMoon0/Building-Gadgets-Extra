@@ -45,3 +45,4 @@ repo/
 
 **/run-client-integration-dedicated/
 __pycache__/
+/release-output/

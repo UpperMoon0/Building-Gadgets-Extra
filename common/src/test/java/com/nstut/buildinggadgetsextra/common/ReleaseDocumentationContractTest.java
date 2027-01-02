@@ -30,7 +30,8 @@ class ReleaseDocumentationContractTest {
     @Test
     void jenkinsVerifiesPackagesWithoutRepositoryPublishCredentials() throws IOException {
         Path root = repositoryRoot();
-        contains(read(root.resolve("Jenkinsfile")), "nstutBuildingGadgetsExtra()");
+        String pipeline = read(root.resolve("Jenkinsfile"));
+        contains(pipeline, "nstutBuildingGadgetsExtra()");
         String verify = read(root.resolve("scripts/jenkins_verify.sh"));
         contains(verify, "scripts/verify_copy_gui_mixin.py");
         contains(verify, "runGameTestServer");
@@ -65,10 +66,10 @@ class ReleaseDocumentationContractTest {
                         || changelog.contains("# Building Gadgets Extra " + version),
                 "Missing changelog release heading for " + version);
         contains(readme, "mod_version");
-        contains(readme, "build/release.json");
+        contains(readme, "release-output/manifest.json");
         contains(readme, "scripts/jenkins_verify.sh");
         contains(curseforge, "64 MiB decoded-NBT budget");
-        contains(readme, "separately authorized publisher");
+        contains(readme, "central publisher");
         contains(readme, "CurseForge project 1614988");
     }
 
