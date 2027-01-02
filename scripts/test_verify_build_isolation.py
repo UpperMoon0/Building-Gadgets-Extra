@@ -69,6 +69,19 @@ class ReleaseBuildIsolationTests(unittest.TestCase):
             self.assertFalse(selected.parent.exists())
             self.assertEqual(os.environ['PATH'], original)
 
+    @unittest.skipUnless(os.name == 'posix', 'Jenkins runs on Linux')
+    def test_forked_tool_pool_keeps_the_private_maven_home(self):
+        script = (ROOT / 'scripts/jenkins_verify.sh').read_text(encoding='utf-8')
+        prefix = script.split('python3 scripts/prepare_dependencies.py', 1)[0]
+        exports = [line for line in prefix.splitlines() if line.startswith('export JAVA_TOOL_OPTIONS=')]
+        self.assertEqual(len(exports), 1)
+        pool = '-Djava.util.concurrent.ForkJoinPool.common.parallelism=2'
+        for inherited in ('', '-Dmaven.repo.local=/isolated'):
+            env = dict(os.environ, JAVA_TOOL_OPTIONS=inherited)
+            actual = subprocess.check_output(
+                ['bash', '-eu', '-c', exports[0] + '; printenv JAVA_TOOL_OPTIONS'], env=env, text=True)
+            self.assertEqual(actual.strip(), (inherited + ' ' + pool).strip())
+
     def test_readme_keeps_supported_minimums_and_valid_packetweave_link(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("Building Gadgets 2 1.0.8+", readme)
